@@ -18,6 +18,79 @@ Nothing from HACS is needed. All animation is CSS inside small SVGs (opacity and
 which keeps it light for the RK3326 frame and its Chromium 106 WebView. The big full-map
 layers (night map, sun/moon) are static images that only change every few minutes.
 
+## Standalone app (made for the frame)
+
+`www/marauder-app/` is a small web app that talks to Home Assistant directly over its
+WebSocket API. State changes are pushed live, so there's no dashboard, no polling and no HACS.
+It is plain JavaScript and CSS (no framework, no build step) and runs on the frame's Chrome 106 WebView.
+
+It has pages you swipe between (or tap at the bottom), and returns to the map after 2 idle minutes:
+
+| Page | Modules |
+|---|---|
+| **The Map** | `marauders-map` (everything in the table above), `clock`, `family` (compact), `calendar` |
+| **Family** | `family` (who's home, points), `chores` (one to-do list per person, ticking earns points), `rewards` |
+| **Lists** | `todo` for your to-do list, `todo` for the shopping list, `calendar` (2 weeks) |
+
+**Open it:** `http://192.168.68.122:8123/local/marauder-app/index.html` (set this as Fully's Start URL).
+The first time, press **Sign in with Home Assistant** and log in. The app keeps its login in the
+browser and refreshes it by itself. You can paste a long-lived token instead. The token is never written
+to a file: anything in `config/www` can be read by anyone on your network without a password.
+
+**Try it without HA:** add `?mock` to the address. You get pretend data and a ✦ Demo button
+(bottom left) to switch day/night, heat, cold, fog, motion and smoke.
+
+**Sign out or change server:** add `?setup` to the address.
+
+### Settings: `www/marauder-app/config.js`
+
+The installer creates it once from `config.example.js` and never overwrites it. It holds the pages,
+which modules go where, room → entity mapping for the map, thresholds (25 °C / 18 °C / 65 %), calendars,
+to-do lists and rewards. The HA template helpers in `packages/` are **not** needed by the app.
+After editing, reload the page (Fully: menu → Reload).
+
+### What to create in Home Assistant
+
+| For | Create | Default entity |
+|---|---|---|
+| Family | People (Settings → People). Every `person.*` shows up unless you list members in config | `person.<name>` |
+| Points | Nothing. On the Family page, tap a person with "Set up points" and the app creates the helper | `input_number.<name>_points` |
+| Chores | A **Local To-do** list per person called "<Name> chores". Put points in the name: `Make your bed (+5)` | `todo.<name>_chores` |
+| To-do | A Local To-do list called "Tasks" | `todo.tasks` |
+| Shopping | The Shopping List integration | `todo.shopping_list` |
+| Calendar | Any calendar integration (Google, Local, CalDAV). All `calendar.*` are shown unless you list some | |
+
+Chores are unticked again after midnight (`resetDaily`), and ticking earns points straight into the
+person's `input_number` (unticking takes them back). Rewards spend points. Each redemption fires a
+`marauder_reward` event (`member`, `reward`, `cost`) you can use in an automation, for example to
+send a phone notification. Tap a person on the Family page to give or take points by hand.
+
+### Writing a module
+
+Drop a file in `www/marauder-app/modules/` and add `{ type: 'my-thing', area: 'side' }` to a page
+in `config.js`. The app loads `modules/<type>.js` by itself.
+
+```js
+MM.register('my-thing', {
+  create: function (el, cfg, ctx) {          // el: your box; cfg: your config entry
+    var t = MM.util.el('div', 'mm-title', cfg.title || 'Outside');
+    el.appendChild(t);
+    function draw() { t.textContent = MM.util.fmtNum(ctx.state(cfg.entity)); }
+    draw();
+    return {
+      update: function (changed) {           // entity IDs that just changed
+        if (changed.indexOf(cfg.entity) >= 0) draw();
+      }
+    };
+  }
+});
+```
+
+`ctx` gives you `state(id)`, `states`, `call(domain, service, data, target)`, `conn.send({...})` for any
+WebSocket command, `conn.fetchJSON('/api/...')` for REST, `members()`, `toast(msg)` and
+`ask(title, text, choices)`. `MM.watchTodo(ctx, 'todo.x', cb)` gives live to-do items.
+Set `card: false` in the definition for a module without the parchment frame (like the map).
+
 ## Install (one command)
 
 In Home Assistant, open the **Terminal & SSH** add-on and run:
@@ -26,7 +99,7 @@ In Home Assistant, open the **Terminal & SSH** add-on and run:
 curl -fsSL https://raw.githubusercontent.com/drivingtheproject/ha-marauders-map/main/install.sh | bash
 ```
 
-It copies the images to `config/www/marauder/`, the helpers to `config/packages/marauder_map.yaml`,
+It copies the images to `config/www/marauder/`, the standalone app to `config/www/marauder-app/` (keeping your `config.js`), the helpers to `config/packages/marauder_map.yaml`,
 and adds `packages: !include_dir_named packages` under `homeassistant:` in `configuration.yaml`
 if it isn't there yet (a dated backup of `configuration.yaml` is saved first; an existing
 `packages:` line is never changed). Then:
@@ -42,6 +115,7 @@ re-apply your entity IDs. Your dashboard card isn't touched.
 ## Files
 
 ```
+www/marauder-app/           ← standalone app (index.html, core/, modules/, config.example.js)
 install.sh                  ← one-command installer / updater
 marauders-map-card.yaml     ← the dashboard card
 packages/marauder_map.yaml  ← template sensors that decide hot / cold / humid per room
