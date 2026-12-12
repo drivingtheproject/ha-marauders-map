@@ -92,6 +92,34 @@
     return out;
   }
 
+  // the rooms as the pen draws them: [x, y, w, h] in px of the art (the walls lie between them)
+  var HOUSE = [178, 345, 1042, 568];
+  var ROOM_PX = {
+    guest_bedroom: [196, 360, 345, 298], kid_bedroom: [562, 360, 316, 298], master_bedroom: [903, 360, 300, 298],
+    guest_bathroom: [198, 682, 245, 228], master_bathroom: [962, 682, 241, 228], hallway: [447, 682, 441, 88],
+    puja_room: [457, 778, 186, 132], stairs: [650, 778, 238, 132]
+  };
+  var SWEAR = 'I solemnly swear that I am up to no good', MANAGED = 'Mischief managed';
+  var lastInk = 0;
+
+  // a rectangle as a slightly shaky pen line (the wobble is baked in, so it costs nothing to draw)
+  function wobblyRect(x, y, w, h, seed) {
+    var pts = [], step = 22;
+    function n(t) { return Math.sin(t * 0.21 + seed * 1.7) * 0.9 + Math.sin(t * 0.057 + seed) * 1.3; }
+    function edge(x0, y0, x1, y1, nx, ny) {
+      var len = Math.hypot(x1 - x0, y1 - y0), k = Math.max(1, Math.round(len / step));
+      for (var i = 0; i < k; i++) {
+        var t = i / k, j = n(pts.length + seed * 13);
+        pts.push([x0 + (x1 - x0) * t + nx * j, y0 + (y1 - y0) * t + ny * j]);
+      }
+    }
+    edge(x, y, x + w, y, 0, 1); edge(x + w, y, x + w, y + h, 1, 0);
+    edge(x + w, y + h, x, y + h, 0, 1); edge(x, y + h, x, y, 1, 0);
+    pts.push([x + n(seed) * 0.4, y]);
+    return 'M' + pts.map(function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join('L');
+  }
+  function reducedMotion() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+
   var touched = 0;
   document.addEventListener('touchstart', function () { touched = Date.now(); }, { passive: true });
   document.addEventListener('mousedown', function () { touched = Date.now(); });
@@ -101,18 +129,22 @@
     label: 'Marauder’s Map',
     options: [
       { key: 'thresholds', label: 'Hot above / cold below (°C), humid above (%)', type: 'thresholds' },
-      { key: 'followMotion', label: 'Switch to the floor where someone moves', type: 'bool', default: true }
+      { key: 'followMotion', label: 'Switch to the floor where someone moves', type: 'bool', default: true },
+      { key: 'intro', label: 'Ink the map in when it opens', type: 'bool', default: true },
+      { key: 'spells', label: 'Show the spells (🔑 → Home Assistant)', type: 'bool', default: true }
     ],
     create: function (el, cfg, ctx) {
       var base = cfg.assets || 'map/';
       var th = Object.assign({ hot: 25, cold: 18, humid: 65 }, (ctx.store.config.settings || {}).thresholds, cfg.thresholds);
       var floors = (ctx.store.config.floors && ctx.store.config.floors.length) ? ctx.store.config.floors : [MM.builtinFloor()];
       var seq = 0, cur = null, R = {}, map, sky, stars, owl, watch = {};
+      var intro = cfg.intro !== false && !reducedMotion();
+      var inkT = [];
 
       var tabs = U.el('div', 'mmap-floors');
       var stage = U.el('div', 'mmap-stage');
       el.appendChild(stage);
-      if (floors.length > 1) el.appendChild(tabs);
+      el.appendChild(tabs);
 
       function A(f) { return /^(https?:|data:|blob:)/.test(f) ? f : f.charAt(0) === '/' ? f : base + f; }
       function img(src, x, y, w, cls) {
@@ -196,7 +228,7 @@
           if (!r.art && r.name) { var nm = label(r.rect[0] + r.rect[2] / 2, r.rect[1] + 3.5); nm.className = 'mmap-room'; nm.textContent = r.name; }
           r.lamps = (r.cfg.lights || []).map(function (id, i) {
             var p = r.g.lamps[i] || r.g.lamps[0];
-            var l = img('lamp-unknown.svg', p[0], p[1], 3.6, 'mmap-tap');
+            var l = img('candle-unknown.svg', p[0], p[1], 3.2, 'mmap-tap mmap-candle');
             l.onclick = function () {
               if (!ctx.state(id)) { ctx.toast(id + ' is not in Home Assistant'); return; }
               l.classList.add('pressed'); setTimeout(function () { l.classList.remove('pressed'); }, 300);
@@ -226,6 +258,140 @@
         paintTabs();
         fit();
       }
+
+      // ── the ink: a pen draws the walls, the drawing seeps in behind it, then the colours ──
+      function clearInk() {
+        inkT.forEach(clearTimeout); inkT = [];
+        if (!map) return;
+        var old = map.querySelector('.mmap-ink'); if (old) old.remove();
+        map.classList.remove('inking', 'inked');
+      }
+      function phrase(box, words) {
+        var p = U.el('div', 'mmap-phrase' + (cur && cur.builtin ? ' on-art' : ''));
+        p.appendChild(U.el('span', null, words));
+        box.appendChild(p);
+      }
+      function inkLayer(floor) {
+        var box = U.el('div', 'mmap-ink');
+        var vbW = 1000, vbH = 1000 / ratio, sx = vbW / 100, sy = vbH / 100;
+        if (floor.builtin) {
+          var paper = U.el('img', 'mmap-paper'); paper.src = A('floorplan-paper.jpg'); paper.alt = '';
+          box.appendChild(paper);
+          var etch = U.el('img', 'mmap-etch'); etch.src = A('floorplan-ink.webp'); etch.alt = '';
+          box.appendChild(etch);
+        } else {
+          box.appendChild(U.el('div', 'mmap-paper plain'));
+          var e2 = U.el('img', 'mmap-etch'); e2.src = A(floor.image); e2.alt = '';
+          box.appendChild(e2);
+        }
+        // the pen: one shaky line per room, the house outline first, then room by room down the house
+        var rects = [];
+        if (floor.builtin) {
+          rects.push({ r: [HOUSE[0] / W * 100, HOUSE[1] / H * 100, HOUSE[2] / W * 100, HOUSE[3] / H * 100], outer: true });
+          Object.keys(ROOM_PX).forEach(function (k) { var q = ROOM_PX[k]; rects.push({ r: [q[0] / W * 100, q[1] / H * 100, q[2] / W * 100, q[3] / H * 100] }); });
+        } else {
+          (floor.rooms || []).forEach(function (rm) { if (rm.rect) rects.push({ r: rm.rect }); });
+        }
+        rects.sort(function (a, b) { return (b.outer ? 1 : 0) - (a.outer ? 1 : 0) || a.r[1] - b.r[1] || a.r[0] - b.r[0]; });
+        var NS = 'http://www.w3.org/2000/svg';
+        var svg = document.createElementNS(NS, 'svg');
+        svg.setAttribute('viewBox', '0 0 ' + vbW + ' ' + vbH.toFixed(1));
+        svg.setAttribute('class', 'mmap-pen');
+        rects.forEach(function (o, i) {
+          var r = o.r, path = document.createElementNS(NS, 'path');
+          path.setAttribute('d', wobblyRect(r[0] * sx, r[1] * sy, r[2] * sx, r[3] * sy, i + 1));
+          path.setAttribute('pathLength', '1');
+          var d = o.outer ? 0 : 0.35 + (r[1] / 100) * 1.1 + (r[0] / 100) * 0.25;
+          path.style.animationDelay = d.toFixed(2) + 's';
+          path.style.animationDuration = (o.outer ? 1.5 : 0.85) + 's';
+          if (o.outer) path.setAttribute('class', 'outer');
+          svg.appendChild(path);
+        });
+        box.appendChild(svg);
+        // a tap skips to the end
+        box.addEventListener('click', function () { finishInk(); });
+        return box;
+      }
+      function finishInk() {
+        if (!map || !map.classList.contains('inking')) return;
+        inkT.forEach(clearTimeout); inkT = [];
+        var box = map.querySelector('.mmap-ink');
+        map.classList.remove('inking');
+        map.classList.add('inked');
+        if (box) box.classList.add('done');
+        inkT.push(setTimeout(function () { if (box) box.remove(); map.classList.remove('inked'); }, 1500));
+      }
+      function play() {
+        if (!intro || !map) return;
+        clearInk();
+        lastInk = Date.now();
+        var box = inkLayer(cur);
+        phrase(box, SWEAR);
+        map.appendChild(box);
+        map.classList.add('inking');
+        // the marks wait for the ink, then pop in one after another
+        [].forEach.call(map.querySelectorAll('.mmap-tap'), function (t, i) { t.style.setProperty('--i', i); });
+        inkT.push(setTimeout(finishInk, 3000));
+      }
+      // to another floor: "Mischief managed" wipes this one away, then the next one is drawn
+      function goFloor(f) {
+        localStorage.setItem('mm.floor', f.id);
+        if (!intro || !map) { build(f); return; }
+        clearInk();
+        var box = U.el('div', 'mmap-ink leaving');
+        var paper = U.el(cur.builtin ? 'img' : 'div', 'mmap-paper' + (cur.builtin ? '' : ' plain'));
+        if (cur.builtin) { paper.src = A('floorplan-paper.jpg'); paper.alt = ''; }
+        box.appendChild(paper);
+        phrase(box, MANAGED);
+        map.appendChild(box);
+        inkT.push(setTimeout(function () { build(f); play(); }, 1100));
+      }
+
+      // ── spells: Home Assistant scenes and scripts, cast from beside the map ──
+      var spellBar = U.el('div', 'mmap-spells');
+      el.appendChild(spellBar);
+      function drawSpells() {
+        spellBar.textContent = '';
+        var list = cfg.spells === false ? [] : ((ctx.store.config.settings || {}).spells || []);
+        spellBar.style.display = list.length ? '' : 'none';
+        list.forEach(function (sp) {
+          var b = U.el('button', 'mmap-spell');
+          b.appendChild(U.el('span', 'mmap-spell-icon', sp.icon || '✨'));
+          b.appendChild(U.el('span', 'mmap-spell-name', sp.name));
+          b.onclick = function () { cast(sp, b); };
+          spellBar.appendChild(b);
+        });
+      }
+      function cast(sp, b) {
+        var id = sp.entity || '', dom = id.split('.')[0];
+        var svc = { scene: 'turn_on', script: 'turn_on', automation: 'trigger', button: 'press', input_button: 'press' }[dom];
+        if (b.disabled) return;
+        b.disabled = true;
+        (svc ? ctx.call(dom, svc, {}, { entity_id: id }) : ctx.call('homeassistant', 'toggle', {}, { entity_id: id })).then(function () {
+          spellFx(sp);
+          ctx.fire('kinstead_spell', { name: sp.name, entity_id: id });
+          var me = ctx.me;
+          ctx.store.edit('activity', function () {}, { who: me ? me.name : 'Someone', what: 'cast ' + sp.name });
+        }, function () {}).then(function () { setTimeout(function () { b.disabled = false; }, 1200); });
+      }
+      function spellFx(sp) {
+        var fx = U.el('div', 'mmap-cast');
+        fx.appendChild(U.el('i', 'mmap-cast-ring'));
+        for (var i = 0; i < 14; i++) {
+          var st = U.el('i', 'mmap-cast-star', '✦');
+          st.style.left = (20 + Math.random() * 60) + '%';
+          st.style.animationDelay = (Math.random() * 0.7).toFixed(2) + 's';
+          st.style.fontSize = (14 + Math.random() * 18).toFixed(0) + 'px';
+          fx.appendChild(st);
+        }
+        var banner = U.el('div', 'mmap-cast-banner');
+        banner.appendChild(U.el('span', null, (sp.icon ? sp.icon + ' ' : '') + sp.name + '!'));
+        fx.appendChild(banner);
+        el.appendChild(fx);
+        setTimeout(function () { fx.remove(); }, 2700);
+      }
+      drawSpells();
+      ctx.onData(function (kind) { if (kind === 'config') drawSpells(); });
 
       function isNight() { var s = ctx.state('sun.sun'); return !!s && s.state === 'below_horizon'; }
       function skyBucket() {
@@ -263,7 +429,8 @@
         (c.lights || []).forEach(function (id, i) {
           var st = ctx.state(id);
           if (r.glows[i]) set(r.glows[i], on(id) ? r.g.glows[i] : null);
-          set(r.lamps[i], U.missing(st) ? 'lamp-unknown.svg' : on(id) ? 'lamp-on.svg' : 'lamp-off.svg');
+          set(r.lamps[i], U.missing(st) ? 'candle-unknown.svg' : on(id) ? 'candle-on.svg' : 'candle-off.svg');
+          r.lamps[i].classList.toggle('lit', on(id));
           r.lamps[i].title = U.name(st, id);
         });
         if (r.trail) {
@@ -294,15 +461,20 @@
         return out;
       }
       function paintTabs() {
-        if (floors.length < 2) return;
         tabs.textContent = '';
-        floors.forEach(function (f) {
+        if (floors.length > 1) floors.forEach(function (f) {
           var b = U.el('button', 'mmap-tab' + (f === cur ? ' on' : ''), f.name);
           if (floorEntities(f, 'motion').some(on)) b.classList.add('moving');
           if (floorEntities(f, 'smoke').some(on)) b.classList.add('alarm');
-          b.onclick = function () { localStorage.setItem('mm.floor', f.id); build(f); };
+          b.onclick = function () { if (f !== cur) goFloor(f); };
           tabs.appendChild(b);
         });
+        if (intro) {
+          var again = U.el('button', 'mmap-tab mmap-again', '✒');
+          again.title = 'Draw it again';
+          again.onclick = play;
+          tabs.appendChild(again);
+        }
       }
 
       var saved = localStorage.getItem('mm.floor');
@@ -338,12 +510,16 @@
               var f = floors.filter(function (f) {
                 return f !== cur && floorEntities(f, 'motion').some(function (id) { return changed.indexOf(id) >= 0 && on(id); });
               })[0];
-              if (f) build(f);
+              if (f) goFloor(f);
             }
           }
         },
-        onShow: fit,
-        destroy: function () { if (ro) ro.disconnect(); window.removeEventListener('resize', fit); }
+        // entered = the page was just opened (not just re-drawn): ink the map in
+        onShow: function (entered) {
+          fit();
+          if (entered && Date.now() - lastInk > 4000) play();
+        },
+        destroy: function () { clearInk(); if (ro) ro.disconnect(); window.removeEventListener('resize', fit); }
       };
     }
   });

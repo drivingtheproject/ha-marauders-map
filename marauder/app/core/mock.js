@@ -51,6 +51,9 @@
       put(S('sensor.living_room_humidity', 47, { unit_of_measurement: '%' }));
       put(S('sensor.kitchen_temperature', 25.9, { unit_of_measurement: '°C' }));
       put(S('sensor.kitchen_humidity', 68, { unit_of_measurement: '%' }));
+      put(S('scene.lumos', 'scening', { friendly_name: 'All lights on' }));
+      put(S('scene.nox', 'scening', { friendly_name: 'All lights off' }));
+      put(S('script.muffliato', 'off', { friendly_name: 'Quiet the house' }));
       self._sun(true);
     },
 
@@ -81,14 +84,21 @@
 
     connect: function () {
       var self = this;
-      setTimeout(function () {
+      // the map's rooms come from the map module, which may still be loading: wait for it, then fill them in
+      var waited = 0;
+      (function ready() {
+        if (!MM.MAP_ROOMS && (waited += 100) < 4000) { setTimeout(ready, 100); return; }
+        self._seed();
+        go();
+      })();
+      function go() {
         self.status = 'connected';
         self._statusL.forEach(function (fn) { fn('connected'); });
         self._emit(Object.keys(self.states));
-      }, 300);
+      }
       // footprints wander: someone walks into a room, then leaves a while later
-      var motions = Object.keys(self.states).filter(function (id) { return /motion/.test(id); });
       setInterval(function () {
+        var motions = Object.keys(self.states).filter(function (id) { return /motion/.test(id); });
         var id = motions[Math.floor(Math.random() * motions.length)];
         if (!id || self.states[id].state === 'on') return;
         self.set(id, 'on');
@@ -119,6 +129,12 @@
           if (domain === 'homeassistant' && service === 'toggle') {
             if (!st) return reject(new Error('Entity not found'));
             self.set(id, st.state === 'on' ? 'off' : 'on');
+          } else if (domain === 'scene' && (id === 'scene.lumos' || id === 'scene.nox')) {
+            var lit = id === 'scene.lumos', ch = [];
+            Object.keys(self.states).forEach(function (k) {
+              if (/^(switch|light)\./.test(k)) { self.states[k] = S(k, lit ? 'on' : 'off', self.states[k].attributes); ch.push(k); }
+            });
+            self._emit(ch);
           } else if (domain === 'input_number' && service === 'set_value') {
             self.set(id, data.value);
           }
@@ -166,6 +182,8 @@
       { id: 'g:school', type: 'google', gid: 'school', name: 'School', writable: false, color: '#5a2a7a' }
     ];
     cfg.settings.familyCalendar = 'local';
+    cfg.settings.spells = [{ id: 'lumos', name: 'Lumos', icon: '💡', entity: 'scene.lumos' }, { id: 'nox', name: 'Nox', icon: '🌑', entity: 'scene.nox' },
+      { id: 'muff', name: 'Muffliato', icon: '🤫', entity: 'script.muffliato' }];
     cfg.settings.homeProfile = ids.sam;   // the frame rests on a parent
     cfg.settings.hass = { url: 'http://demo-home-assistant:8123' };
     var act = D.emptyActivity();
