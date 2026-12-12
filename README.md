@@ -85,6 +85,8 @@ Pages are listed in a **side menu** on the left: wide (icons and names) or compa
   after 10 untouched minutes (🔑 → Settings: "The frame rests on" and "Kids switch back after").
   Each screen remembers its own profile.
 **Themes** (🔑 → Settings): **Marauder** (parchment and ink) or **Bluey** (sunny blue and orange).
+With the Marauder theme, a home with no name of its own is called **MARAUDEROS**, with the line
+*"I solemnly swear that I am up to date."* Type your own in 🔑 → Home (empty = the theme's name).
 
 - **People and roles.** *Admins* change everything. *Parents* add and change kids, tasks, rewards, lists
   and photos, and approve things. *Kids* tap their face to see their day and tick tasks. Grown-ups have a
