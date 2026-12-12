@@ -18,9 +18,9 @@ Nothing from HACS is needed. All animation is CSS inside small SVGs (opacity and
 which keeps it light for the RK3326 frame and its Chromium 106 WebView. The big full-map
 layers (night map, sun/moon) are static images that only change every few minutes.
 
-## Standalone app (made for the frame)
+## Kinstead: the family wall app (made for the frame)
 
-`marauder/` is a family wall app with its own small server. The server keeps the family's data and
+**Kinstead** (kin + homestead), in `marauder/`, is a family wall app with its own small server. The server keeps the family's data and
 talks to Google, Outlook and Immich itself. **Home Assistant is just one module**: the Marauder's Map
 (lights, motion, temperature) and home/away on the family board. Everything else works without HA.
 The page is plain JavaScript and CSS (no framework, no build step) and runs on the frame's Chrome 106
@@ -38,7 +38,7 @@ WebView at 1920×1080. The server is one Node file with no dependencies.
 3. Tap **🔑** and create the first admin (with a PIN).
 
 Other ways to run it: as a **Home Assistant add-on** (Settings → Add-ons → Add-on store → ⋮ →
-Repositories → add this repo's URL → install **Marauder**), or anywhere with Node 18+:
+Repositories → add this repo's URL → install **Kinstead**), or anywhere with Node 18+:
 `DATA_DIR=./data node marauder/server/server.js`.
 
 **Try it without anything:** add `?mock` to the address (`&reset` starts the demo over; the demo PIN is
@@ -55,6 +55,8 @@ Repositories → add this repo's URL → install **Marauder**), or anywhere with
 | **Draw** | `drawing`: a finger-painting pad with inks, brush sizes, rubber and undo; **Keep it** saves the picture to the photo album under the artist's name |
 
 Pages, layouts and which modules sit where are all changed in **🔑 → Pages**. A box can hold any number of modules.
+Pages are listed in a **side menu** on the left: wide (icons and names) or compact (icons only), switched with « on each screen.
+**Themes** (🔑 → Settings): **Marauder** (parchment and ink) or **Bluey** (sunny blue and orange).
 
 - **People and roles.** *Admins* change everything. *Parents* add and change kids, tasks, rewards, lists
   and photos, and approve things. *Kids* tap their face to see their day and tick tasks. Grown-ups have a

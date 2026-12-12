@@ -20,7 +20,9 @@
   }
   function startOfDay(d) { d = new Date(d); d.setHours(0, 0, 0, 0); return d; }
   function addDays(d, n) { d = new Date(d); d.setDate(d.getDate() + n); return d; }
-  function startOfWeek(d) { d = startOfDay(d); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; }   // Monday
+  // the week starts on the day set in 🔑 → Home (Monday unless changed)
+  function weekStart() { var st = MM.App && MM.App.store && MM.App.store.config.settings; return st && st.weekStart != null ? +st.weekStart : 1; }
+  function startOfWeek(d) { d = startOfDay(d); d.setDate(d.getDate() - ((d.getDay() - weekStart() + 7) % 7)); return d; }
   function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   // #rrggbb + alpha, a light tint of a person's colour (color-mix needs Chrome 111; the frame has 106)
   function tint(el, c) { el.style.setProperty('--c', c); el.style.setProperty('--cb', /^#[0-9a-f]{6}$/i.test(c) ? c + '2e' : 'rgba(0,0,0,.06)'); }

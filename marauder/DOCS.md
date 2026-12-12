@@ -1,4 +1,4 @@
-# Marauder
+# Kinstead
 
 The family wall app: the Marauder's Map, family profiles with tasks and points, a Skylight-style
 calendar that syncs straight with Google, shopping and to-do lists, and a photo album.

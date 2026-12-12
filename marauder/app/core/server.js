@@ -103,6 +103,8 @@
       return this.api('GET', '/api/immich/' + what);       // status, albums, photos
     },
 
+    geocode: function (q) { return this.api('GET', '/api/geocode?q=' + encodeURIComponent(q)); },
+
     // Home Assistant sign-in (HA does not answer a browser's token request from another site)
     hassToken: function (fields) { return this.api('POST', '/api/hass/token', fields); }
   };

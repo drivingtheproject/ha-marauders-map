@@ -32,6 +32,7 @@ const MAX_PHOTO = 40 * 1024 * 1024;
 const MAX_JSON = 8 * 1024 * 1024;
 const GOOGLE_REDIRECT = 'http://127.0.0.1:53682/';
 const GOOGLE_TOKEN = process.env.GOOGLE_TOKEN_URL || 'https://oauth2.googleapis.com/token';      // overridable for tests
+const GEOCODE = process.env.GEOCODE_URL || 'https://geocoding-api.open-meteo.com/v1/search';
 const GOOGLE_API = process.env.GOOGLE_API_URL || 'https://www.googleapis.com/calendar/v3';
 const GOOGLE_SCOPES = 'https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events';
 
@@ -383,6 +384,19 @@ async function route(req, res) {
   if (p.startsWith('/api/outlook/')) return outlookRoute(req, res, p.slice(13), u.searchParams);
   if (p.startsWith('/api/immich/')) return immichRoute(req, res, p.slice(12), u.searchParams);
   if (p === '/api/hass/token' && m === 'POST') return hassToken(req, res);
+  if (p === '/api/geocode' && m === 'GET') {
+    // place search for 🔑 → Home (Open-Meteo, free, no key)
+    const q = (u.searchParams.get('q') || '').trim().slice(0, 80);
+    if (q.length < 2) return send(res, 200, []);
+    try {
+      const r = await fetch(GEOCODE + '?count=6&language=en&format=json&name=' + encodeURIComponent(q));
+      const j = await r.json();
+      return send(res, 200, (j.results || []).map(x => ({
+        name: x.name, region: x.admin1 || '', country: x.country || '', countryCode: x.country_code || '',
+        lat: x.latitude, lon: x.longitude, timezone: x.timezone || ''
+      })));
+    } catch (e) { return fail(res, 502, 'Could not search places right now'); }
+  }
   if (p.startsWith('/api/')) return fail(res, 404, 'not found');
 
   if (m !== 'GET' && m !== 'HEAD') return fail(res, 405, 'no');

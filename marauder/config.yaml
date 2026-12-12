@@ -1,7 +1,7 @@
-name: Marauder
+name: Kinstead
 version: "3.0.0"
 slug: marauder
-description: Family wall app for the frame - Marauder's Map, family tasks and points, calendar with Google sync, lists and photos
+description: Kinstead, the family wall app - Marauder's Map, family tasks and points, calendar with Google sync, lists and photos
 url: https://github.com/drivingtheproject/ha-marauders-map
 arch:
   - aarch64

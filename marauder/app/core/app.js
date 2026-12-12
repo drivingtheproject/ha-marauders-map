@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var MM = window.MM = window.MM || {};
-  var VERSION = MM.VERSION = '3.0.0';
+  var VERSION = MM.VERSION = '3.1.0';
   var modules = MM.modules = {};
 
   MM.register = function (type, def) { modules[type] = def; };
@@ -150,7 +150,7 @@
   MM.seedConfig = function () {
     return {
       v: 2,
-      house: { name: 'The Marauder’s Map' },
+      house: { name: 'Kinstead' },
       members: [], tasks: [], rewards: MM.defaultRewards(),
       floors: [MM.builtinFloor ? MM.builtinFloor() : { id: 'first', name: 'First Floor', builtin: 'first-floor' }],
       pages: MM.defaultPages(),
@@ -244,6 +244,7 @@
     render: function () {
       var store = App.store, cfg = store.config;
       var settings = cfg.settings || {};
+      App.applyTheme();
       (App.instances || []).forEach(function (i) { if (i.destroy) try { i.destroy(); } catch (e) { console.error(e); } });
       (App.timers || []).forEach(clearInterval);
       App.timers = []; App.dataListeners = []; App.instances = [];
@@ -318,40 +319,73 @@
       if (App.statusEl) root.appendChild(App.statusEl);
     },
 
+    // the house theme (old saved names fall back to Marauder)
+    THEMES: [['marauder', 'Marauder (parchment and ink)'], ['bluey', 'Bluey (sunny blue and orange)']],
+    applyTheme: function () {
+      var t = ((App.store && App.store.config.settings) || {}).theme;
+      t = t === 'bluey' ? 'bluey' : 'marauder';
+      if (document.documentElement.dataset.theme !== t) document.documentElement.dataset.theme = t;
+    },
+
     show: function (i) {
       App.current = i;
       App.pages.forEach(function (p, pi) { p.classList.toggle('active', pi === i); });
-      document.querySelectorAll('.mm-nav .mm-navpage').forEach(function (b, bi) { b.classList.toggle('active', bi === i); });
+      document.querySelectorAll('.mm-drawer .mm-navpage').forEach(function (b, bi) { b.classList.toggle('active', bi === i); });
       App.instances.forEach(function (inst) { if (inst._page === i && inst.onShow) inst.onShow(); });
     },
 
+    // side drawer: wide (icon + name) or compact (icons only); each screen remembers its own choice
     renderNav: function (root, pages) {
       root.classList.add('has-nav');
-      var nav = U.el('nav', 'mm-nav');
-      var house = U.el('div', 'mm-house', (App.store.config.house || {}).name || '');
+      var settings = App.store.config.settings || {};
+      var mode = localStorage.getItem('mm.drawer') || settings.drawer || 'wide';
+      var nav = U.el('nav', 'mm-drawer' + (mode === 'compact' ? ' compact' : ''));
+      var name = (App.store.config.house || {}).name || '';
+      var house = U.el('div', 'mm-house');
+      house.appendChild(U.el('span', 'mm-house-crest', (name.replace(/^the\s+/i, '').trim().charAt(0) || '✦').toUpperCase()));
+      var nm = U.el('span', 'mm-house-name', name);
+      var motto = (App.store.config.house || {}).motto;
+      if (motto) nm.appendChild(U.el('small', 'mm-house-motto', motto));
+      house.appendChild(nm);
       nav.appendChild(house);
-      var mid = U.el('div', 'mm-navpages');
+      function item(icon, label, cls) {
+        var b = U.el('button', 'mm-dbtn' + (cls ? ' ' + cls : ''));
+        b.appendChild(U.el('span', 'mm-dicon', icon));
+        b.appendChild(U.el('span', 'mm-dlabel', label));
+        b.title = label;
+        return b;
+      }
+      var list = U.el('div', 'mm-drawer-pages');
       pages.forEach(function (p, i) {
-        var b = U.el('button', 'mm-navpage', (p.icon ? p.icon + ' ' : '') + (p.title || 'Page ' + (i + 1)));
+        var b = item(p.icon || '✦', p.title || 'Page ' + (i + 1), 'mm-navpage');
         b.onclick = function () { App.show(i); };
-        mid.appendChild(b);
+        list.appendChild(b);
       });
-      if (pages.length < 2) mid.style.visibility = 'hidden';
-      nav.appendChild(mid);
-      var right = U.el('div', 'mm-navright');
-      var pend = App.pendingCount();
-      var key = U.el('button', 'mm-navkey', '🔑' + (pend ? ' ' + pend : ''));
-      key.title = 'Grown-ups';
-      if (pend) key.classList.add('has-pending');
-      key.onclick = function () { App.openAdmin(pend ? 'approvals' : null); };
-      right.appendChild(key);
-      nav.appendChild(right);
-      root.appendChild(nav);
-      App.dataListeners.push(function () {
+      nav.appendChild(list);
+      var foot = U.el('div', 'mm-drawer-foot');
+      var key = item('🔑', 'Grown-ups');
+      var badge = U.el('span', 'mm-dbadge');
+      key.appendChild(badge);
+      function pending() {
         var n = App.pendingCount();
-        key.textContent = '🔑' + (n ? ' ' + n : '');
+        badge.textContent = n; badge.style.display = n ? '' : 'none';
         key.classList.toggle('has-pending', !!n);
-      });
+        return n;
+      }
+      key.onclick = function () { App.openAdmin(pending() ? 'approvals' : null); };
+      pending();
+      var fold = item(mode === 'compact' ? '»' : '«', 'Make smaller');
+      fold.onclick = function () {
+        var small = !nav.classList.contains('compact');
+        nav.classList.toggle('compact', small);
+        fold.querySelector('.mm-dicon').textContent = small ? '»' : '«';
+        localStorage.setItem('mm.drawer', small ? 'compact' : 'wide');
+        setTimeout(function () { App.instances.forEach(function (i) { if (i._page === App.current && i.onShow) i.onShow(); }); }, 300);
+      };
+      foot.appendChild(key); foot.appendChild(fold);
+      nav.appendChild(foot);
+      root.appendChild(nav);
+      App.dataListeners.push(pending);
       if (App._swipe) return;
       App._swipe = true;
       var x0 = null, y0 = 0;

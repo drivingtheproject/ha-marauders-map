@@ -95,7 +95,7 @@
       ['approvals', '✅ Approvals'], ['people', '👪 People'], ['tasks', '🧹 Tasks'],
       ['rewards', '🎁 Rewards'], ['lists', '🛒 Lists'], ['photos', '🖼 Photos'], ['log', '📜 Log']
     ];
-    if (isAdmin) tabs = tabs.concat([['pages', '🗂 Pages'], ['calendars', '📅 Calendars'], ['floors', '🏠 Floors'], ['hass', '🏰 Home Assistant'], ['settings', '⚙️ Settings']]);
+    if (isAdmin) tabs = [['home', '🏡 Home']].concat(tabs).concat([['pages', '🗂 Pages'], ['calendars', '📅 Calendars'], ['floors', '🏠 Floors'], ['hass', '🏰 Home Assistant'], ['settings', '⚙️ Settings']]);
     if (me.setup) tab = 'people';
     var root = el('div', 'mm-admin');
     var side = el('nav', 'ad-tabs');
@@ -118,7 +118,7 @@
       side.appendChild(b);
     });
     var off = ctx.onData(function () { if (current === 'approvals' || current === 'log') draw(); });
-    function close() { if (off) off(); root.remove(); MM.family.session = null; }
+    function close() { if (off) off(); root.remove(); MM.family.session = null; MM.App.applyTheme(); }
     A.close = close;
 
     var S = { ctx: ctx, me: me, isAdmin: isAdmin, redraw: draw,
@@ -690,26 +690,26 @@
   A.tabs.settings = function (main, S) {
     var ctx = S.ctx, cfg = ctx.store.config, st = Object.assign({}, cfg.settings);
     main.appendChild(el('h2', null, 'Settings'));
-    var house = text((cfg.house || {}).name, 'The Marauder’s Map');
     var idle = num(st.idleReturnSeconds, 0);
     var kidPins = check(st.kidPins, 'Kids use their PIN to open their list');
     var shop = select(listChoices(ctx), st.shoppingList || 'shopping');
     var famCal = select(calChoices(ctx, true), st.familyCalendar || 'local');
     var saver = num(st.screensaverMinutes, 0);
-    var h12 = select([['', 'Like this device'], ['false', '24-hour'], ['true', '12-hour (AM/PM)']], st.hour12 == null ? '' : String(st.hour12));
-    main.appendChild(field('Name of the house', house, 'Shown at the bottom left.'));
-    main.appendChild(row(field('Back to the first page after (seconds, 0 = never)', idle), field('Clock', h12)));
+    var theme = select(MM.App.THEMES, st.theme === 'bluey' ? 'bluey' : 'marauder');
+    theme.onchange = function () { document.documentElement.dataset.theme = theme.value; };
+    var drawer = select([['wide', 'Wide: icons and names'], ['compact', 'Compact: icons only']], st.drawer || 'wide');
+    main.appendChild(row(field('Theme', theme, 'Changes straight away here; Save settings to use it on every screen.'), field('Side menu to start with', drawer, 'Each screen can still switch with the « button.')));
+    main.appendChild(field('Back to the first page after (seconds, 0 = never)', idle));
     main.appendChild(kidPins);
     main.appendChild(row(field('Shopping list for “add to the list”', shop), field('New events go in', famCal)));
     main.appendChild(field('Photo slideshow after (minutes untouched, 0 = off)', saver));
     main.appendChild(row(
       btn('Save settings', '', function () {
         S.save('changed settings', function (c) {
-          c.house = Object.assign({}, c.house, { name: house.value.trim() });
           c.settings = Object.assign({}, c.settings, {
             idleReturnSeconds: +idle.value || 0, kidPins: kidPins.input.checked, shoppingList: shop.value || undefined, familyCalendar: famCal.value || undefined,
             screensaverMinutes: +saver.value || 0,
-            hour12: h12.value === '' ? undefined : h12.value === 'true'
+            theme: theme.value, drawer: drawer.value
           });
         });
       })));
@@ -986,5 +986,67 @@
       btn('Sign this screen in', 'ghost', function () { location.href = location.pathname + '?setup' + (MM.App.mock ? '&mock' : ''); }),
       btn('Sign this screen out', 'ghost small', function () { MM.Auth.clear(); MM.App._hassKey = null; MM.App.startHass(); S.redraw(); })));
     main.appendChild(el('p', 'ad-hint', 'Each screen signs in once (HA’s login page or a long-lived token). The sign-in stays in that browser.'));
+  };
+
+  // ── home: name, place, time zone, units, how dates look ──────────────────
+  A.tabs.home = function (main, S) {
+    var ctx = S.ctx, cfg = ctx.store.config, hs = Object.assign({}, cfg.house), st = Object.assign({}, cfg.settings);
+    var place = Object.assign({}, hs.place);
+    main.appendChild(el('h2', null, 'Our home'));
+    var name = text(hs.name, 'e.g. The Sharma Burrow');
+    var motto = text(hs.motto, 'e.g. Mischief managed, homework done');
+    main.appendChild(row(field('Name of the home', name, 'Shown at the top of the side menu.'), field('Motto (optional)', motto, 'A line under the name.')));
+
+    var where = text(place.name ? [place.name, place.region, place.country].filter(Boolean).join(', ') : '', 'Type a town or city');
+    var found = el('div', 'ad-picks');
+    var pos = el('p', 'ad-hint');
+    function showPos() { pos.textContent = place.lat != null ? 'Location: ' + (+place.lat).toFixed(3) + ', ' + (+place.lon).toFixed(3) + (place.timezone ? ' · ' + place.timezone : '') : 'Not set. Used for weather and sunrise later.'; }
+    showPos();
+    var tzs = [];
+    try { tzs = Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : []; } catch (e) {}
+    var here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    var tz = select([['', 'Like this device (' + here + ')']].concat(tzs.map(function (z) { return [z, z.replace(/_/g, ' ')]; })), hs.timezone || '');
+    if (hs.timezone && tzs.indexOf(hs.timezone) < 0) tz.appendChild(new Option(hs.timezone, hs.timezone, true, true));
+    function search() {
+      var q = where.value.trim();
+      if (q.length < 2) return;
+      found.textContent = '…';
+      ctx.server.geocode(q).then(function (rs) {
+        found.textContent = '';
+        if (!rs.length) { found.appendChild(el('span', 'ad-hint', 'Nothing found. Try the nearest town.')); return; }
+        rs.forEach(function (r) {
+          var b = el('button', 'ad-pick', [r.name, r.region, r.country].filter(Boolean).join(', ')); b.type = 'button';
+          b.onclick = function () {
+            place = { name: r.name, region: r.region, country: r.country, countryCode: r.countryCode, lat: r.lat, lon: r.lon, timezone: r.timezone };
+            where.value = b.textContent; found.textContent = '';
+            if (r.timezone) { if (![].some.call(tz.options, function (o) { return o.value === r.timezone; })) tz.appendChild(new Option(r.timezone, r.timezone)); tz.value = r.timezone; }
+            showPos();
+          };
+          found.appendChild(b);
+        });
+      }, function (e) { found.textContent = e.message; });
+    }
+    where.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); search(); } };
+    main.appendChild(field('Where we live', row(where, btn('Find', 'small', search))));
+    main.appendChild(found);
+    main.appendChild(pos);
+
+    var units = select([['metric', 'Metric (°C, km)'], ['imperial', 'Imperial (°F, miles)']], st.units || 'metric');
+    var week = select([['1', 'Monday'], ['0', 'Sunday'], ['6', 'Saturday']], String(st.weekStart == null ? 1 : st.weekStart));
+    var locale = select([['', 'Like this device'], ['en-GB', 'English (UK): 12 December'], ['en-IN', 'English (India): 12 December'], ['en-US', 'English (US): December 12'], ['hi-IN', 'हिन्दी'], ['de-DE', 'Deutsch'], ['fr-FR', 'Français'], ['es-ES', 'Español']], st.locale || '');
+    var h12 = select([['', 'Like this device'], ['false', '24-hour (18:30)'], ['true', '12-hour (6:30 PM)']], st.hour12 == null ? '' : String(st.hour12));
+    main.appendChild(row(field('Time zone', tz), field('Units', units)));
+    main.appendChild(row(field('Week starts on', week), field('Dates in', locale), field('Clock', h12)));
+    main.appendChild(row(btn('Save home', '', function () {
+      var nm = name.value.trim();
+      if (!nm) { MM.toast('Give the home a name'); return; }
+      S.save('changed the home details', function (c) {
+        c.house = Object.assign({}, c.house, { name: nm, motto: motto.value.trim() || undefined, place: place.lat != null ? place : undefined, timezone: tz.value || undefined });
+        c.settings = Object.assign({}, c.settings, {
+          units: units.value, weekStart: +week.value, locale: locale.value || undefined,
+          hour12: h12.value === '' ? undefined : h12.value === 'true'
+        });
+      });
+    })));
   };
 })();
