@@ -35,17 +35,17 @@ else
     || die "download failed from github.com/$REPO"
 fi
 SRC="$(find "$TMP" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
-[ -d "$SRC/marauder/app/map" ] || die "download looks incomplete (no marauder/app/map)"
+[ -d "$SRC/professorhome/app/map" ] || die "download looks incomplete (no professorhome/app/map)"
 ok "downloaded $REPO@$BRANCH"
 
 # ── 1. images → www/marauder ────────────────────────────────────────────────
 WWW_NEW=0
 [ -d "$CONFIG/www" ] || WWW_NEW=1
 mkdir -p "$CONFIG/www/marauder"
-cp -f "$SRC"/marauder/app/map/* "$CONFIG/www/marauder/"
+cp -f "$SRC"/professorhome/app/map/* "$CONFIG/www/marauder/"
 # card YAML next to the images, so the browser can open it at /local/marauder/card.yaml
 cp -f "$SRC/marauders-map-card.yaml" "$CONFIG/www/marauder/card.yaml"
-ok "images copied to www/marauder ($(ls "$SRC/marauder/app/map" | wc -l | tr -d ' ') files)"
+ok "images copied to www/marauder ($(ls "$SRC/professorhome/app/map" | wc -l | tr -d ' ') files)"
 
 # ── 2. helpers → packages/marauder_map.yaml ─────────────────────────────────
 mkdir -p "$CONFIG/packages"
@@ -109,7 +109,7 @@ say ""
 say "  Standalone family app (map, family, tasks, calendar, photos):"
 say "     Runs on its own: Docker on a NAS (see README) or as a Home Assistant add-on:"
 say "     Settings → Add-ons → Add-on store → ⋮ → Repositories →"
-say "     add https://github.com/$REPO , then install \"Kinstead\"."
+say "     add https://github.com/$REPO , then install \"ProfessorHome\"."
 say "     Then open http://<your-ha>:8099/ on the frame."
 say ""
 say "  Updating later: run the same command again. Your card stays as it is;"

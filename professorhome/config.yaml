@@ -1,0 +1,17 @@
+name: ProfessorHome
+version: "3.3.0"
+slug: professorhome
+description: ProfessorHome, the family wall app - Marauder's Map, family tasks and points, calendar with Google sync, lists and photos
+url: https://github.com/drivingtheproject/ha-marauders-map
+arch:
+  - aarch64
+  - amd64
+  - armv7
+startup: application
+boot: auto
+init: false
+ports:
+  8099/tcp: 8099
+ports_description:
+  8099/tcp: The app (open http://<your-ha>:8099/ on the frame)
+webui: "http://[HOST]:[PORT:8099]/"

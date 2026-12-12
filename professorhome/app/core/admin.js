@@ -1,0 +1,1118 @@
+/* The grown-ups' pages: approvals, people, tasks, rewards, the log, and (admins only)
+ * pages and modules, floors and rooms, and settings. Opens over the app after a PIN.
+ * Every save goes to HA's storage and lands in the audit log. */
+(function () {
+  'use strict';
+  var U = PH.util, D = PH.data, F = PH.family;
+  var A = PH.Admin = {};
+
+  // ── form helpers ─────────────────────────────────────────────────────────
+  function el(tag, cls, text) { return U.el(tag, cls, text); }
+  function field(label, input, hint) {
+    var f = el('label', 'ad-field');
+    f.appendChild(el('span', 'ad-label', label));
+    f.appendChild(input);
+    if (hint) f.appendChild(el('small', 'ad-hint', hint));
+    return f;
+  }
+  function text(value, ph) { var i = el('input'); i.type = 'text'; i.value = value == null ? '' : value; if (ph) i.placeholder = ph; return i; }
+  function num(value, min) { var i = el('input'); i.type = 'number'; i.inputMode = 'numeric'; i.value = value == null ? '' : value; if (min != null) i.min = min; return i; }
+  function check(value, label) {
+    var w = el('label', 'ad-check');
+    var i = el('input'); i.type = 'checkbox'; i.checked = !!value;
+    w.appendChild(i); w.appendChild(el('span', null, label));
+    w.input = i;
+    return w;
+  }
+  function select(choices, value) {
+    var s = el('select');
+    choices.forEach(function (c) {
+      var o = el('option', null, c[1]); o.value = c[0];
+      if (String(c[0]) === String(value == null ? '' : value)) o.selected = true;
+      s.appendChild(o);
+    });
+    return s;
+  }
+  function btn(label, cls, fn) { var b = el('button', 'ph-btn ' + (cls || ''), label); b.type = 'button'; b.onclick = fn; return b; }
+  function row() { var r = el('div', 'ad-row'); for (var i = 0; i < arguments.length; i++) if (arguments[i]) r.appendChild(arguments[i]); return r; }
+
+  function entities(ctx, domains) {
+    return Object.keys(ctx.states).filter(function (id) { return domains.indexOf(id.split('.')[0]) >= 0; })
+      .map(function (id) { return [id, U.name(ctx.states[id], id) + '  ·  ' + id]; })
+      .sort(function (a, b) { return a[1].localeCompare(b[1]); });
+  }
+  function entitySelect(ctx, domains, value) {
+    if (!Object.keys(ctx.states).length) {          // Home Assistant not connected: type the entity id
+      var t = text(value, domains[0] + '.something'); t.classList.add('ad-entity'); return t;
+    }
+    var list = [['', '— none —']].concat(entities(ctx, domains));
+    if (value && !ctx.states[value]) list.push([value, value + '  (not in HA)']);
+    return select(list, value || '');
+  }
+  // several entities: one select per line, plus "add"
+  function multiEntity(ctx, domains, values) {
+    var w = el('div', 'ad-multi');
+    function add(v) {
+      var line = el('div', 'ad-row');
+      var s = entitySelect(ctx, domains, v);
+      line.appendChild(s);
+      line.appendChild(btn('✕', 'ghost small', function () { line.remove(); }));
+      w.insertBefore(line, more);
+    }
+    var more = btn('+ add', 'ghost small', function () { add(''); });
+    w.appendChild(more);
+    (values || []).forEach(add);
+    w.value = function () { return [].slice.call(w.querySelectorAll('select,input')).map(function (s) { return s.value.trim(); }).filter(Boolean); };
+    return w;
+  }
+  // tick several of [[value, label]]
+  function picks(choices, values) {
+    var w = el('div', 'ad-picks');
+    choices.forEach(function (c) {
+      var b = el('button', 'ad-pick' + ((values || []).indexOf(c[0]) >= 0 ? ' on' : ''), c[1]); b.type = 'button';
+      b.dataset.v = c[0];
+      b.onclick = function () { b.classList.toggle('on'); w.dispatchEvent(new Event('change')); };
+      w.appendChild(b);
+    });
+    w.value = function () { return [].slice.call(w.querySelectorAll('.ad-pick.on')).map(function (b) { return b.dataset.v; }); };
+    return w;
+  }
+  function calChoices(ctx, writableOnly) {
+    return PH.cal.sources(ctx).filter(function (c) { return !writableOnly || c.writable; }).map(function (c) { return [c.id, c.name]; });
+  }
+  function listChoices(ctx) { return PH.lists.all(ctx).map(function (l) { return [l.id, (l.icon ? l.icon + ' ' : '') + l.name]; }); }
+
+  function when(ts) {
+    var d = new Date(ts);
+    return U.sameDay(d, new Date()) ? U.time(d) : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ' ' + U.time(d);
+  }
+
+  A.option = function (ctx, m, o) {
+    var v = m[o.key] != null ? m[o.key] : o.default;
+    var input, get;
+    if (o.type === 'bool') { var c = check(v, o.label); c.input.onchange = function () { m[o.key] = c.input.checked; }; return c; }
+    if (o.type === 'number') { input = num(v); get = function () { return input.value === '' ? undefined : +input.value; }; }
+    else if (o.type === 'select') { input = select(o.choices, v); get = function () { return input.value; }; }
+    else if (o.type === 'entity') { input = entitySelect(ctx, [o.domain], v); get = function () { return input.value || undefined; }; }
+    else if (o.type === 'list') { input = select(listChoices(ctx), v || 'todo'); get = function () { return input.value; }; }
+    else if (o.type === 'calendar') { input = select([['', 'The house default']].concat(calChoices(ctx, true)), v || ''); get = function () { return input.value || undefined; }; }
+    else if (o.type === 'calendars') {
+      input = picks(calChoices(ctx), v);
+      input.addEventListener('change', function () { var x = input.value(); m[o.key] = x.length ? x : undefined; });
+      return field(o.label, input);
+    }
+    else if (o.type === 'entities') {
+      input = multiEntity(ctx, [o.domain], v);
+      input.addEventListener('change', function () { var x = input.value(); m[o.key] = x.length ? x : undefined; });
+      input.addEventListener('click', function () { setTimeout(function () { var x = input.value(); m[o.key] = x.length ? x : undefined; }, 0); });
+      return field(o.label, input);
+    } else if (o.type === 'thresholds') {
+      var t = Object.assign({ hot: 25, cold: 18, humid: 65 }, v);
+      var h = num(t.hot), c2 = num(t.cold), hu = num(t.humid);
+      [h, c2, hu].forEach(function (i) { i.className = 'ad-small'; i.oninput = function () { m[o.key] = { hot: +h.value, cold: +c2.value, humid: +hu.value }; }; });
+      return field(o.label, row(h, c2, hu));
+    } else { input = text(v); get = function () { return input.value || undefined; }; }
+    input.addEventListener('change', function () { m[o.key] = get(); });
+    input.addEventListener('input', function () { m[o.key] = get(); });
+    return field(o.label, input);
+  };
+
+  // who can see a page: roles and/or people; nothing ticked = everyone
+  A.whoChoices = function (ctx) {
+    return [['admin', 'Admins'], ['parent', 'Parents'], ['kid', 'Kids']].concat(
+      F.members(ctx).map(function (m) { return [m.id, (m.emoji ? m.emoji + ' ' : '') + m.name]; }));
+  };
+  A.whoPicks = function (ctx, page) {
+    var w = picks(A.whoChoices(ctx), page.who || []);
+    w.addEventListener('change', function () { var x = w.value(); if (x.length) page.who = x; else delete page.who; });
+    return w;
+  };
+  A.whoText = function (ctx, page) {
+    if (!page.who || !page.who.length) return 'Everyone';
+    var names = {}; A.whoChoices(ctx).forEach(function (c) { names[c[0]] = c[1]; });
+    return page.who.map(function (w) { return names[w] || '?'; }).join(', ') + ' (and admins)';
+  };
+  // the small form pieces, for the page designer
+  A.ui = { field: field, text: text, num: num, check: check, select: select, btn: btn, row: row, picks: picks };
+
+  // ── the shell ────────────────────────────────────────────────────────────
+  A.open = function (ctx, me, tab) {
+    var old = document.querySelector('.ph-admin'); if (old) old.remove();
+    var isAdmin = me.role === 'admin';
+    var tabs = [
+      ['approvals', '✅ Approvals'], ['people', '👪 People'], ['tasks', '🧹 Tasks'],
+      ['rewards', '🎁 Rewards'], ['lists', '🛒 Lists'], ['photos', '🖼 Photos'], ['log', '📜 Log']
+    ];
+    if (isAdmin) tabs = [['home', '🏡 Home']].concat(tabs).concat([['pages', '🗂 Pages'], ['calendars', '📅 Calendars'], ['floors', '🏠 Floors'], ['hass', '🏰 Home Assistant'], ['settings', '⚙️ Settings']]);
+    if (me.setup) tab = 'people';
+    var root = el('div', 'ph-admin');
+    var side = el('nav', 'ad-tabs');
+    var main = el('div', 'ad-main');
+    var top = el('div', 'ad-top');
+    top.appendChild(el('h1', null, 'The Grown-ups’ Room'));
+    top.appendChild(el('span', 'ad-me', me.setup ? 'First-time setup' : 'Signed in: ' + me.name + ' (' + me.role + ')'));
+    top.appendChild(btn('Done', 'small', close));
+    root.appendChild(top);
+    var body = el('div', 'ad-body');
+    body.appendChild(side); body.appendChild(main);
+    root.appendChild(body);
+    document.body.appendChild(root);
+
+    var current = tab || (PH.App.pendingCount() ? 'approvals' : 'tasks');
+    tabs.forEach(function (t) {
+      var b = el('button', 'ad-tab', t[1]);
+      b.onclick = function () { current = t[0]; draw(); };
+      b.dataset.tab = t[0];
+      side.appendChild(b);
+    });
+    var off = ctx.onData(function () { if (current === 'approvals' || current === 'log') draw(); });
+    function close() { if (off) off(); root.remove(); PH.family.session = null; PH.App.applyTheme(); }
+    A.close = close;
+
+    var S = { ctx: ctx, me: me, isAdmin: isAdmin, redraw: draw,
+      save: function (what, fn) {
+        return ctx.store.edit('config', fn, { who: me.name, what: what }).then(function () { PH.toast('Saved'); draw(); });
+      } };
+    function draw() {
+      [].forEach.call(side.children, function (b) { b.classList.toggle('on', b.dataset.tab === current); });
+      main.textContent = '';
+      main.scrollTop = 0;
+      if (me.setup && !(ctx.store.config.members || []).some(function (m) { return m.role === 'admin' && m.pin; })) {
+        main.appendChild(el('p', 'ad-banner', 'Welcome! Start by adding yourself as an admin with a PIN. Until then anyone can open these pages.'));
+      }
+      (A.tabs[current] || A.tabs.tasks)(main, S);
+    }
+    draw();
+  };
+
+  A.tabs = {};
+
+  // ── approvals ────────────────────────────────────────────────────────────
+  A.tabs.approvals = function (main, S) {
+    var ctx = S.ctx, act = ctx.store.activity, cfg = ctx.store.config;
+    main.appendChild(el('h2', null, 'Waiting for a grown-up'));
+    var any = false;
+    Object.keys(act.done || {}).sort().reverse().forEach(function (day) {
+      Object.keys(act.done[day]).forEach(function (tid) {
+        Object.keys(act.done[day][tid]).forEach(function (mid) {
+          if (act.done[day][tid][mid].state !== 'pending') return;
+          any = true;
+          var m = D.member(cfg, mid) || { name: '?' };
+          var t = (cfg.tasks || []).filter(function (x) { return x.id === tid; })[0] || { title: '(deleted task)' };
+          main.appendChild(row(
+            el('span', 'ad-grow', (t.icon || '') + ' ' + m.name + ' finished “' + t.title + '”' + (day !== D.dayKey() ? ' (' + day + ')' : '') + (t.points ? ' · +' + t.points : '')),
+            btn('OK', 'small', function () { F.approveTask(ctx, day, tid, mid, true, S.me); }),
+            btn('Not done', 'ghost small', function () { F.approveTask(ctx, day, tid, mid, false, S.me); })
+          ));
+        });
+      });
+    });
+    (act.requests || []).forEach(function (r) {
+      var m = D.member(cfg, r.member); if (!m) return;
+      any = true;
+      var have = D.points(act, m.id);
+      main.appendChild(row(
+        el('span', 'ad-grow', '🎁 ' + m.name + ' wants “' + r.name + '” · ⭐ ' + r.cost + ' (has ' + have + ')'),
+        btn('Give it', 'small', function () {
+          var rw = (cfg.rewards || []).filter(function (x) { return x.id === r.reward; })[0] || { id: r.reward, name: r.name, cost: r.cost };
+          F.redeem(ctx, Object.assign({}, m), rw, S.me);
+        }),
+        btn('Not now', 'ghost small', function () {
+          ctx.store.edit('activity', function (a) { a.requests = a.requests.filter(function (x) { return x.id !== r.id; }); },
+            { who: S.me.name, what: 'said not now to ' + m.name + '’s “' + r.name + '”' });
+        })
+      ));
+    });
+    if (!any) main.appendChild(el('p', 'ph-muted', 'Nothing waiting. Tasks that need an OK and reward requests show up here.'));
+  };
+
+  // ── people ───────────────────────────────────────────────────────────────
+  A.tabs.people = function (main, S) {
+    var ctx = S.ctx, cfg = ctx.store.config;
+    var ms = F.members(ctx);
+    main.appendChild(row(el('h2', 'ad-grow', 'People'), btn('+ Add a person', 'small', function () { edit(null); })));
+    main.appendChild(el('p', 'ad-hint', S.isAdmin ? 'Admins change everything. Parents look after kids, tasks, rewards and approvals. Kids tick their own tasks.' :
+      'You can add and change kids. An admin changes grown-ups.'));
+    var grid = el('div', 'ad-people');
+    ms.forEach(function (m) {
+      var c = el('button', 'ad-person');
+      c.appendChild(F.avatar(ctx, m, 64));
+      var t = el('div');
+      t.appendChild(el('b', null, m.name));
+      t.appendChild(el('div', 'ad-hint', m.role + ' · ⭐ ' + m.points + (m.pin ? ' · PIN' : '') + (m.person ? ' · ' + m.person : '')));
+      c.appendChild(t);
+      c.onclick = function () { edit(m); };
+      grid.appendChild(c);
+    });
+    main.appendChild(grid);
+
+    function edit(m) {
+      var canEdit = S.isAdmin || !m || m.role === 'kid';
+      if (!canEdit) { PH.toast('Only an admin can change ' + m.name); return; }
+      main.textContent = '';
+      var isNew = !m;
+      m = m || { id: D.id(), name: '', role: S.me.setup ? 'admin' : 'kid', color: F.COLORS[ms.length % F.COLORS.length] };
+      main.appendChild(el('h2', null, isNew ? 'Add a person' : m.name));
+      var name = text(m.name, 'Name');
+      var roles = S.isAdmin ? [['kid', 'Kid'], ['parent', 'Parent'], ['admin', 'Admin']] : [['kid', 'Kid']];
+      var role = select(roles, m.role);
+      var emoji = text(m.emoji || '', 'e.g. 🦄 (optional)');
+      var person = select([['', '— not linked —']].concat(entities(ctx, ['person'])), m.person || '');
+      var cals = picks(calChoices(ctx), m.calendars || []);
+      var colors = el('div', 'ad-swatches'), color = m.color;
+      F.COLORS.forEach(function (c) {
+        var s = el('button', 'ad-swatch' + (c === color ? ' on' : '')); s.type = 'button'; s.style.background = c;
+        s.onclick = function () { color = c; [].forEach.call(colors.children, function (x) { x.classList.toggle('on', x === s); }); };
+        colors.appendChild(s);
+      });
+      var pin = text('', m.pin ? 'PIN is set · type a new one to change' : '4 to 8 digits');
+      pin.inputMode = 'numeric';
+      var clearPin = check(false, 'Remove the PIN');
+      main.appendChild(field('Name', name));
+      main.appendChild(field('Role', role));
+      main.appendChild(field('Colour', colors));
+      main.appendChild(field('Emoji instead of initials', emoji));
+      main.appendChild(field('Home Assistant person (optional)', person, 'With the Home Assistant module: shows home or away, and their HA picture.'));
+      main.appendChild(field('Their calendars', cals, 'Events in these show in their colour, and \u201C+ Event\u201D for them goes there.'));
+      main.appendChild(field('PIN', pin, 'Grown-ups need a PIN to open these pages. A kid’s PIN is asked only if “kids use PINs” is on in Settings.'));
+      if (m.pin) main.appendChild(clearPin);
+      if (!isNew) {
+        var have = D.points(ctx.store.activity, m.id);
+        var amt = num(5);
+        main.appendChild(field('Points: ' + have, row(amt,
+          btn('Give', 'small', function () { points(+amt.value); }),
+          btn('Take', 'ghost small', function () { points(-amt.value); }))));
+        var led = (ctx.store.activity.ledger || []).filter(function (l) { return l.member === m.id; }).slice(0, 12);
+        if (led.length) {
+          var ul = el('div', 'ad-ledger');
+          led.forEach(function (l) { ul.appendChild(row(el('span', 'ad-grow', l.reason), el('span', l.delta < 0 ? 'neg' : 'pos', (l.delta > 0 ? '+' : '') + l.delta), el('small', 'ad-hint', when(l.at)))); });
+          main.appendChild(field('Recent points', ul));
+        }
+      }
+      function points(n) {
+        if (!n) return;
+        ctx.store.edit('activity', function (a) { D.addPoints(a, m.id, n, (n > 0 ? 'Bonus from ' : 'Taken by ') + S.me.name); },
+          { who: S.me.name, what: (n > 0 ? 'gave ' : 'took ') + Math.abs(n) + ' points ' + (n > 0 ? 'to ' : 'from ') + m.name }).then(function () { edit(m); });
+      }
+      main.appendChild(row(
+        btn(isNew ? 'Add' : 'Save', '', function () {
+          var nm = name.value.trim();
+          if (!nm) { PH.toast('A name, please'); return; }
+          var p = pin.value.trim();
+          if (p && !/^\d{4,8}$/.test(p)) { PH.toast('A PIN is 4 to 8 digits'); return; }
+          if ((role.value !== 'kid') && !p && !m.pin) { PH.toast('Grown-ups need a PIN'); return; }
+          S.save((isNew ? 'added ' : 'changed ') + nm + ' (' + role.value + ')', function (c) {
+            c.members = c.members || [];
+            var rec = { id: m.id, name: nm, role: role.value, color: color, emoji: emoji.value.trim() || undefined, person: person.value || undefined,
+              calendars: cals.value().length ? cals.value() : undefined,
+              pin: clearPin.input.checked ? undefined : (p ? D.hashPin(p) : m.pin) };
+            var i = c.members.map(function (x) { return x.id; }).indexOf(m.id);
+            if (i >= 0) c.members[i] = rec; else c.members.push(rec);
+          }).then(function () {
+            if (S.me.setup && role.value === 'admin' && p) { PH.Admin.close(); PH.toast('Now sign in with your PIN'); }
+          });
+        }),
+        btn('Back', 'ghost', S.redraw),
+        isNew ? null : btn('Delete', 'ghost danger', function () {
+          PH.ask('Delete ' + m.name + '?', 'Their tasks stay, without them. Their points history is kept in the log.', [{ label: 'Delete', value: true, cls: 'danger' }]).then(function (ok) {
+            if (!ok) return;
+            S.save('removed ' + m.name, function (c) {
+              c.members = c.members.filter(function (x) { return x.id !== m.id; });
+              (c.tasks || []).forEach(function (t) { t.assignees = (t.assignees || []).filter(function (a) { return a !== m.id; }); });
+            });
+          });
+        })
+      ));
+    }
+  };
+
+  // ── tasks ────────────────────────────────────────────────────────────────
+  var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  function repeatText(r) {
+    r = r || { type: 'daily' };
+    if (r.type === 'daily') return 'Every day';
+    if (r.type === 'weekly') return (r.days || []).length === 7 ? 'Every day' : (r.days || []).map(function (d) { return DAYS[d]; }).join(' ');
+    return 'Once, ' + (r.date || 'today');
+  }
+  A.tabs.tasks = function (main, S) {
+    var ctx = S.ctx, cfg = ctx.store.config;
+    var ms = F.members(ctx);
+    main.appendChild(row(el('h2', 'ad-grow', 'Tasks'), btn('+ New task', 'small', function () { edit(null); })));
+    if (!ms.length) main.appendChild(el('p', 'ph-muted', 'Add people first, then give them tasks.'));
+    var tasks = (cfg.tasks || []).slice();
+    if (!tasks.length) main.appendChild(el('p', 'ph-muted', 'No tasks yet.'));
+    tasks.forEach(function (t) {
+      var who = (t.assignees || []).map(function (id) { var m = D.member(cfg, id); return m ? m.name : null; }).filter(Boolean).join(', ') || 'nobody';
+      var r = el('button', 'ad-item' + (t.paused ? ' paused' : ''));
+      r.appendChild(el('span', 'ad-icon', t.icon || '✨'));
+      var b = el('span', 'ad-grow');
+      b.appendChild(el('b', null, t.title));
+      b.appendChild(el('div', 'ad-hint', who + ' · ' + repeatText(t.repeat) + ' · ' + (t.part || 'any') + (t.approval ? ' · needs OK' : '') + (t.paused ? ' · paused' : '')));
+      r.appendChild(b);
+      r.appendChild(el('span', 'ph-coin', '+' + (t.points || 0)));
+      r.onclick = function () { edit(t); };
+      main.appendChild(r);
+    });
+
+    function edit(t) {
+      main.textContent = '';
+      var isNew = !t;
+      t = t || { id: D.id(), title: '', icon: '', points: 5, assignees: [], repeat: { type: 'daily' }, part: 'any' };
+      main.appendChild(el('h2', null, isNew ? 'New task' : t.title));
+      var title = text(t.title, 'Make your bed');
+      var icon = text(t.icon, '🛏');
+      var pts = num(t.points, 0);
+      var picks = el('div', 'ad-faces'), chosen = (t.assignees || []).slice();
+      ms.forEach(function (m) {
+        var f = el('button', 'ad-face' + (chosen.indexOf(m.id) >= 0 ? ' on' : '')); f.type = 'button';
+        f.appendChild(F.avatar(ctx, m, 44)); f.appendChild(el('span', null, m.name));
+        f.onclick = function () {
+          var i = chosen.indexOf(m.id);
+          if (i >= 0) chosen.splice(i, 1); else chosen.push(m.id);
+          f.classList.toggle('on', i < 0);
+        };
+        picks.appendChild(f);
+      });
+      var rep = t.repeat || { type: 'daily' };
+      var type = select([['daily', 'Every day'], ['weekly', 'On some days'], ['once', 'Once']], rep.type);
+      var days = el('div', 'ad-days'), dayset = (rep.days || [1, 2, 3, 4, 5]).slice();
+      DAYS.forEach(function (d, i) {
+        var b = el('button', 'ad-day' + (dayset.indexOf(i) >= 0 ? ' on' : ''), d); b.type = 'button';
+        b.onclick = function () { var k = dayset.indexOf(i); if (k >= 0) dayset.splice(k, 1); else dayset.push(i); b.classList.toggle('on', k < 0); };
+        days.appendChild(b);
+      });
+      var date = el('input'); date.type = 'date'; date.value = rep.date || D.dayKey();
+      var part = select(D.PARTS.map(function (p) { return [p[0], p[1]]; }), t.part || 'any');
+      var approval = check(t.approval, 'A grown-up must OK it before the points count');
+      var paused = check(t.paused, 'Paused (hidden until you switch it back on)');
+      main.appendChild(row(field('Task', title), field('Icon', icon), field('Points', pts)));
+      main.appendChild(field('For', picks));
+      var daysF = field('Days', days), dateF = field('Date', date);
+      main.appendChild(row(field('Repeats', type), field('When', part)));
+      main.appendChild(daysF); main.appendChild(dateF);
+      function vis() { daysF.style.display = type.value === 'weekly' ? '' : 'none'; dateF.style.display = type.value === 'once' ? '' : 'none'; }
+      type.onchange = vis; vis();
+      main.appendChild(approval); main.appendChild(paused);
+      main.appendChild(row(
+        btn(isNew ? 'Add task' : 'Save', '', function () {
+          var tt = title.value.trim();
+          if (!tt) { PH.toast('Give the task a name'); return; }
+          if (!chosen.length) { PH.toast('Pick who does it'); return; }
+          var r = { type: type.value };
+          if (r.type === 'weekly') r.days = dayset.sort();
+          if (r.type === 'once') r.date = date.value || D.dayKey();
+          S.save((isNew ? 'added task ' : 'changed task ') + '“' + tt + '”', function (c) {
+            c.tasks = c.tasks || [];
+            var rec = { id: t.id, title: tt, icon: icon.value.trim() || undefined, points: Math.max(0, +pts.value || 0), assignees: chosen,
+              repeat: r, part: part.value, approval: approval.input.checked || undefined, paused: paused.input.checked || undefined };
+            var i = c.tasks.map(function (x) { return x.id; }).indexOf(t.id);
+            if (i >= 0) c.tasks[i] = rec; else c.tasks.push(rec);
+          });
+        }),
+        btn('Back', 'ghost', S.redraw),
+        isNew ? null : btn('Delete', 'ghost danger', function () {
+          S.save('deleted task “' + t.title + '”', function (c) { c.tasks = c.tasks.filter(function (x) { return x.id !== t.id; }); });
+        })
+      ));
+    }
+  };
+
+  // ── rewards ──────────────────────────────────────────────────────────────
+  A.tabs.rewards = function (main, S) {
+    var cfg = S.ctx.store.config;
+    main.appendChild(el('h2', null, 'Rewards'));
+    main.appendChild(el('p', 'ad-hint', 'Kids spend points on these. Each needs a grown-up’s OK.'));
+    var rows = [];
+    (cfg.rewards || []).forEach(function (r) { add(r); });
+    var list = el('div');
+    rows.forEach(function (r) { list.appendChild(r.el); });
+    main.appendChild(list);
+    function add(r) {
+      var item = { id: r.id || D.id(), icon: text(r.icon, '🍨'), name: text(r.name, 'Ice cream'), cost: num(r.cost, 0) };
+      item.icon.className = 'ad-small';
+      item.el = row(item.icon, item.name, item.cost, btn('✕', 'ghost small', function () { item.el.remove(); rows.splice(rows.indexOf(item), 1); }));
+      rows.push(item);
+      return item;
+    }
+    main.appendChild(row(
+      btn('+ Add a reward', 'ghost small', function () { list.appendChild(add({ cost: 10 }).el); }),
+      btn('Save rewards', '', function () {
+        S.save('changed the rewards', function (c) {
+          c.rewards = rows.filter(function (i) { return i.name.value.trim(); }).map(function (i) {
+            return { id: i.id, icon: i.icon.value.trim(), name: i.name.value.trim(), cost: Math.max(0, +i.cost.value || 0) };
+          });
+        });
+      })
+    ));
+  };
+
+  // ── log ──────────────────────────────────────────────────────────────────
+  A.tabs.log = function (main, S) {
+    var log = S.ctx.store.activity.log || [];
+    main.appendChild(el('h2', null, 'What happened'));
+    if (!log.length) main.appendChild(el('p', 'ph-muted', 'Nothing yet. Every change and every ticked task shows up here.'));
+    var last = null;
+    log.slice(0, 300).forEach(function (e) {
+      var d = new Date(e.at), key = d.toDateString();
+      if (key !== last) { main.appendChild(el('div', 'ph-part', U.dayLabel(d))); last = key; }
+      main.appendChild(row(el('small', 'ad-time', U.time(d)), el('b', 'ad-who', e.who), el('span', 'ad-grow', e.what)));
+    });
+  };
+
+  // ── pages and modules ────────────────────────────────────────────────────
+  A.tabs.pages = function (main, S) {
+    var ctx = S.ctx;
+    var pages = JSON.parse(JSON.stringify(ctx.store.config.pages || PH.defaultPages()));
+    main.appendChild(el('h2', null, 'Pages'));
+    main.appendChild(el('p', 'ad-hint', 'Each page is a layout of boxes. Put as many modules as you like in a box; they stack top to bottom. Easier: tap ✎ Design pages in the side menu to change pages right on the screen.'));
+    var wrap = el('div');
+    main.appendChild(wrap);
+    function draw() {
+      wrap.textContent = '';
+      pages.forEach(function (p, pi) {
+        var card = el('div', 'ad-page');
+        var title = text(p.title, 'Page name'); title.oninput = function () { p.title = title.value; };
+        var icon = text(p.icon || '', '⭐'); icon.className = 'ad-small'; icon.oninput = function () { p.icon = icon.value; };
+        var lay = select(Object.keys(PH.LAYOUTS).map(function (k) { return [k, PH.LAYOUTS[k].label]; }).concat(p.layout ? [] : [['', 'Custom (from config.js)']]), p.layout || '');
+        lay.onchange = function () { p.layout = lay.value; delete p.columns; delete p.areas; delete p.rows; draw(); };
+        card.appendChild(row(icon, title, lay,
+          btn('↑', 'ghost small', function () { if (pi) { pages.splice(pi - 1, 0, pages.splice(pi, 1)[0]); draw(); } }),
+          btn('✕', 'ghost small danger', function () { pages.splice(pi, 1); draw(); })));
+        card.appendChild(field('Who can see it (nothing ticked = everyone; admins see every page, parents see kids’ pages)', A.whoPicks(ctx, p)));
+        var L = PH.layoutOf(p);
+        card.appendChild(preview(L));
+        (p.modules || []).forEach(function (m, mi) {
+          var def = PH.modules[m.type] || {};
+          var line = el('div', 'ad-module');
+          var head = row(el('b', 'ad-grow', def.label || m.type),
+            select(L.names.map(function (n) { return [n, 'in: ' + n]; }), m.area),
+            btn('↑', 'ghost small', function () { if (mi) { p.modules.splice(mi - 1, 0, p.modules.splice(mi, 1)[0]); draw(); } }),
+            btn('✕', 'ghost small danger', function () { p.modules.splice(mi, 1); draw(); }));
+          head.querySelector('select').onchange = function (e) { m.area = e.target.value; };
+          line.appendChild(head);
+          var opts = el('div', 'ad-opts');
+          (def.options || []).forEach(function (o) { opts.appendChild(A.option(ctx, m, o)); });
+          var grow = check(m.grow, 'Take the spare height'); grow.input.onchange = function () { m.grow = grow.input.checked; };
+          opts.appendChild(grow);
+          line.appendChild(opts);
+          card.appendChild(line);
+        });
+        var types = Object.keys(PH.modules).map(function (k) { return [k, PH.modules[k].label || k]; });
+        types = types.concat(PH.KNOWN_MODULES.filter(function (k) { return !PH.modules[k[0]]; }));
+        var add = select([['', '+ Add a module…']].concat(types), '');
+        add.onchange = function () {
+          if (!add.value) return;
+          var t = add.value;
+          (PH.modules[t] ? Promise.resolve() : PH.loadScript('modules/' + t + '.js?v=' + PH.VERSION)).then(function () {
+            p.modules = p.modules || [];
+            p.modules.push({ type: t, area: L.names[L.names.length - 1] });
+            draw();
+          });
+        };
+        card.appendChild(add);
+        wrap.appendChild(card);
+      });
+    }
+    function preview(L) {
+      var g = el('div', 'ad-layout');
+      g.style.gridTemplateColumns = L.columns;
+      if (L.rows) g.style.gridTemplateRows = L.rows;
+      g.style.gridTemplateAreas = L.areas.map(function (a) { return '"' + a + '"'; }).join(' ');
+      L.names.forEach(function (n) { var c = el('div', null, n); c.style.gridArea = n; g.appendChild(c); });
+      return g;
+    }
+    draw();
+    main.appendChild(row(
+      btn('+ Add a page', 'ghost small', function () { pages.push({ id: D.id(), title: 'New page', icon: '✨', layout: 'two', modules: [] }); draw(); }),
+      btn('Save pages', '', function () { S.save('changed the pages', function (c) { c.pages = pages; }); }),
+      btn('Undo changes', 'ghost', S.redraw)
+    ));
+  };
+  // modules that ship with the app, so they can be added before they are loaded
+  PH.KNOWN_MODULES = [['marauders-map', 'Marauder’s Map'], ['clock', 'Clock'], ['calendar', 'Calendar'], ['family', 'Family board'],
+    ['tasks', 'Tasks for today'], ['rewards', 'Rewards shop'], ['todo', 'To-do / shopping list'], ['photos', 'Photo album'], ['drawing', 'Drawing pad']];
+
+  // ── floors ───────────────────────────────────────────────────────────────
+  A.tabs.floors = function (main, S) {
+    var ctx = S.ctx;
+    var floors = JSON.parse(JSON.stringify(ctx.store.config.floors && ctx.store.config.floors.length ? ctx.store.config.floors : [PH.builtinFloor()]));
+    main.appendChild(el('h2', null, 'Floors'));
+    main.appendChild(el('p', 'ad-hint', 'With two or more floors, the map shows tabs to switch, and dots where someone is moving.'));
+    floors.forEach(function (f, fi) {
+      var b = el('button', 'ad-item');
+      b.appendChild(el('span', 'ad-icon', f.builtin ? '📜' : '🗺'));
+      var t = el('span', 'ad-grow'); t.appendChild(el('b', null, f.name));
+      t.appendChild(el('div', 'ad-hint', f.builtin ? 'Hand-drawn parchment art · ' + Object.keys(f.rooms || {}).length + ' rooms' : (f.rooms || []).length + ' rooms'));
+      b.appendChild(t);
+      b.onclick = function () { edit(fi); };
+      main.appendChild(b);
+    });
+    main.appendChild(row(btn('+ Add a floor', 'small', function () {
+      floors.push({ id: D.id(), name: 'Ground Floor', image: '', rooms: [] }); edit(floors.length - 1);
+    })));
+
+    function saveAll(what) { return S.save(what, function (c) { c.floors = floors; }); }
+
+    function edit(fi) {
+      var f = floors[fi];
+      main.textContent = '';
+      main.appendChild(el('h2', null, f.name));
+      var name = text(f.name);
+      main.appendChild(row(field('Name', name),
+        btn('↑ Move up', 'ghost small', function () { if (fi) { floors.splice(fi - 1, 0, floors.splice(fi, 1)[0]); saveAll('moved floor ' + f.name); } })));
+      if (f.builtin) builtinRooms(f);
+      else customFloor(f);
+      main.appendChild(row(
+        btn('Save floor', '', function () { f.name = name.value.trim() || f.name; collect(); saveAll('changed floor ' + f.name); }),
+        btn('Back', 'ghost', S.redraw),
+        floors.length > 1 ? btn('Delete floor', 'ghost danger', function () { floors.splice(fi, 1); saveAll('deleted floor ' + f.name); }) : null
+      ));
+    }
+
+    var collectors = [];
+    function collect() { collectors.forEach(function (c) { c(); }); }
+
+    function roomFields(r) {
+      var lights = multiEntity(ctx, ['light', 'switch'], r.lights);
+      var motion = entitySelect(ctx, ['binary_sensor'], r.motion);
+      var temp = entitySelect(ctx, ['sensor'], r.temperature);
+      var hum = entitySelect(ctx, ['sensor'], r.humidity);
+      var smoke = entitySelect(ctx, ['binary_sensor'], r.smoke);
+      var box = el('div', 'ad-room');
+      box.appendChild(field('Lights (tap a lamp to toggle)', lights));
+      box.appendChild(row(field('Motion (footprints)', motion), field('Smoke', smoke)));
+      box.appendChild(row(field('Temperature', temp), field('Humidity', hum)));
+      collectors.push(function () {
+        r.lights = lights.value(); r.motion = motion.value || undefined; r.temperature = temp.value || undefined;
+        r.humidity = hum.value || undefined; r.smoke = smoke.value || undefined;
+      });
+      return box;
+    }
+
+    function builtinRooms(f) {
+      collectors = [];
+      f.rooms = f.rooms || {};
+      Object.keys(PH.MAP_GEOMETRY).forEach(function (k) {
+        f.rooms[k] = f.rooms[k] || {};
+        var d = el('details', 'ad-details');
+        d.appendChild(el('summary', null, PH.MAP_NAMES[k] || k));
+        d.appendChild(roomFields(f.rooms[k]));
+        main.appendChild(d);
+      });
+    }
+
+    function customFloor(f) {
+      collectors = [];
+      var url = text(f.image, '/local/floors/ground.png or upload');
+      var night = text(f.night, 'optional night picture');
+      var up = el('input'); up.type = 'file'; up.accept = 'image/*';
+      up.onchange = function () {
+        if (!up.files[0]) return;
+        PH.toast('Uploading…');
+        A.upload(ctx, up.files[0]).then(function (r) { f.image = url.value = r.url; f.width = r.width; f.height = r.height; canvas(); PH.toast('Picture ready'); },
+          function (e) { PH.toast('Upload failed: ' + e.message); });
+      };
+      url.onchange = function () { f.image = url.value.trim(); f.width = f.height = undefined; canvas(); };
+      night.onchange = function () { f.night = night.value.trim() || undefined; };
+      main.appendChild(field('Floor plan picture', row(url, up), 'A plain top-down plan works best. Uploads are kept by Home Assistant.'));
+      main.appendChild(field('Night picture', night));
+      main.appendChild(el('p', 'ad-hint', 'Drag on the plan to draw a room. Tap a room to change it.'));
+      var stage = el('div', 'ad-floor');
+      main.appendChild(stage);
+      var detail = el('div');
+      main.appendChild(detail);
+      var sel = null, redraw = null;
+      function canvas() {
+        stage.textContent = '';
+        if (!f.image) { stage.appendChild(el('p', 'ph-muted', 'Add a picture first.')); return; }
+        var pic = el('img'); pic.src = f.image; pic.draggable = false;
+        pic.onload = function () { if (!f.width) { f.width = pic.naturalWidth; f.height = pic.naturalHeight; } };
+        stage.appendChild(pic);
+        (f.rooms || []).forEach(function (r) {
+          var z = el('div', 'ad-zone' + (r === sel ? ' on' : ''), r.name);
+          z.style.left = r.rect[0] + '%'; z.style.top = r.rect[1] + '%'; z.style.width = r.rect[2] + '%'; z.style.height = r.rect[3] + '%';
+          z.onpointerdown = function (e) { e.stopPropagation(); };
+          z.onclick = function (e) { e.stopPropagation(); pickRoom(r); };
+          stage.appendChild(z);
+        });
+      }
+      redraw = canvas;
+      var start = null, ghost = null;
+      function pct(e) { var b = stage.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * 100, (e.clientY - b.top) / b.height * 100]; }
+      stage.onpointerdown = function (e) {
+        if (!f.image) return;
+        start = pct(e);
+        ghost = el('div', 'ad-zone ghost'); stage.appendChild(ghost);
+        stage.setPointerCapture(e.pointerId);
+      };
+      stage.onpointermove = function (e) {
+        if (!start) return;
+        var p = pct(e);
+        var x = Math.min(p[0], start[0]), y = Math.min(p[1], start[1]);
+        ghost.style.left = x + '%'; ghost.style.top = y + '%';
+        ghost.style.width = Math.abs(p[0] - start[0]) + '%'; ghost.style.height = Math.abs(p[1] - start[1]) + '%';
+      };
+      stage.onpointerup = function (e) {
+        if (!start) return;
+        var p = pct(e), s0 = start; start = null;
+        var clamp = function (v) { return Math.max(0, Math.min(100, v)); };
+        var x = clamp(Math.min(p[0], s0[0])), y = clamp(Math.min(p[1], s0[1]));
+        var w = Math.min(100 - x, Math.abs(p[0] - s0[0])), h = Math.min(100 - y, Math.abs(p[1] - s0[1]));
+        if (w < 3 || h < 3) { canvas(); return; }
+        var rect = [+x.toFixed(2), +y.toFixed(2), +w.toFixed(2), +h.toFixed(2)];
+        if (sel && sel._redraw) { sel.rect = rect; delete sel._redraw; canvas(); pickRoom(sel); return; }
+        var r = { id: D.id(), name: 'Room ' + ((f.rooms || []).length + 1), rect: rect, lights: [] };
+        f.rooms = f.rooms || []; f.rooms.push(r);
+        pickRoom(r);
+      };
+      function pickRoom(r) {
+        collect(); collectors = [];
+        sel = r;
+        canvas();
+        detail.textContent = '';
+        var nm = text(r.name);
+        collectors.push(function () { r.name = nm.value.trim() || r.name; });
+        detail.appendChild(row(field('Room name', nm),
+          btn('Redraw', 'ghost small', function () { r._redraw = true; PH.toast('Drag the new outline on the plan'); }),
+          btn('Remove room', 'ghost small danger', function () { f.rooms.splice(f.rooms.indexOf(r), 1); sel = null; detail.textContent = ''; canvas(); })));
+        detail.appendChild(roomFields(r));
+      }
+      canvas();
+    }
+  };
+
+  // upload a picture to HA's image store (image_upload, part of default HA) and return its URL
+  A.upload = function (ctx, file) {
+    return shrink(file).then(function (blob) {
+      if (PH.App.mock) return { url: blob.dataUrl, width: blob.w, height: blob.h };          // demo mode
+      return ctx.server.api('POST', '/api/uploads?name=' + encodeURIComponent(file.name), undefined, { blob: blob.blob, type: 'image/jpeg' })
+        .then(function (r) { return { url: r.url, width: blob.w, height: blob.h }; });
+    });
+  };
+  // big phone photos are shrunk to 2400px so the frame stays quick
+  function shrink(file) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () {
+        var k = Math.min(1, 2400 / Math.max(img.width, img.height));
+        var c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        var dataUrl = c.toDataURL('image/jpeg', 0.85);
+        c.toBlob(function (b) { resolve({ blob: b, dataUrl: dataUrl, w: c.width, h: c.height }); }, 'image/jpeg', 0.85);
+      };
+      img.onerror = function () { reject(new Error('not a picture')); };
+      img.src = URL.createObjectURL(file);
+    });
+  }
+
+  // ── settings ─────────────────────────────────────────────────────────────
+  A.tabs.settings = function (main, S) {
+    var ctx = S.ctx, cfg = ctx.store.config, st = Object.assign({}, cfg.settings);
+    main.appendChild(el('h2', null, 'Settings'));
+    var idle = num(st.idleReturnSeconds, 0);
+    var kidPins = check(st.kidPins, 'Kids use their PIN to open their list');
+    var shop = select(listChoices(ctx), st.shoppingList || 'shopping');
+    var famCal = select(calChoices(ctx, true), st.familyCalendar || 'local');
+    var saver = num(st.screensaverMinutes, 0);
+    var theme = select(PH.App.THEMES, st.theme === 'bluey' ? 'bluey' : 'marauder');
+    theme.onchange = function () { document.documentElement.dataset.theme = theme.value; };
+    var drawer = select([['wide', 'Wide: icons and names'], ['compact', 'Compact: icons only']], st.drawer || 'wide');
+    main.appendChild(row(field('Theme', theme, 'Changes straight away here; Save settings to use it on every screen.'), field('Side menu to start with', drawer, 'Each screen can still switch with the « button.')));
+    main.appendChild(field('Back to the first page after (seconds, 0 = never)', idle));
+    var grown = F.members(ctx).filter(function (m) { return m.role !== 'kid'; });
+    var home = select([['', 'Nobody (only pages for everyone)']].concat(grown.map(function (m) { return [m.id, m.name]; })), st.homeProfile || '');
+    var kidT = num(st.kidTimeoutMinutes == null ? 10 : st.kidTimeoutMinutes, 0);
+    main.appendChild(row(field('The frame rests on', home, 'Who the frame shows when a kid’s time is up.'),
+      field('Kids switch back after (minutes untouched, 0 = never)', kidT)));
+    main.appendChild(kidPins);
+    main.appendChild(row(field('Shopping list for “add to the list”', shop), field('New events go in', famCal)));
+    main.appendChild(field('Photo slideshow after (minutes untouched, 0 = off)', saver));
+    main.appendChild(row(
+      btn('Save settings', '', function () {
+        S.save('changed settings', function (c) {
+          c.settings = Object.assign({}, c.settings, {
+            idleReturnSeconds: +idle.value || 0, kidPins: kidPins.input.checked, shoppingList: shop.value || undefined, familyCalendar: famCal.value || undefined,
+            screensaverMinutes: +saver.value || 0,
+            theme: theme.value, drawer: drawer.value,
+            homeProfile: home.value || undefined, kidTimeoutMinutes: kidT.value === '' ? 10 : +kidT.value
+          });
+        });
+      })));
+
+    main.appendChild(el('h2', null, 'Backup'));
+    main.appendChild(el('p', 'ad-hint', 'Everything is kept by the app server, which also saves a copy every day for 14 days. You can copy it all here too.'));
+    var area = el('textarea', 'ad-json'); area.rows = 6;
+    main.appendChild(area);
+    main.appendChild(row(
+      btn('Show my setup', 'ghost small', function () { area.value = JSON.stringify({ config: ctx.store.config, activity: ctx.store.activity, lists: ctx.store.lists, events: ctx.store.events }); area.select(); }),
+      btn('Load from text', 'ghost small danger', function () {
+        var data; try { data = JSON.parse(area.value); } catch (e) { PH.toast('That is not a backup'); return; }
+        if (!data.config) { PH.toast('That is not a backup'); return; }
+        PH.ask('Replace everything?', 'People, tasks, pages and floors are replaced with the backup.', [{ label: 'Replace', value: true, cls: 'danger' }]).then(function (ok) {
+          if (!ok) return;
+          ctx.store.edit('config', function (c) { Object.keys(c).forEach(function (k) { delete c[k]; }); Object.assign(c, data.config); }, { who: S.me.name, what: 'loaded a backup' });
+          ['activity', 'lists', 'events'].forEach(function (k) {
+            if (data[k]) ctx.store.edit(k, function (a) { Object.keys(a).forEach(function (x) { delete a[x]; }); Object.assign(a, data[k]); });
+          });
+        });
+      })));
+  };
+
+  // ── lists ────────────────────────────────────────────────────────────────
+  A.tabs.lists = function (main, S) {
+    var ctx = S.ctx;
+    main.appendChild(row(el('h2', 'ad-grow', 'Lists'), btn('+ New list', 'small', function () {
+      PH.ask('New list', null, [{ label: 'Groceries', value: 'Groceries' }, { label: 'Packing', value: 'Packing' }, { label: 'Ideas', value: 'Ideas' }, { label: 'Another name…', value: '?' }]).then(function (v) {
+        if (!v) return;
+        var name = v === '?' ? (prompt('Name of the list') || '').trim() : v;
+        if (!name) return;
+        ctx.store.edit('lists', function (ls) { ls.lists.push({ id: D.id(), name: name, icon: '📝', items: [] }); }, { who: S.me.name, what: 'made the list “' + name + '”' }).then(S.redraw);
+      });
+    })));
+    main.appendChild(el('p', 'ad-hint', 'Kept on the app server. Put a list on a page from 🗂 Pages → Add a module → To-do / shopping list.'));
+    PH.lists.all(ctx).forEach(function (l) {
+      var name = text(l.name), icon = text(l.icon || '', '🛒'); icon.className = 'ad-small';
+      var open = l.items.filter(function (i) { return !i.done; }).length;
+      main.appendChild(row(icon, name, el('span', 'ad-hint', open + ' to do · ' + (l.items.length - open) + ' done'),
+        btn('Save', 'small', function () {
+          ctx.store.edit('lists', function (ls) { var x = D.list(ls, l.id); if (x) { x.name = name.value.trim() || x.name; x.icon = icon.value.trim(); } }, { who: S.me.name, what: 'renamed a list to “' + name.value.trim() + '”' }).then(function () { PH.toast('Saved'); });
+        }),
+        btn('Delete', 'ghost small danger', function () {
+          PH.ask('Delete “' + l.name + '”?', 'Its items go too.', [{ label: 'Delete', value: true, cls: 'danger' }]).then(function (ok) {
+            if (ok) ctx.store.edit('lists', function (ls) { ls.lists = ls.lists.filter(function (x) { return x.id !== l.id; }); }, { who: S.me.name, what: 'deleted the list “' + l.name + '”' }).then(S.redraw);
+          });
+        })));
+    });
+  };
+
+  // ── photos ───────────────────────────────────────────────────────────────
+  A.tabs.photos = function (main, S) {
+    var ctx = S.ctx;
+    main.appendChild(el('h2', null, 'Photos'));
+    main.appendChild(el('p', 'ad-hint', 'For the photo album and the slideshow. Open this page on a phone to add photos straight from it.'));
+    var up = el('input'); up.type = 'file'; up.accept = 'image/*'; up.multiple = true;
+    var bar = el('div', 'ad-hint');
+    up.onchange = function () {
+      var files = [].slice.call(up.files), done = 0;
+      if (!files.length) return;
+      bar.textContent = 'Adding ' + files.length + ' photo' + (files.length > 1 ? 's' : '') + '…';
+      files.reduce(function (p, f) {
+        return p.then(function () {
+          return PH.shrinkImage(f, 2400).then(function (b) { return ctx.server.uploadPhoto(b.blob, f.name.replace(/\.\w+$/, '') + '.jpg'); })
+            .then(function () { done++; bar.textContent = done + ' of ' + files.length + ' added'; }, function (e) { PH.toast(f.name + ': ' + e.message); });
+        });
+      }, Promise.resolve()).then(function () {
+        ctx.store.log(S.me.name, 'added ' + done + ' photo' + (done === 1 ? '' : 's'));
+        up.value = ''; S.redraw();
+      });
+    };
+    main.appendChild(row(field('Add photos', up), bar));
+    var grid = el('div', 'ad-photos');
+    main.appendChild(grid);
+
+    // Immich: albums from the family's own photo server
+    main.appendChild(el('h2', null, 'Immich'));
+    var ib = el('div', 'ad-box');
+    main.appendChild(ib);
+    function immich() {
+      ib.textContent = '';
+      ctx.server.immich('status').then(function (st) {
+        var url = text(st.url, 'http://192.168.68.10:2283');
+        var key = text('', st.configured ? 'API key is saved · paste to change' : 'API key (Immich → Account settings → API keys)');
+        ib.appendChild(row(field('Immich address', url), field('API key', key)));
+        ib.appendChild(row(btn(st.configured ? 'Save' : 'Connect', 'small', function () {
+          ctx.server.immich('setup', { url: url.value.trim(), apiKey: key.value.trim() || undefined }).then(function () { PH.toast('Immich is connected'); immich(); }, function (e) { PH.toast(e.message); });
+        }), st.configured ? btn('Disconnect', 'ghost small', function () { ctx.server.immich('forget').then(immich); }) : null));
+        if (!st.configured) return;
+        var chosen = (((ctx.store.config.settings || {}).immich) || {}).albums || [];
+        ib.appendChild(el('p', null, 'Albums to show:'));
+        var pk = el('div', 'ad-picks');
+        ib.appendChild(pk);
+        ctx.server.immich('albums').then(function (as) {
+          var old = pk;
+          pk = picks(as.map(function (a) { return [a.id, a.name + ' (' + a.count + ')']; }), chosen);
+          ib.replaceChild(pk, old);
+          ib.appendChild(row(btn('Save albums', 'small', function () {
+            var v = pk.value();
+            S.save('chose Immich albums', function (c) { c.settings = Object.assign({}, c.settings, { immich: { albums: v } }); });
+          })));
+        }, function (e) { ib.appendChild(el('p', 'ph-error', e.message)); });
+      });
+    }
+    immich();
+    ctx.server.photos().then(function (ps) {
+      if (!ps.length) grid.appendChild(el('p', 'ad-hint', 'No photos yet.'));
+      ps.forEach(function (p) {
+        var c = el('div', 'ad-photo');
+        var im = el('img'); im.src = p.url; im.loading = 'lazy';
+        c.appendChild(im);
+        c.appendChild(btn('✕', 'ghost small', function () {
+          PH.ask('Delete this photo?', p.name, [{ label: 'Delete', value: true, cls: 'danger' }]).then(function (ok) {
+            if (ok) ctx.server.deletePhoto(p.name).then(function () { ctx.store.log(S.me.name, 'deleted a photo'); c.remove(); });
+          });
+        }));
+        grid.appendChild(c);
+      });
+    });
+  };
+
+  // ── calendars (Google, straight from the app server) ─────────────────────
+  A.tabs.calendars = function (main, S) {
+    var ctx = S.ctx, cfg = ctx.store.config;
+    var cals = JSON.parse(JSON.stringify(PH.cal.sources(ctx)));
+    main.appendChild(el('h2', null, 'Calendars'));
+    var list = el('div');
+    main.appendChild(list);
+    function drawList() {
+      list.textContent = '';
+      cals.forEach(function (c, i) {
+        var name = text(c.name);
+        name.oninput = function () { c.name = name.value; };
+        var sw = el('div', 'ad-swatches');
+        [''].concat(F.COLORS).forEach(function (col) {
+          var b = el('button', 'ad-swatch' + ((c.color || '') === col ? ' on' : '')); b.type = 'button';
+          b.style.background = col || 'transparent'; if (!col) { b.textContent = 'auto'; b.title = 'The person’s colour, or automatic'; }
+          b.onclick = function () { c.color = col || undefined; drawList(); };
+          sw.appendChild(b);
+        });
+        var kind = (c.type === 'local' ? 'On the frame' : c.type === 'outlook' ? 'Outlook' : 'Google') + (c.writable ? '' : ' · view only');
+        list.appendChild(row(el('span', 'ad-tag', kind), name, sw,
+          c.type === 'local' ? null : btn('Remove', 'ghost small', function () { cals.splice(i, 1); drawList(); })));
+      });
+    }
+    drawList();
+    main.appendChild(row(btn('Save calendars', '', function () { S.save('changed the calendars', function (c) { c.calendars = cals; }); })));
+
+    var g = el('div', 'ad-box');
+    main.appendChild(el('h2', null, 'Google Calendar'));
+    main.appendChild(g);
+    function google() {
+      g.textContent = '';
+      g.appendChild(el('p', 'ad-hint', 'Checking…'));
+      ctx.server.google('status').then(function (st) {
+        g.textContent = '';
+        if (st.signedIn) {
+          g.appendChild(el('p', null, '✅ Signed in to Google. Pick the calendars to show:'));
+          var picks2 = el('div', 'ad-picks');
+          g.appendChild(picks2);
+          ctx.server.google('calendars').then(function (gs) {
+            gs.forEach(function (gc) {
+              var id = 'g:' + gc.id;
+              var has = cals.some(function (c) { return c.id === id; });
+              var b = el('button', 'ad-pick' + (has ? ' on' : ''), gc.name + (gc.writable ? '' : ' (view only)')); b.type = 'button';
+              b.onclick = function () {
+                var i = cals.map(function (c) { return c.id; }).indexOf(id);
+                if (i >= 0) cals.splice(i, 1);
+                else cals.push({ id: id, type: 'google', gid: gc.id, name: gc.name, writable: gc.writable });
+                b.classList.toggle('on', i < 0);
+                drawList();
+              };
+              picks2.appendChild(b);
+            });
+            g.appendChild(el('p', 'ad-hint', 'Then tap “Save calendars” above. Link a calendar to a person in 👪 People so it shows in their colour.'));
+          }, function (e) { g.appendChild(el('p', 'ph-error', e.message)); });
+          g.appendChild(row(btn('Sign out of Google', 'ghost small', function () { ctx.server.google('signout').then(google); })));
+          return;
+        }
+        g.appendChild(el('p', 'ad-hint', 'The frame talks to Google itself, with your own free Google key. Make the key once on a computer (about 10 minutes, steps in the README: “Google Calendar”). Then do the rest from a phone or computer that can open Google.'));
+        var id = text('', 'Client ID (….apps.googleusercontent.com)');
+        var sec = text('', st.configured ? 'Client secret is saved · paste to change' : 'Client secret');
+        g.appendChild(field('1. Client ID', id)); g.appendChild(field('Client secret', sec));
+        var link = el('div');
+        g.appendChild(row(btn('2. Get the Google sign-in', 'small', function () {
+          ctx.server.google('start', { clientId: id.value.trim() || undefined, clientSecret: sec.value.trim() || undefined }).then(function (r) {
+            link.textContent = '';
+            var a = el('a', 'ph-btn small', 'Sign in with Google ↗'); a.href = r.url; a.target = '_blank'; a.rel = 'noopener';
+            link.appendChild(a);
+            link.appendChild(el('p', 'ad-hint', 'Google says “hasn’t verified this app”: that is your own key, so tap Advanced → Go to (unsafe). Allow both. At the end the browser shows a page that can’t be reached, starting http://127.0.0.1:53682/. Copy that whole address and paste it below.'));
+          }, function (e) { PH.toast(e.message); });
+        })));
+        g.appendChild(link);
+        var back = text('', 'http://127.0.0.1:53682/?state=…&code=…');
+        g.appendChild(field('3. The address from the browser bar', back));
+        g.appendChild(row(btn('Finish sign-in', 'small', function () {
+          ctx.server.google('finish', back.value).then(function (r) {
+            PH.toast(r.partial ? 'Signed in, but editing was not allowed. Sign in again and tick both.' : 'Google is connected');
+            ctx.store.log(S.me.name, 'connected Google Calendar');
+            google();
+          }, function (e) { PH.toast(e.message); });
+        })));
+      }, function (e) { g.textContent = ''; g.appendChild(el('p', 'ph-error', 'The app server did not answer: ' + e.message)); });
+    }
+    google();
+
+    // Outlook / Microsoft 365: a code typed on any phone
+    var o = el('div', 'ad-box');
+    main.appendChild(el('h2', null, 'Outlook / Microsoft 365'));
+    main.appendChild(o);
+    var timer = null;
+    function outlook() {
+      clearTimeout(timer);
+      if (!document.body.contains(o)) return;
+      ctx.server.outlook('status').then(function (st) {
+        o.textContent = '';
+        if (st.signedIn) {
+          o.appendChild(el('p', null, '✅ Signed in to Outlook. Pick the calendars to show:'));
+          var pk = el('div', 'ad-picks');
+          o.appendChild(pk);
+          ctx.server.outlook('calendars').then(function (os) {
+            os.forEach(function (oc) {
+              var id = 'o:' + oc.id;
+              var has = cals.some(function (c) { return c.id === id; });
+              var b = el('button', 'ad-pick' + (has ? ' on' : ''), oc.name + (oc.writable ? '' : ' (view only)')); b.type = 'button';
+              b.onclick = function () {
+                var i = cals.map(function (c) { return c.id; }).indexOf(id);
+                if (i >= 0) cals.splice(i, 1);
+                else cals.push({ id: id, type: 'outlook', gid: oc.id, name: oc.name, writable: oc.writable });
+                b.classList.toggle('on', i < 0);
+                drawList();
+              };
+              pk.appendChild(b);
+            });
+            o.appendChild(el('p', 'ad-hint', 'Then tap “Save calendars” above.'));
+          }, function (e) { o.appendChild(el('p', 'ph-error', e.message)); });
+          o.appendChild(row(btn('Sign out of Outlook', 'ghost small', function () { ctx.server.outlook('signout').then(outlook); })));
+          return;
+        }
+        if (st.pending) {
+          o.appendChild(el('p', null, 'On any phone or computer, open ' + st.pending.uri + ' and type this code:'));
+          o.appendChild(el('div', 'ad-code', st.pending.code));
+          o.appendChild(el('p', 'ad-hint', 'This page carries on by itself once you have signed in.'));
+          timer = setTimeout(outlook, 4000);
+          return;
+        }
+        if (st.failed) o.appendChild(el('p', 'ph-error', 'Microsoft said: ' + st.failed));
+        o.appendChild(el('p', 'ad-hint', 'Needs your own free Microsoft “app registration” (Client ID, about 5 minutes, steps in the README: “Outlook”).'));
+        var cid = text('', st.configured ? 'Client ID is saved · paste to change' : 'Application (client) ID');
+        o.appendChild(field('Application (client) ID', cid));
+        o.appendChild(row(btn('Get a sign-in code', 'small', function () {
+          ctx.server.outlook('start', { clientId: cid.value.trim() || undefined }).then(outlook, function (e) { PH.toast(e.message); });
+        })));
+      }, function (e) { o.textContent = ''; o.appendChild(el('p', 'ph-error', e.message)); });
+    }
+    outlook();
+  };
+
+  // ── Home Assistant (only the map and presence use it) ────────────────────
+  A.tabs.hass = function (main, S) {
+    var ctx = S.ctx, st = (ctx.store.config.settings || {}).hass || {};
+    main.appendChild(el('h2', null, 'Home Assistant'));
+    main.appendChild(el('p', 'ad-hint', 'Home Assistant is one module: the Marauder’s Map (lights, motion, temperature) and home/away on the family board. Everything else works without it.'));
+    var url = text(st.url, 'http://192.168.68.122:8123');
+    main.appendChild(field('Address', url));
+    var status = { connected: '✅ Connected on this screen', connecting: 'Connecting…', disconnected: 'Can’t reach it right now', auth_invalid: '⚠ It refused this screen’s sign-in', signed_out: 'This screen is not signed in', off: 'Not set up' }[PH.App.hassStatus] || PH.App.hassStatus;
+    main.appendChild(el('p', null, status));
+    main.appendChild(row(
+      btn('Save address', '', function () {
+        var u = url.value.trim().replace(/\/+$/, '');
+        if (u && !/^https?:\/\/[^/]+$/.test(u)) { PH.toast('Like http://192.168.1.10:8123'); return; }
+        S.save('set the Home Assistant address', function (c) { c.settings = Object.assign({}, c.settings, { hass: { url: u } }); });
+      }),
+      btn('Sign this screen in', 'ghost', function () { location.href = location.pathname + '?setup' + (PH.App.mock ? '&mock' : ''); }),
+      btn('Sign this screen out', 'ghost small', function () { PH.Auth.clear(); PH.App._hassKey = null; PH.App.startHass(); S.redraw(); })));
+    main.appendChild(el('p', 'ad-hint', 'Each screen signs in once (HA’s login page or a long-lived token). The sign-in stays in that browser.'));
+
+    // ── spells: scenes and scripts as buttons beside the map ──
+    main.appendChild(el('h2', null, '🪄 Spells'));
+    main.appendChild(el('p', 'ad-hint', 'Buttons beside the map that run a Home Assistant scene, script or automation. Casting one also tells HA (event “professorhome_spell”) and goes in the log.'));
+    var spells = JSON.parse(JSON.stringify((ctx.store.config.settings || {}).spells || []));
+    var NAMES = [['Lumos', '💡', 'lights on'], ['Nox', '🌑', 'lights off'], ['Muffliato', '🤫', 'quiet the house'], ['Alohomora', '🔓', 'unlock'],
+      ['Colloportus', '🔒', 'lock up'], ['Accio coffee', '☕', 'start the coffee'], ['Expecto Patronum', '🦌', 'security on'], ['Nox Maxima', '🛌', 'bedtime']];
+    var dl = el('datalist'); dl.id = 'ad-spell-names';
+    NAMES.forEach(function (n) { var o = el('option'); o.value = n[0]; o.label = n[1] + ' ' + n[2]; dl.appendChild(o); });
+    main.appendChild(dl);
+    var list = el('div');
+    main.appendChild(list);
+    var DOMAINS = ['scene', 'script', 'automation', 'button', 'input_button', 'input_boolean', 'switch', 'light'];
+    function drawSpells() {
+      list.textContent = '';
+      if (!spells.length) list.appendChild(el('p', 'ad-hint', 'No spells yet.'));
+      spells.forEach(function (sp, i) {
+        var icon = text(sp.icon || '✨', '✨'); icon.className = 'ad-small';
+        icon.oninput = function () { sp.icon = icon.value; };
+        var name = text(sp.name, 'Lumos'); name.setAttribute('list', 'ad-spell-names');
+        name.oninput = function () {
+          sp.name = name.value;
+          var hit = NAMES.filter(function (n) { return n[0].toLowerCase() === name.value.trim().toLowerCase(); })[0];
+          if (hit && (!sp.icon || sp.icon === '✨')) { sp.icon = hit[1]; icon.value = hit[1]; }
+        };
+        var ent = entitySelect(ctx, DOMAINS, sp.entity);
+        ent.onchange = ent.oninput = function () { sp.entity = ent.value.trim() || undefined; };
+        list.appendChild(row(icon, name, ent,
+          btn('↑', 'ghost small', function () { if (i) { spells.splice(i - 1, 0, spells.splice(i, 1)[0]); drawSpells(); } }),
+          btn('✕', 'ghost small danger', function () { spells.splice(i, 1); drawSpells(); })));
+      });
+    }
+    drawSpells();
+    main.appendChild(row(
+      btn('+ Add a spell', 'ghost small', function () { spells.push({ id: D.id(), name: '', icon: '✨' }); drawSpells(); }),
+      btn('Save spells', '', function () {
+        var ok = spells.filter(function (sp) { return String(sp.name || '').trim() && sp.entity; });
+        if (ok.length < spells.length) { PH.toast('Each spell needs a name and something to run'); return; }
+        S.save('changed the spells', function (c) { c.settings = Object.assign({}, c.settings, { spells: ok }); });
+      })));
+  };
+
+  // ── home: name, place, time zone, units, how dates look ──────────────────
+  A.tabs.home = function (main, S) {
+    var ctx = S.ctx, cfg = ctx.store.config, hs = Object.assign({}, cfg.house), st = Object.assign({}, cfg.settings);
+    var place = Object.assign({}, hs.place);
+    main.appendChild(el('h2', null, 'Our home'));
+    var name = text(hs.name, 'e.g. The Sharma House');
+    var motto = text(hs.motto, 'e.g. Mischief managed, homework done');
+    main.appendChild(row(field('Name of the home', name, 'Shown at the top of the side menu.'), field('Motto (optional)', motto, 'A line under the name.')));
+
+    var where = text(place.name ? [place.name, place.region, place.country].filter(Boolean).join(', ') : '', 'Type a town or city');
+    var found = el('div', 'ad-picks');
+    var pos = el('p', 'ad-hint');
+    function showPos() { pos.textContent = place.lat != null ? 'Location: ' + (+place.lat).toFixed(3) + ', ' + (+place.lon).toFixed(3) + (place.timezone ? ' · ' + place.timezone : '') : 'Not set. Used for weather and sunrise later.'; }
+    showPos();
+    var tzs = [];
+    try { tzs = Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : []; } catch (e) {}
+    var here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    var tz = select([['', 'Like this device (' + here + ')']].concat(tzs.map(function (z) { return [z, z.replace(/_/g, ' ')]; })), hs.timezone || '');
+    if (hs.timezone && tzs.indexOf(hs.timezone) < 0) tz.appendChild(new Option(hs.timezone, hs.timezone, true, true));
+    function search() {
+      var q = where.value.trim();
+      if (q.length < 2) return;
+      found.textContent = '…';
+      ctx.server.geocode(q).then(function (rs) {
+        found.textContent = '';
+        if (!rs.length) { found.appendChild(el('span', 'ad-hint', 'Nothing found. Try the nearest town.')); return; }
+        rs.forEach(function (r) {
+          var b = el('button', 'ad-pick', [r.name, r.region, r.country].filter(Boolean).join(', ')); b.type = 'button';
+          b.onclick = function () {
+            place = { name: r.name, region: r.region, country: r.country, countryCode: r.countryCode, lat: r.lat, lon: r.lon, timezone: r.timezone };
+            where.value = b.textContent; found.textContent = '';
+            if (r.timezone) { if (![].some.call(tz.options, function (o) { return o.value === r.timezone; })) tz.appendChild(new Option(r.timezone, r.timezone)); tz.value = r.timezone; }
+            showPos();
+          };
+          found.appendChild(b);
+        });
+      }, function (e) { found.textContent = e.message; });
+    }
+    where.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); search(); } };
+    main.appendChild(field('Where we live', row(where, btn('Find', 'small', search))));
+    main.appendChild(found);
+    main.appendChild(pos);
+
+    var units = select([['metric', 'Metric (°C, km)'], ['imperial', 'Imperial (°F, miles)']], st.units || 'metric');
+    var week = select([['1', 'Monday'], ['0', 'Sunday'], ['6', 'Saturday']], String(st.weekStart == null ? 1 : st.weekStart));
+    var locale = select([['', 'Like this device'], ['en-GB', 'English (UK): 12 December'], ['en-IN', 'English (India): 12 December'], ['en-US', 'English (US): December 12'], ['hi-IN', 'हिन्दी'], ['de-DE', 'Deutsch'], ['fr-FR', 'Français'], ['es-ES', 'Español']], st.locale || '');
+    var h12 = select([['', 'Like this device'], ['false', '24-hour (18:30)'], ['true', '12-hour (6:30 PM)']], st.hour12 == null ? '' : String(st.hour12));
+    main.appendChild(row(field('Time zone', tz), field('Units', units)));
+    main.appendChild(row(field('Week starts on', week), field('Dates in', locale), field('Clock', h12)));
+    main.appendChild(row(btn('Save home', '', function () {
+      var nm = name.value.trim();
+      if (!nm) { PH.toast('Give the home a name'); return; }
+      S.save('changed the home details', function (c) {
+        c.house = Object.assign({}, c.house, { name: nm, motto: motto.value.trim() || undefined, place: place.lat != null ? place : undefined, timezone: tz.value || undefined });
+        c.settings = Object.assign({}, c.settings, {
+          units: units.value, weekStart: +week.value, locale: locale.value || undefined,
+          hour12: h12.value === '' ? undefined : h12.value === 'true'
+        });
+      });
+    })));
+  };
+})();
