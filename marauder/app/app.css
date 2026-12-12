@@ -515,3 +515,48 @@ html[data-theme="bluey"] .mm-admin { background: #f3f9ff; }
 @media (max-width: 760px) { .mm-drawer { width: 84px; } .mm-drawer .mm-dlabel, .mm-drawer .mm-house-name { display: none; } .mm-drawer button.mm-dbtn { justify-content: center; padding: 8px 0; } }
 .mm-house-name { overflow: hidden; text-overflow: ellipsis; }
 .mm-house-motto { display: block; font-size: 13px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ═════════ profiles ═════════ */
+.mm-drawer button.mm-profile { flex: 0 0 auto; min-height: 62px; margin-bottom: 6px; background: rgba(var(--parch-rgb), .1); }
+.mm-drawer button.mm-profile.kid { box-shadow: inset 0 0 0 2px var(--gold); }
+.mm-profile .mm-dface { flex: 0 0 40px; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; }
+.mm-profile .mm-dface.mm-dicon { font-size: 26px; }
+.mm-profile .mm-dlabel b { display: block; font-size: 19px; overflow: hidden; text-overflow: ellipsis; }
+.mm-profile .mm-dlabel small { display: block; font-size: 13px; opacity: .75; }
+.mm-drawer .mm-navpage.limited .mm-dlabel::after { content: ' 🔒'; font-size: 13px; opacity: .6; }
+.mm-empty-page { grid-column: 1 / -1; align-self: center; justify-self: center; max-width: 520px; text-align: center; font-size: 22px; font-style: italic; color: var(--ink-soft); }
+
+/* ═════════ page designer ═════════ */
+.ds-bar { position: absolute; top: 0; left: 0; right: 0; height: 60px; z-index: 6; display: flex; align-items: center; gap: 14px; padding: 0 14px;
+  background: var(--drawer-bg); color: var(--drawer-ink); box-shadow: 0 4px 14px rgba(0, 0, 0, .25); }
+.ds-bar-title { font-size: 21px; font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-bar-who { font-size: 14px; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+.ds-bar-tools { display: flex; gap: 8px; flex: 0 0 auto; }
+.ds-bar .mm-btn.ghost { color: var(--drawer-ink); border-color: rgba(var(--parch-rgb), .4); }
+.mm-designing .mm-page { top: 60px; }
+.mm-designing .mm-slot { position: relative; outline: 2px dashed rgba(var(--ink-rgb), .35); outline-offset: -2px; border-radius: 14px; padding: 6px; overflow: auto; }
+.mm-designing .mm-module { position: relative; outline: 2px solid var(--gold); flex-shrink: 0; min-height: 90px; max-height: 70vh; overflow: hidden; }
+.mm-designing .mm-module.grow { flex-shrink: 1; }
+.mm-designing .mm-module > *:not(.ds-tools) { pointer-events: none; }
+.ds-tools { position: absolute; top: 6px; right: 6px; left: 6px; z-index: 4; display: flex; align-items: center; gap: 6px; pointer-events: none; }
+.ds-name { margin-right: auto; background: var(--ink); color: var(--card-solid); border-radius: 999px; padding: 4px 12px; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-tool { pointer-events: auto; width: 46px; height: 46px; border-radius: 23px; border: 0; background: var(--ink); color: var(--card-solid); font: inherit; font-size: 20px; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
+.ds-add { flex: 0 0 auto; min-height: 58px; border: 2px dashed rgba(var(--ink-rgb), .5); border-radius: 14px; background: rgba(var(--hi-rgb), .4); color: var(--ink); font: inherit; font-size: 19px; cursor: pointer; }
+.ds-area { position: absolute; bottom: 4px; right: 10px; font-size: 12px; opacity: .5; font-variant: small-caps; pointer-events: none; }
+.ds-sheet { max-height: 90vh; overflow: auto; width: min(860px, 92vw); max-width: 92vw; }
+.ds-sheet input[type=text], .ds-sheet input[type=number], .ds-sheet select { font: inherit; font-size: 18px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--parch-edge); background: rgba(var(--hi-rgb), .6); color: var(--ink); }
+.ds-opts { padding-left: 0; }
+.ds-picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 8px 0 14px; }
+.ds-pick { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--parch-edge); background: rgba(var(--hi-rgb), .5); color: var(--ink); font: inherit; cursor: pointer; min-height: 110px; }
+.ds-pick b { font-size: 19px; }
+.ds-pick small { font-size: 14px; color: var(--ink-soft); }
+.ds-pick-icon { font-size: 30px; }
+.ds-icons { display: flex; flex-wrap: wrap; gap: 6px; }
+.ds-icon { width: 50px; height: 50px; font-size: 26px; border-radius: 12px; border: 1px solid var(--parch-edge); background: transparent; cursor: pointer; }
+.ds-icon.on { background: var(--ink); box-shadow: 0 0 0 3px var(--gold); }
+.ds-layouts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.ds-layout { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 12px; border: 1px solid var(--parch-edge); background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+.ds-layout.on { box-shadow: 0 0 0 3px var(--ink); }
+.ds-layout-grid { display: grid; gap: 4px; height: 64px; }
+.ds-layout-grid i { background: rgba(var(--ink-rgb), .25); border-radius: 4px; }
+.ds-layout small { font-size: 14px; }

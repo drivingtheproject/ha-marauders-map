@@ -166,6 +166,7 @@
       { id: 'g:school', type: 'google', gid: 'school', name: 'School', writable: false, color: '#5a2a7a' }
     ];
     cfg.settings.familyCalendar = 'local';
+    cfg.settings.homeProfile = ids.sam;   // the frame rests on a parent
     cfg.settings.hass = { url: 'http://demo-home-assistant:8123' };
     var act = D.emptyActivity();
     act.points[ids.riya] = 34; act.points[ids.kabir] = 12; act.points[ids.alex] = 0;

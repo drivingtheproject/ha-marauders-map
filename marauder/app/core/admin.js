@@ -87,6 +87,54 @@
     return U.sameDay(d, new Date()) ? U.time(d) : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ' ' + U.time(d);
   }
 
+  A.option = function (ctx, m, o) {
+    var v = m[o.key] != null ? m[o.key] : o.default;
+    var input, get;
+    if (o.type === 'bool') { var c = check(v, o.label); c.input.onchange = function () { m[o.key] = c.input.checked; }; return c; }
+    if (o.type === 'number') { input = num(v); get = function () { return input.value === '' ? undefined : +input.value; }; }
+    else if (o.type === 'select') { input = select(o.choices, v); get = function () { return input.value; }; }
+    else if (o.type === 'entity') { input = entitySelect(ctx, [o.domain], v); get = function () { return input.value || undefined; }; }
+    else if (o.type === 'list') { input = select(listChoices(ctx), v || 'todo'); get = function () { return input.value; }; }
+    else if (o.type === 'calendar') { input = select([['', 'The house default']].concat(calChoices(ctx, true)), v || ''); get = function () { return input.value || undefined; }; }
+    else if (o.type === 'calendars') {
+      input = picks(calChoices(ctx), v);
+      input.addEventListener('change', function () { var x = input.value(); m[o.key] = x.length ? x : undefined; });
+      return field(o.label, input);
+    }
+    else if (o.type === 'entities') {
+      input = multiEntity(ctx, [o.domain], v);
+      input.addEventListener('change', function () { var x = input.value(); m[o.key] = x.length ? x : undefined; });
+      input.addEventListener('click', function () { setTimeout(function () { var x = input.value(); m[o.key] = x.length ? x : undefined; }, 0); });
+      return field(o.label, input);
+    } else if (o.type === 'thresholds') {
+      var t = Object.assign({ hot: 25, cold: 18, humid: 65 }, v);
+      var h = num(t.hot), c2 = num(t.cold), hu = num(t.humid);
+      [h, c2, hu].forEach(function (i) { i.className = 'ad-small'; i.oninput = function () { m[o.key] = { hot: +h.value, cold: +c2.value, humid: +hu.value }; }; });
+      return field(o.label, row(h, c2, hu));
+    } else { input = text(v); get = function () { return input.value || undefined; }; }
+    input.addEventListener('change', function () { m[o.key] = get(); });
+    input.addEventListener('input', function () { m[o.key] = get(); });
+    return field(o.label, input);
+  };
+
+  // who can see a page: roles and/or people; nothing ticked = everyone
+  A.whoChoices = function (ctx) {
+    return [['admin', 'Admins'], ['parent', 'Parents'], ['kid', 'Kids']].concat(
+      F.members(ctx).map(function (m) { return [m.id, (m.emoji ? m.emoji + ' ' : '') + m.name]; }));
+  };
+  A.whoPicks = function (ctx, page) {
+    var w = picks(A.whoChoices(ctx), page.who || []);
+    w.addEventListener('change', function () { var x = w.value(); if (x.length) page.who = x; else delete page.who; });
+    return w;
+  };
+  A.whoText = function (ctx, page) {
+    if (!page.who || !page.who.length) return 'Everyone';
+    var names = {}; A.whoChoices(ctx).forEach(function (c) { names[c[0]] = c[1]; });
+    return page.who.map(function (w) { return names[w] || '?'; }).join(', ') + ' (and admins)';
+  };
+  // the small form pieces, for the page designer
+  A.ui = { field: field, text: text, num: num, check: check, select: select, btn: btn, row: row, picks: picks };
+
   // ── the shell ────────────────────────────────────────────────────────────
   A.open = function (ctx, me, tab) {
     var old = document.querySelector('.mm-admin'); if (old) old.remove();
@@ -416,7 +464,7 @@
     var ctx = S.ctx;
     var pages = JSON.parse(JSON.stringify(ctx.store.config.pages || MM.defaultPages()));
     main.appendChild(el('h2', null, 'Pages'));
-    main.appendChild(el('p', 'ad-hint', 'Each page is a layout of boxes. Put as many modules as you like in a box; they stack top to bottom. Swipe or tap the bar at the bottom to change page.'));
+    main.appendChild(el('p', 'ad-hint', 'Each page is a layout of boxes. Put as many modules as you like in a box; they stack top to bottom. Easier: tap ✎ Design pages in the side menu to change pages right on the screen.'));
     var wrap = el('div');
     main.appendChild(wrap);
     function draw() {
@@ -430,6 +478,7 @@
         card.appendChild(row(icon, title, lay,
           btn('↑', 'ghost small', function () { if (pi) { pages.splice(pi - 1, 0, pages.splice(pi, 1)[0]); draw(); } }),
           btn('✕', 'ghost small danger', function () { pages.splice(pi, 1); draw(); })));
+        card.appendChild(field('Who can see it (nothing ticked = everyone; admins see every page, parents see kids’ pages)', A.whoPicks(ctx, p)));
         var L = MM.layoutOf(p);
         card.appendChild(preview(L));
         (p.modules || []).forEach(function (m, mi) {
@@ -442,7 +491,7 @@
           head.querySelector('select').onchange = function (e) { m.area = e.target.value; };
           line.appendChild(head);
           var opts = el('div', 'ad-opts');
-          (def.options || []).forEach(function (o) { opts.appendChild(option(m, o)); });
+          (def.options || []).forEach(function (o) { opts.appendChild(A.option(ctx, m, o)); });
           var grow = check(m.grow, 'Take the spare height'); grow.input.onchange = function () { m.grow = grow.input.checked; };
           opts.appendChild(grow);
           line.appendChild(opts);
@@ -471,35 +520,6 @@
       g.style.gridTemplateAreas = L.areas.map(function (a) { return '"' + a + '"'; }).join(' ');
       L.names.forEach(function (n) { var c = el('div', null, n); c.style.gridArea = n; g.appendChild(c); });
       return g;
-    }
-    function option(m, o) {
-      var v = m[o.key] != null ? m[o.key] : o.default;
-      var input, get;
-      if (o.type === 'bool') { var c = check(v, o.label); c.input.onchange = function () { m[o.key] = c.input.checked; }; return c; }
-      if (o.type === 'number') { input = num(v); get = function () { return input.value === '' ? undefined : +input.value; }; }
-      else if (o.type === 'select') { input = select(o.choices, v); get = function () { return input.value; }; }
-      else if (o.type === 'entity') { input = entitySelect(ctx, [o.domain], v); get = function () { return input.value || undefined; }; }
-      else if (o.type === 'list') { input = select(listChoices(ctx), v || 'todo'); get = function () { return input.value; }; }
-      else if (o.type === 'calendar') { input = select([['', 'The house default']].concat(calChoices(ctx, true)), v || ''); get = function () { return input.value || undefined; }; }
-      else if (o.type === 'calendars') {
-        input = picks(calChoices(ctx), v);
-        input.addEventListener('change', function () { var x = input.value(); m[o.key] = x.length ? x : undefined; });
-        return field(o.label, input);
-      }
-      else if (o.type === 'entities') {
-        input = multiEntity(ctx, [o.domain], v);
-        input.addEventListener('change', function () { var x = input.value(); m[o.key] = x.length ? x : undefined; });
-        input.addEventListener('click', function () { setTimeout(function () { var x = input.value(); m[o.key] = x.length ? x : undefined; }, 0); });
-        return field(o.label, input);
-      } else if (o.type === 'thresholds') {
-        var t = Object.assign({ hot: 25, cold: 18, humid: 65 }, v);
-        var h = num(t.hot), c2 = num(t.cold), hu = num(t.humid);
-        [h, c2, hu].forEach(function (i) { i.className = 'ad-small'; i.oninput = function () { m[o.key] = { hot: +h.value, cold: +c2.value, humid: +hu.value }; }; });
-        return field(o.label, row(h, c2, hu));
-      } else { input = text(v); get = function () { return input.value || undefined; }; }
-      input.addEventListener('change', function () { m[o.key] = get(); });
-      input.addEventListener('input', function () { m[o.key] = get(); });
-      return field(o.label, input);
     }
     draw();
     main.appendChild(row(
@@ -700,6 +720,11 @@
     var drawer = select([['wide', 'Wide: icons and names'], ['compact', 'Compact: icons only']], st.drawer || 'wide');
     main.appendChild(row(field('Theme', theme, 'Changes straight away here; Save settings to use it on every screen.'), field('Side menu to start with', drawer, 'Each screen can still switch with the « button.')));
     main.appendChild(field('Back to the first page after (seconds, 0 = never)', idle));
+    var grown = F.members(ctx).filter(function (m) { return m.role !== 'kid'; });
+    var home = select([['', 'Nobody (only pages for everyone)']].concat(grown.map(function (m) { return [m.id, m.name]; })), st.homeProfile || '');
+    var kidT = num(st.kidTimeoutMinutes == null ? 10 : st.kidTimeoutMinutes, 0);
+    main.appendChild(row(field('The frame rests on', home, 'Who the frame shows when a kid’s time is up.'),
+      field('Kids switch back after (minutes untouched, 0 = never)', kidT)));
     main.appendChild(kidPins);
     main.appendChild(row(field('Shopping list for “add to the list”', shop), field('New events go in', famCal)));
     main.appendChild(field('Photo slideshow after (minutes untouched, 0 = off)', saver));
@@ -709,7 +734,8 @@
           c.settings = Object.assign({}, c.settings, {
             idleReturnSeconds: +idle.value || 0, kidPins: kidPins.input.checked, shoppingList: shop.value || undefined, familyCalendar: famCal.value || undefined,
             screensaverMinutes: +saver.value || 0,
-            theme: theme.value, drawer: drawer.value
+            theme: theme.value, drawer: drawer.value,
+            homeProfile: home.value || undefined, kidTimeoutMinutes: kidT.value === '' ? 10 : +kidT.value
           });
         });
       })));

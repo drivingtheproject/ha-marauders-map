@@ -132,7 +132,8 @@
         var people = MM.family.members(ctx);
         var choices = people.map(function (m) { return { label: (m.emoji ? m.emoji + ' ' : '') + m.name, value: m }; });
         choices.push({ label: 'Just keep it', value: 'anon', cls: 'ghost' });
-        ctx.ask('Who drew it?', null, choices).then(function (who) {
+        var me = ctx.me;
+        (me && me.role === 'kid' ? Promise.resolve(me) : ctx.ask('Who drew it?', null, choices)).then(function (who) {
           if (!who) return;
           var out = document.createElement('canvas');
           out.width = cv.width; out.height = cv.height;

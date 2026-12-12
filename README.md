@@ -54,8 +54,21 @@ Repositories → add this repo's URL → install **Kinstead**), or anywhere with
 | **Lists** | `todo` (to-do), `todo` (shopping, with "buy again" chips), `photos` (album slideshow) |
 | **Draw** | `drawing`: a finger-painting pad with inks, brush sizes, rubber and undo; **Keep it** saves the picture to the photo album under the artist's name |
 
-Pages, layouts and which modules sit where are all changed in **🔑 → Pages**. A box can hold any number of modules.
 Pages are listed in a **side menu** on the left: wide (icons and names) or compact (icons only), switched with « on each screen.
+
+- **Page designer.** Tap **✎ Design pages** in the side menu (grown-ups, PIN). The page you are on gets tools:
+  **＋ Add here** in each box opens a picker of modules, and each module has ⚙ (its settings), ↑ ↓ (order),
+  ⇄ (next box) and ✕. **＋ New page** asks for a name, an icon, a layout and who can see it; the page goes
+  straight into the side menu. **⚙ This page** changes those later, moves the page up or down the menu, or
+  deletes it. Nothing is kept until **Save**, which also goes in the log. (🔑 → Pages still has the same
+  thing as a form.)
+- **Who can see a page.** Tick roles (Admins, Parents, Kids) and/or people. Nothing ticked = everyone.
+  Admins see every page; parents also see the kids' pages. Pages that are limited have a 🔒 in the menu.
+- **Profiles.** The top of the side menu shows who is using the screen. Tap it to switch: kids tap their
+  face (or type their PIN if they have one), grown-ups type their PIN. A grown-up who just switched in can
+  open 🔑 without typing the PIN again for 5 minutes. **Kids switch back** to the grown-up the frame rests on
+  after 10 untouched minutes (🔑 → Settings: "The frame rests on" and "Kids switch back after").
+  Each screen remembers its own profile.
 **Themes** (🔑 → Settings): **Marauder** (parchment and ink) or **Bluey** (sunny blue and orange).
 
 - **People and roles.** *Admins* change everything. *Parents* add and change kids, tasks, rewards, lists

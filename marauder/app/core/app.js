@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var MM = window.MM = window.MM || {};
-  var VERSION = MM.VERSION = '3.1.0';
+  var VERSION = MM.VERSION = '3.2.0';
   var modules = MM.modules = {};
 
   MM.register = function (type, def) { modules[type] = def; };
@@ -275,12 +275,19 @@
           return function () { var i = App.dataListeners.indexOf(fn); if (i >= 0) App.dataListeners.splice(i, 1); };
         },
         every: function (fn, ms) { var t = setInterval(fn, ms); App.timers.push(t); return t; },
+        // who is using this screen right now (null = nobody picked)
+        get me() { return App.profile(); },
         toast: MM.toast, ask: MM.ask, util: U,
         locale: settings.locale || undefined, hour12: settings.hour12 == null ? undefined : settings.hour12
       };
       App.ctx = ctx;
 
-      var pages = cfg.pages && cfg.pages.length ? cfg.pages : MM.defaultPages();
+      var all = App.draft || (cfg.pages && cfg.pages.length ? cfg.pages : MM.defaultPages());
+      var me = App.profile();
+      var pages = App.draft ? all : all.filter(function (p) { return App.canSee(p, me); });
+      if (!pages.length) pages = [{ id: '_none', title: 'Nothing here', icon: '🔒', layout: 'single', modules: [], empty: true }];
+      App.visible = pages;
+      root.classList.toggle('mm-designing', !!App.draft);
       App.pages = pages.map(function (page, pi) {
         var L = MM.layoutOf(page);
         var pageEl = U.el('section', 'mm-page');
@@ -297,6 +304,7 @@
           var slot = slots[mcfg.area] || slots[L.names[0]];
           var def = modules[mcfg.type];
           var box = U.el('div', 'mm-module mm-' + mcfg.type + (def && def.card === false ? '' : ' mm-card parchment'));
+          box.mmCfg = mcfg;
           if (mcfg.grow || (def && def.card === false)) box.classList.add('grow');
           slot.appendChild(box);
           if (!def) { box.appendChild(U.el('p', 'mm-muted', 'Unknown module: ' + mcfg.type)); return; }
@@ -308,14 +316,19 @@
             instances.push(inst);
           } catch (e) { console.error(e); box.appendChild(U.el('p', 'mm-muted', mcfg.type + ' failed: ' + e.message)); }
         });
+        if (page.empty) pageEl.appendChild(U.el('p', 'mm-empty-page', 'No pages for ' + (me ? me.name : 'everyone') + ' yet. Tap your name in the side menu to switch, or ask a grown-up to share a page.'));
+        if (App.draft && MM.Designer) MM.Designer.decorate(pageEl, page, pi, slots, L);
         pagesEl.appendChild(pageEl);
         return pageEl;
       });
 
       App.renderNav(root, pages);
-      App.show(Math.min(App.current || 0, App.pages.length - 1));
+      var at = -1;
+      pages.forEach(function (p, i) { if (at < 0 && p.id && p.id === App.currentId) at = i; });
+      App.show(at >= 0 ? at : Math.min(App.current || 0, App.pages.length - 1));
+      if (App.draft && MM.Designer) MM.Designer.toolbar(root);
       if (App.mock && MM.mockPanel && App.hass) MM.mockPanel(root, App.hass);
-      App.idle(settings.idleReturnSeconds, settings.screensaverMinutes);
+      App.idle(settings.idleReturnSeconds, settings.screensaverMinutes, settings.kidTimeoutMinutes == null ? 10 : +settings.kidTimeoutMinutes);
       if (App.statusEl) root.appendChild(App.statusEl);
     },
 
@@ -329,6 +342,7 @@
 
     show: function (i) {
       App.current = i;
+      App.currentId = App.visible && App.visible[i] ? App.visible[i].id : null;
       App.pages.forEach(function (p, pi) { p.classList.toggle('active', pi === i); });
       document.querySelectorAll('.mm-drawer .mm-navpage').forEach(function (b, bi) { b.classList.toggle('active', bi === i); });
       App.instances.forEach(function (inst) { if (inst._page === i && inst.onShow) inst.onShow(); });
@@ -350,19 +364,43 @@
       nav.appendChild(house);
       function item(icon, label, cls) {
         var b = U.el('button', 'mm-dbtn' + (cls ? ' ' + cls : ''));
-        b.appendChild(U.el('span', 'mm-dicon', icon));
+        b.appendChild(typeof icon === 'string' ? U.el('span', 'mm-dicon', icon) : icon);
         b.appendChild(U.el('span', 'mm-dlabel', label));
         b.title = label;
         return b;
       }
+      // who is using the frame: tap to switch (with their PIN if they have one)
+      var me = App.profile();
+      var people = MM.family ? MM.family.members(App.ctx) : [];
+      if (people.length && !App.draft) {
+        var face = me ? MM.family.avatar(App.ctx, me, 34) : U.el('span', 'mm-dicon', '👤');
+        face.classList.add('mm-dface');
+        var who = item(face, '', 'mm-profile' + (me && me.role === 'kid' ? ' kid' : ''));
+        var lab = who.querySelector('.mm-dlabel');
+        lab.appendChild(U.el('b', null, me ? me.name : 'Who’s here?'));
+        lab.appendChild(U.el('small', null, me ? (App.ROLE_NAMES[me.role] || me.role) + ' · tap to switch' : 'Tap to pick yourself'));
+        who.title = me ? me.name + ' (tap to switch)' : 'Who’s here?';
+        who.onclick = App.switchProfile;
+        nav.appendChild(who);
+      }
       var list = U.el('div', 'mm-drawer-pages');
       pages.forEach(function (p, i) {
-        var b = item(p.icon || '✦', p.title || 'Page ' + (i + 1), 'mm-navpage');
+        var b = item(p.icon || '✦', p.title || 'Page ' + (i + 1), 'mm-navpage' + (p.who && p.who.length ? ' limited' : ''));
         b.onclick = function () { App.show(i); };
         list.appendChild(b);
       });
+      if (App.draft) {
+        var np = item('＋', 'New page', 'mm-newpage');
+        np.onclick = function () { MM.Designer.newPage(); };
+        list.appendChild(np);
+      }
       nav.appendChild(list);
       var foot = U.el('div', 'mm-drawer-foot');
+      if (!App.draft && (!me || MM.data.canManage(me) || !people.length)) {
+        var des = item('✎', 'Design pages', 'mm-design');
+        des.onclick = function () { App.design(); };
+        foot.appendChild(des);
+      }
       var key = item('🔑', 'Grown-ups');
       var badge = U.el('span', 'mm-dbadge');
       key.appendChild(badge);
@@ -382,7 +420,8 @@
         localStorage.setItem('mm.drawer', small ? 'compact' : 'wide');
         setTimeout(function () { App.instances.forEach(function (i) { if (i._page === App.current && i.onShow) i.onShow(); }); }, 300);
       };
-      foot.appendChild(key); foot.appendChild(fold);
+      if (!App.draft) foot.appendChild(key);
+      foot.appendChild(fold);
       nav.appendChild(foot);
       root.appendChild(nav);
       App.dataListeners.push(pending);
@@ -413,6 +452,73 @@
       return n;
     },
 
+    // ── profiles: each screen remembers who is using it ──
+    ROLE_NAMES: { admin: 'Admin', parent: 'Parent', kid: 'Kid' },
+    profile: function () {
+      var cfg = App.store && App.store.config;
+      if (!cfg) return null;
+      var ms = cfg.members || [];
+      function find(id) { return id ? ms.filter(function (m) { return m.id === id; })[0] || null : null; }
+      var saved = null;
+      try { saved = JSON.parse(localStorage.getItem('mm.profile') || 'null'); } catch (e) { saved = null; }
+      return find(saved && saved.id) || App.homeProfile();
+    },
+    // the grown-up the frame rests on (after a kid's time runs out)
+    homeProfile: function () {
+      var ms = (App.store.config.members || []), id = (App.store.config.settings || {}).homeProfile;
+      return ms.filter(function (m) { return m.id === id && m.role !== 'kid'; })[0] || null;
+    },
+    // which pages a person can see: page.who is roles and/or member ids; empty = everyone; admins see all, parents see kids' pages too
+    canSee: function (page, me) {
+      var who = page.who;
+      if (!who || !who.length) return true;
+      if (!(App.store.config.members || []).length) return true;
+      if (!me) return false;
+      if (me.role === 'admin') return true;
+      if (who.indexOf(me.role) >= 0 || who.indexOf(me.id) >= 0) return true;
+      // parents also see the kids' pages
+      if (me.role === 'parent') return who.indexOf('kid') >= 0 || (App.store.config.members || []).some(function (m) { return m.role === 'kid' && who.indexOf(m.id) >= 0; });
+      return false;
+    },
+    setProfile: function (m, quiet) {
+      var was = App.profile();
+      localStorage.setItem('mm.profile', JSON.stringify(m ? { id: m.id, at: Date.now() } : null));
+      if (!m) localStorage.removeItem('mm.profile');
+      if (!quiet && m && (!was || was.id !== m.id)) MM.toast('Hello ' + m.name + '!');
+      App.render();
+    },
+    switchProfile: function () {
+      var who = MM.family.members(App.ctx);
+      MM.family.pin(App.ctx, 'Who’s using the frame?', who).then(function (m) {
+        if (!m) return;
+        // a grown-up who just typed their PIN can open the Grown-ups' Room without typing it again
+        if (MM.data.canManage(m) && m.pin) MM.family.session = { member: m, until: Date.now() + 5 * 60000 };
+        App.setProfile(m);
+      });
+    },
+    kidTimeUp: function () {
+      var me = App.profile();
+      if (!me || me.role !== 'kid' || document.querySelector('.mm-admin,.mm-designing')) return;
+      var home = App.homeProfile();
+      localStorage.removeItem('mm.profile');
+      MM.toast('Time’s up, ' + me.name + '. ' + (home ? 'Back to ' + home.name + '.' : 'See you soon!'));
+      document.querySelectorAll('.mm-modal-back').forEach(function (b) { b.remove(); });
+      App.currentId = null; App.current = 0;
+      App.render();
+    },
+
+    // ── the page designer: works on a copy of the pages, shown live ──
+    design: function () {
+      var start = function (m) {
+        if (!m) return;
+        var go = function () { MM.Designer.start(m); };
+        if (MM.Designer && MM.Admin) go();
+        else (MM.Admin ? Promise.resolve() : loadScript('core/admin.js?v=' + VERSION))
+          .then(function () { return MM.Designer ? null : loadScript('core/designer.js?v=' + VERSION); }).then(go);
+      };
+      MM.family.grownUp(App.ctx, 'Grown-ups design pages').then(start);
+    },
+
     openAdmin: function (tab) {
       var go = function () {
         MM.family.grownUp(App.ctx, 'Grown-ups only').then(function (m) {
@@ -423,14 +529,17 @@
       else loadScript('core/admin.js?v=' + VERSION).then(go);
     },
 
-    idle: function (secs, saverMin) {
-      clearTimeout(App._idleT); clearTimeout(App._saverT);
+    idle: function (secs, saverMin, kidMin) {
+      clearTimeout(App._idleT); clearTimeout(App._saverT); clearTimeout(App._kidT);
       function reset() {
-        clearTimeout(App._idleT); clearTimeout(App._saverT);
+        clearTimeout(App._idleT); clearTimeout(App._saverT); clearTimeout(App._kidT);
+        if (App.draft) return;
         if (secs && App.pages.length > 1) App._idleT = setTimeout(function () {
           if (App.current !== 0 && !document.querySelector('.mm-admin,.mm-modal-back')) App.show(0);
         }, secs * 1000);
         if (saverMin) App._saverT = setTimeout(App.screensaver, saverMin * 60000);
+        var me = App.profile();
+        if (kidMin && me && me.role === 'kid') App._kidT = setTimeout(App.kidTimeUp, kidMin * 60000);
       }
       if (!App._idleBound) {
         ['touchstart', 'mousedown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { App._idleBound(); }, { passive: true }); });
@@ -441,7 +550,7 @@
 
     // full-screen photos when nobody has touched the frame for a while; a touch brings the map back
     screensaver: function () {
-      if (document.querySelector('.mm-saver,.mm-admin,.mm-modal-back')) return;
+      if (document.querySelector('.mm-saver,.mm-admin,.mm-modal-back,.mm-designing')) return;
       (MM.slideshow ? Promise.resolve() : loadScript('modules/photos.js?v=' + VERSION)).then(function () {
         var s = U.el('div', 'mm-saver');
         var clock = U.el('div', 'mm-saver-clock');
