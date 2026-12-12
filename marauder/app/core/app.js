@@ -133,7 +133,9 @@
           { type: 'todo', area: 'left', list: 'todo', grow: true },
           { type: 'todo', area: 'middle', list: 'shopping', grow: true },
           { type: 'photos', area: 'right', title: 'Memories', grow: true }
-        ] }
+        ] },
+      { id: 'draw', title: 'Draw', icon: '\uD83C\uDFA8', layout: 'single',
+        modules: [{ type: 'drawing', area: 'main', grow: true }] }
     ];
   };
   MM.defaultRewards = function () {

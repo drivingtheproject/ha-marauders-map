@@ -510,7 +510,7 @@
   };
   // modules that ship with the app, so they can be added before they are loaded
   MM.KNOWN_MODULES = [['marauders-map', 'Marauder’s Map'], ['clock', 'Clock'], ['calendar', 'Calendar'], ['family', 'Family board'],
-    ['tasks', 'Tasks for today'], ['rewards', 'Rewards shop'], ['todo', 'To-do / shopping list'], ['photos', 'Photo album']];
+    ['tasks', 'Tasks for today'], ['rewards', 'Rewards shop'], ['todo', 'To-do / shopping list'], ['photos', 'Photo album'], ['drawing', 'Drawing pad']];
 
   // ── floors ───────────────────────────────────────────────────────────────
   A.tabs.floors = function (main, S) {

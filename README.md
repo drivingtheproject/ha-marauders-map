@@ -52,6 +52,7 @@ Repositories → add this repo's URL → install **Marauder**), or anywhere with
 | **Family** | `family` (progress ring, points and streak per person), `tasks` (today, by morning/afternoon/evening), `rewards` |
 | **Calendar** | `calendar`: day / week / month / list, a colour per person, filter chips, **+ Event**, change and delete |
 | **Lists** | `todo` (to-do), `todo` (shopping, with "buy again" chips), `photos` (album slideshow) |
+| **Draw** | `drawing`: a finger-painting pad with inks, brush sizes, rubber and undo; **Keep it** saves the picture to the photo album under the artist's name |
 
 Pages, layouts and which modules sit where are all changed in **🔑 → Pages**. A box can hold any number of modules.
 
