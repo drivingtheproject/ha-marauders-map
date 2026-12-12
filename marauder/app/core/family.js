@@ -39,7 +39,7 @@
     if (m.picture) {
       var im = U.el('img'); im.alt = '';
       im.onerror = function () { im.remove(); };
-      im.src = ctx.conn.resolveUrl(m.picture);
+      im.src = m.picture;
       a.appendChild(im);
     }
     if (m.presence) a.classList.add(m.presence === 'home' ? 'is-home' : 'is-away');
@@ -149,7 +149,7 @@
       D.prune(a);
     }, { who: member.name, what: result === 'undone' ? 'unticked \u201C' + task.title + '\u201D' :
          result === 'pending' ? 'finished \u201C' + task.title + '\u201D (waiting for OK)' : 'finished \u201C' + task.title + '\u201D' + (pts ? ' +' + pts : '') });
-    if (result === 'done') ctx.conn.send({ type: 'fire_event', event_type: 'marauder_task_done', event_data: { member: member.name, task: task.title, points: pts } }).catch(function () {});
+    if (result === 'done') ctx.fire('marauder_task_done', { member: member.name, task: task.title, points: pts });
     return result;
   };
 
@@ -170,7 +170,7 @@
       a.requests = (a.requests || []).filter(function (r) { return !(r.member === member.id && r.reward === reward.id); });
     }, { who: approver ? approver.name : member.name, what: 'gave ' + member.name + ' \u201C' + reward.name + '\u201D \u2212' + reward.cost }).then(function () {
       ctx.toast(member.name + ' gets: ' + reward.name + '!');
-      ctx.conn.send({ type: 'fire_event', event_type: 'marauder_reward', event_data: { member: member.name, reward: reward.name, cost: reward.cost } }).catch(function () {});
+      ctx.fire('marauder_reward', { member: member.name, reward: reward.name, cost: reward.cost });
     });
   };
   F.request = function (ctx, member, reward) {
@@ -204,8 +204,8 @@
       head.appendChild(x);
       box.appendChild(head);
       box.appendChild(F.taskList(ctx, m));
-      var shop = (ctx.store.config.settings || {}).shoppingList || 'todo.shopping_list';
-      if (ctx.state(shop)) box.appendChild(F.quickAdd(ctx, m, shop));
+      var shop = (ctx.store.config.settings || {}).shoppingList || 'shopping';
+      if (MM.data.list(ctx.store.lists, shop)) box.appendChild(F.quickAdd(ctx, m, shop));
     }
     off = ctx.onData(draw);
     draw();
@@ -255,7 +255,7 @@
   };
 
   // add to the shopping list as this person (logged, and their name goes in the item's notes)
-  F.quickAdd = function (ctx, m, entity) {
+  F.quickAdd = function (ctx, m, listId) {
     var form = U.el('form', 'mm-todo-add mm-quickadd');
     form.appendChild(U.el('span', 'mm-quickadd-label', '\uD83D\uDED2'));
     var input = U.el('input'); input.placeholder = 'Add to the shopping list\u2026';
@@ -265,10 +265,8 @@
       e.preventDefault();
       var v = input.value.trim(); if (!v) return;
       input.value = '';
-      ctx.call('todo', 'add_item', { item: v, description: 'Added by ' + m.name }, { entity_id: entity }).then(function () {
-        ctx.toast(v + ' is on the list');
-        ctx.store.log(m.name, 'added \u201C' + v + '\u201D to the shopping list');
-      });
+      MM.lists.add(ctx, listId, v, m.name);
+      ctx.toast(v + ' is on the list');
     };
     return form;
   };

@@ -1,5 +1,6 @@
-/* Home Assistant connection: login (OAuth or long-lived token) and the WebSocket API.
- * Plain ES2017, no build step, runs on Chrome 106 (the frame's WebView). */
+/* The Home Assistant module's connection: sign-in (HA login page or a long-lived token) and the
+ * WebSocket API. Only modules that show HA things use it (the map, presence on the family board);
+ * the rest of the app works without Home Assistant. Plain ES2017, runs on Chrome 106. */
 (function () {
   'use strict';
   var MM = window.MM = window.MM || {};
@@ -8,8 +9,7 @@
   function trimUrl(u) { return String(u || '').replace(/\/+$/, ''); }
 
   // ── auth ─────────────────────────────────────────────────────────────────
-  // Stored only in this browser's localStorage, never in a file under /local/
-  // (anything in config/www is readable by everyone on the network).
+  // Kept only in this browser's localStorage, never on the app server.
   var Auth = MM.Auth = {
     data: null,
     load: function () {
@@ -24,14 +24,14 @@
       this.save({ type: 'token', hassUrl: trimUrl(hassUrl), access_token: token.trim() });
     },
 
-    // HA's own login page. Works when the app is served by HA itself (/local/...),
-    // because the token request then goes to the same origin.
+    // HA's own login page. HA sends the browser back here with ?code=..., and the app server
+    // swaps the code for a token (HA does not answer a browser's token request from another site).
     startLogin: function (hassUrl) {
       hassUrl = trimUrl(hassUrl);
       var state = Math.random().toString(36).slice(2);
       sessionStorage.setItem('mm.oauth', JSON.stringify({ state: state, hassUrl: hassUrl }));
       var clientId = location.origin + '/';
-      var redirect = location.origin + location.pathname;
+      var redirect = location.origin + location.pathname + '?setup';
       location.href = hassUrl + '/auth/authorize?response_type=code' +
         '&client_id=' + encodeURIComponent(clientId) +
         '&redirect_uri=' + encodeURIComponent(redirect) +
@@ -72,13 +72,10 @@
       var body = Object.keys(fields).map(function (k) {
         return encodeURIComponent(k) + '=' + encodeURIComponent(fields[k]);
       }).join('&');
-      return fetch(hassUrl + '/auth/token', {
-        method: 'POST', body: body,
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
-      }).then(function (r) {
-        if (r.status === 400 || r.status === 403) { var e = new Error('login expired'); e.auth = true; throw e; }
-        if (!r.ok) throw new Error('token request failed: ' + r.status);
-        return r.json();
+      void body;
+      return MM.App.server.hassToken(fields).catch(function (err) {
+        if (err.status === 400 || err.status === 401 || err.status === 403) { var e = new Error('login expired'); e.auth = true; throw e; }
+        throw err;
       });
     },
 
@@ -153,7 +150,7 @@
       var p = this._pending; this._pending = {};
       Object.keys(p).forEach(function (id) { p[id].reject(new Error('connection lost')); });
       this._subs = {};
-      if (this.status === 'auth_invalid') return;
+      if (this.status === 'auth_invalid' || this._closed) return;
       this._scheduleRetry();
     },
 
@@ -270,28 +267,11 @@
       return this.send(m);
     },
 
-    // REST calls (calendar events). Same origin when served from /local/.
-    fetchJSON: function (path) {
-      var self = this;
-      return self.auth.getAccessToken().then(function (token) {
-        return fetch(self.url + path, { headers: { Authorization: 'Bearer ' + token } });
-      }).then(function (r) {
-        if (!r.ok) throw new Error(path + ': ' + r.status);
-        return r.json();
-      });
-    },
-
-    // picture into HA's image store (image_upload); served without a login at the URL returned
-    upload: function (blob, name) {
-      var self = this;
-      return self.auth.getAccessToken().then(function (token) {
-        var fd = new FormData();
-        fd.append('file', blob, name || 'floor.jpg');
-        return fetch(self.url + '/api/image/upload', { method: 'POST', body: fd, headers: { Authorization: 'Bearer ' + token } });
-      }).then(function (r) {
-        if (!r.ok) throw new Error('upload ' + r.status);
-        return r.json();
-      }).then(function (j) { return '/api/image/serve/' + j.id + '/original'; });
+    close: function () {
+      this._closed = true;
+      clearTimeout(this._retry); clearInterval(this._ping);
+      if (this.ws) { var ws = this.ws; this.ws = null; ws.close(); }
+      this._setStatus('off');
     },
 
     resolveUrl: function (path) { return /^https?:/.test(path) ? path : this.url + path; }

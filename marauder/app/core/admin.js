@@ -42,6 +42,9 @@
       .sort(function (a, b) { return a[1].localeCompare(b[1]); });
   }
   function entitySelect(ctx, domains, value) {
+    if (!Object.keys(ctx.states).length) {          // Home Assistant not connected: type the entity id
+      var t = text(value, domains[0] + '.something'); t.classList.add('ad-entity'); return t;
+    }
     var list = [['', '— none —']].concat(entities(ctx, domains));
     if (value && !ctx.states[value]) list.push([value, value + '  (not in HA)']);
     return select(list, value || '');
@@ -59,9 +62,26 @@
     var more = btn('+ add', 'ghost small', function () { add(''); });
     w.appendChild(more);
     (values || []).forEach(add);
-    w.value = function () { return [].slice.call(w.querySelectorAll('select')).map(function (s) { return s.value; }).filter(Boolean); };
+    w.value = function () { return [].slice.call(w.querySelectorAll('select,input')).map(function (s) { return s.value.trim(); }).filter(Boolean); };
     return w;
   }
+  // tick several of [[value, label]]
+  function picks(choices, values) {
+    var w = el('div', 'ad-picks');
+    choices.forEach(function (c) {
+      var b = el('button', 'ad-pick' + ((values || []).indexOf(c[0]) >= 0 ? ' on' : ''), c[1]); b.type = 'button';
+      b.dataset.v = c[0];
+      b.onclick = function () { b.classList.toggle('on'); w.dispatchEvent(new Event('change')); };
+      w.appendChild(b);
+    });
+    w.value = function () { return [].slice.call(w.querySelectorAll('.ad-pick.on')).map(function (b) { return b.dataset.v; }); };
+    return w;
+  }
+  function calChoices(ctx, writableOnly) {
+    return MM.cal.sources(ctx).filter(function (c) { return !writableOnly || c.writable; }).map(function (c) { return [c.id, c.name]; });
+  }
+  function listChoices(ctx) { return MM.lists.all(ctx).map(function (l) { return [l.id, (l.icon ? l.icon + ' ' : '') + l.name]; }); }
+
   function when(ts) {
     var d = new Date(ts);
     return U.sameDay(d, new Date()) ? U.time(d) : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ' ' + U.time(d);
@@ -73,9 +93,9 @@
     var isAdmin = me.role === 'admin';
     var tabs = [
       ['approvals', '✅ Approvals'], ['people', '👪 People'], ['tasks', '🧹 Tasks'],
-      ['rewards', '🎁 Rewards'], ['log', '📜 Log']
+      ['rewards', '🎁 Rewards'], ['lists', '🛒 Lists'], ['photos', '🖼 Photos'], ['log', '📜 Log']
     ];
-    if (isAdmin) tabs = tabs.concat([['pages', '🗂 Pages'], ['floors', '🏠 Floors'], ['settings', '⚙️ Settings']]);
+    if (isAdmin) tabs = tabs.concat([['pages', '🗂 Pages'], ['calendars', '📅 Calendars'], ['floors', '🏠 Floors'], ['hass', '🏰 Home Assistant'], ['settings', '⚙️ Settings']]);
     if (me.setup) tab = 'people';
     var root = el('div', 'mm-admin');
     var side = el('nav', 'ad-tabs');
@@ -190,7 +210,7 @@
       var role = select(roles, m.role);
       var emoji = text(m.emoji || '', 'e.g. 🦄 (optional)');
       var person = select([['', '— not linked —']].concat(entities(ctx, ['person'])), m.person || '');
-      var cals = multiEntity(ctx, ['calendar'], m.calendars || []);
+      var cals = picks(calChoices(ctx), m.calendars || []);
       var colors = el('div', 'ad-swatches'), color = m.color;
       F.COLORS.forEach(function (c) {
         var s = el('button', 'ad-swatch' + (c === color ? ' on' : '')); s.type = 'button'; s.style.background = c;
@@ -204,7 +224,7 @@
       main.appendChild(field('Role', role));
       main.appendChild(field('Colour', colors));
       main.appendChild(field('Emoji instead of initials', emoji));
-      main.appendChild(field('Home Assistant person', person, 'Shows home or away, and their HA picture.'));
+      main.appendChild(field('Home Assistant person (optional)', person, 'With the Home Assistant module: shows home or away, and their HA picture.'));
       main.appendChild(field('Their calendars', cals, 'Events in these show in their colour, and \u201C+ Event\u201D for them goes there.'));
       main.appendChild(field('PIN', pin, 'Grown-ups need a PIN to open these pages. A kid’s PIN is asked only if “kids use PINs” is on in Settings.'));
       if (m.pin) main.appendChild(clearPin);
@@ -459,6 +479,13 @@
       if (o.type === 'number') { input = num(v); get = function () { return input.value === '' ? undefined : +input.value; }; }
       else if (o.type === 'select') { input = select(o.choices, v); get = function () { return input.value; }; }
       else if (o.type === 'entity') { input = entitySelect(ctx, [o.domain], v); get = function () { return input.value || undefined; }; }
+      else if (o.type === 'list') { input = select(listChoices(ctx), v || 'todo'); get = function () { return input.value; }; }
+      else if (o.type === 'calendar') { input = select([['', 'The house default']].concat(calChoices(ctx, true)), v || ''); get = function () { return input.value || undefined; }; }
+      else if (o.type === 'calendars') {
+        input = picks(calChoices(ctx), v);
+        input.addEventListener('change', function () { var x = input.value(); m[o.key] = x.length ? x : undefined; });
+        return field(o.label, input);
+      }
       else if (o.type === 'entities') {
         input = multiEntity(ctx, [o.domain], v);
         input.addEventListener('change', function () { var x = input.value(); m[o.key] = x.length ? x : undefined; });
@@ -578,7 +605,7 @@
       function canvas() {
         stage.textContent = '';
         if (!f.image) { stage.appendChild(el('p', 'mm-muted', 'Add a picture first.')); return; }
-        var pic = el('img'); pic.src = /^\//.test(f.image) ? ctx.conn.resolveUrl(f.image) : f.image; pic.draggable = false;
+        var pic = el('img'); pic.src = f.image; pic.draggable = false;
         pic.onload = function () { if (!f.width) { f.width = pic.naturalWidth; f.height = pic.naturalHeight; } };
         stage.appendChild(pic);
         (f.rooms || []).forEach(function (r) {
@@ -637,8 +664,9 @@
   // upload a picture to HA's image store (image_upload, part of default HA) and return its URL
   A.upload = function (ctx, file) {
     return shrink(file).then(function (blob) {
-      if (ctx.conn.upload) return ctx.conn.upload(blob.blob, file.name).then(function (url) { return { url: url, width: blob.w, height: blob.h }; });
-      return { url: blob.dataUrl, width: blob.w, height: blob.h };          // demo mode
+      if (MM.App.mock) return { url: blob.dataUrl, width: blob.w, height: blob.h };          // demo mode
+      return ctx.server.api('POST', '/api/uploads?name=' + encodeURIComponent(file.name), undefined, { blob: blob.blob, type: 'image/jpeg' })
+        .then(function (r) { return { url: r.url, width: blob.w, height: blob.h }; });
     });
   };
   // big phone photos are shrunk to 2400px so the frame stays quick
@@ -665,45 +693,298 @@
     var house = text((cfg.house || {}).name, 'The Marauder’s Map');
     var idle = num(st.idleReturnSeconds, 0);
     var kidPins = check(st.kidPins, 'Kids use their PIN to open their list');
-    var shop = entitySelect(ctx, ['todo'], st.shoppingList || 'todo.shopping_list');
-    var famCal = entitySelect(ctx, ['calendar'], st.familyCalendar);
+    var shop = select(listChoices(ctx), st.shoppingList || 'shopping');
+    var famCal = select(calChoices(ctx, true), st.familyCalendar || 'local');
     var saver = num(st.screensaverMinutes, 0);
-    var photos = text(st.photoSource, 'media-source://media_source/local/photos');
     var h12 = select([['', 'Like this device'], ['false', '24-hour'], ['true', '12-hour (AM/PM)']], st.hour12 == null ? '' : String(st.hour12));
     main.appendChild(field('Name of the house', house, 'Shown at the bottom left.'));
     main.appendChild(row(field('Back to the first page after (seconds, 0 = never)', idle), field('Clock', h12)));
     main.appendChild(kidPins);
-    main.appendChild(field('Shopping list for “add to the list”', shop));
-    main.appendChild(row(field('Photo slideshow after (minutes untouched, 0 = off)', saver), field('Photo folder', photos, 'An HA media folder, e.g. media-source://media_source/local/photos, or an Immich album from its HA integration.')));
+    main.appendChild(row(field('Shopping list for “add to the list”', shop), field('New events go in', famCal)));
+    main.appendChild(field('Photo slideshow after (minutes untouched, 0 = off)', saver));
     main.appendChild(row(
       btn('Save settings', '', function () {
         S.save('changed settings', function (c) {
           c.house = Object.assign({}, c.house, { name: house.value.trim() });
           c.settings = Object.assign({}, c.settings, {
             idleReturnSeconds: +idle.value || 0, kidPins: kidPins.input.checked, shoppingList: shop.value || undefined, familyCalendar: famCal.value || undefined,
-            screensaverMinutes: +saver.value || 0, photoSource: photos.value.trim() || undefined,
+            screensaverMinutes: +saver.value || 0,
             hour12: h12.value === '' ? undefined : h12.value === 'true'
           });
         });
       })));
 
     main.appendChild(el('h2', null, 'Backup'));
-    main.appendChild(el('p', 'ad-hint', 'Everything is kept in Home Assistant (and in its backups). You can also copy it here.'));
+    main.appendChild(el('p', 'ad-hint', 'Everything is kept by the app server, which also saves a copy every day for 14 days. You can copy it all here too.'));
     var area = el('textarea', 'ad-json'); area.rows = 6;
     main.appendChild(area);
     main.appendChild(row(
-      btn('Show my setup', 'ghost small', function () { area.value = JSON.stringify({ config: ctx.store.config, activity: ctx.store.activity }); area.select(); }),
+      btn('Show my setup', 'ghost small', function () { area.value = JSON.stringify({ config: ctx.store.config, activity: ctx.store.activity, lists: ctx.store.lists, events: ctx.store.events }); area.select(); }),
       btn('Load from text', 'ghost small danger', function () {
         var data; try { data = JSON.parse(area.value); } catch (e) { MM.toast('That is not a backup'); return; }
         if (!data.config) { MM.toast('That is not a backup'); return; }
         MM.ask('Replace everything?', 'People, tasks, pages and floors are replaced with the backup.', [{ label: 'Replace', value: true, cls: 'danger' }]).then(function (ok) {
           if (!ok) return;
           ctx.store.edit('config', function (c) { Object.keys(c).forEach(function (k) { delete c[k]; }); Object.assign(c, data.config); }, { who: S.me.name, what: 'loaded a backup' });
-          if (data.activity) ctx.store.edit('activity', function (a) { Object.keys(a).forEach(function (k) { delete a[k]; }); Object.assign(a, data.activity); });
+          ['activity', 'lists', 'events'].forEach(function (k) {
+            if (data[k]) ctx.store.edit(k, function (a) { Object.keys(a).forEach(function (x) { delete a[x]; }); Object.assign(a, data[k]); });
+          });
         });
       })));
-    main.appendChild(el('h2', null, 'This screen'));
-    main.appendChild(el('p', 'ad-hint', 'Stored in Home Assistant as ' + ctx.store.mode + ' data. ' + (ctx.store.mode === 'user' ? 'Sign in on the frame with an HA admin account so phones see the same setup.' : 'Every screen signed in to this HA shares it.')));
-    main.appendChild(row(btn('Sign this screen out of HA', 'ghost small', function () { MM.Auth.clear(); location.href = location.pathname + '?setup'; })));
+  };
+
+  // ── lists ────────────────────────────────────────────────────────────────
+  A.tabs.lists = function (main, S) {
+    var ctx = S.ctx;
+    main.appendChild(row(el('h2', 'ad-grow', 'Lists'), btn('+ New list', 'small', function () {
+      MM.ask('New list', null, [{ label: 'Groceries', value: 'Groceries' }, { label: 'Packing', value: 'Packing' }, { label: 'Ideas', value: 'Ideas' }, { label: 'Another name…', value: '?' }]).then(function (v) {
+        if (!v) return;
+        var name = v === '?' ? (prompt('Name of the list') || '').trim() : v;
+        if (!name) return;
+        ctx.store.edit('lists', function (ls) { ls.lists.push({ id: D.id(), name: name, icon: '📝', items: [] }); }, { who: S.me.name, what: 'made the list “' + name + '”' }).then(S.redraw);
+      });
+    })));
+    main.appendChild(el('p', 'ad-hint', 'Kept on the app server. Put a list on a page from 🗂 Pages → Add a module → To-do / shopping list.'));
+    MM.lists.all(ctx).forEach(function (l) {
+      var name = text(l.name), icon = text(l.icon || '', '🛒'); icon.className = 'ad-small';
+      var open = l.items.filter(function (i) { return !i.done; }).length;
+      main.appendChild(row(icon, name, el('span', 'ad-hint', open + ' to do · ' + (l.items.length - open) + ' done'),
+        btn('Save', 'small', function () {
+          ctx.store.edit('lists', function (ls) { var x = D.list(ls, l.id); if (x) { x.name = name.value.trim() || x.name; x.icon = icon.value.trim(); } }, { who: S.me.name, what: 'renamed a list to “' + name.value.trim() + '”' }).then(function () { MM.toast('Saved'); });
+        }),
+        btn('Delete', 'ghost small danger', function () {
+          MM.ask('Delete “' + l.name + '”?', 'Its items go too.', [{ label: 'Delete', value: true, cls: 'danger' }]).then(function (ok) {
+            if (ok) ctx.store.edit('lists', function (ls) { ls.lists = ls.lists.filter(function (x) { return x.id !== l.id; }); }, { who: S.me.name, what: 'deleted the list “' + l.name + '”' }).then(S.redraw);
+          });
+        })));
+    });
+  };
+
+  // ── photos ───────────────────────────────────────────────────────────────
+  A.tabs.photos = function (main, S) {
+    var ctx = S.ctx;
+    main.appendChild(el('h2', null, 'Photos'));
+    main.appendChild(el('p', 'ad-hint', 'For the photo album and the slideshow. Open this page on a phone to add photos straight from it.'));
+    var up = el('input'); up.type = 'file'; up.accept = 'image/*'; up.multiple = true;
+    var bar = el('div', 'ad-hint');
+    up.onchange = function () {
+      var files = [].slice.call(up.files), done = 0;
+      if (!files.length) return;
+      bar.textContent = 'Adding ' + files.length + ' photo' + (files.length > 1 ? 's' : '') + '…';
+      files.reduce(function (p, f) {
+        return p.then(function () {
+          return MM.shrinkImage(f, 2400).then(function (b) { return ctx.server.uploadPhoto(b.blob, f.name.replace(/\.\w+$/, '') + '.jpg'); })
+            .then(function () { done++; bar.textContent = done + ' of ' + files.length + ' added'; }, function (e) { MM.toast(f.name + ': ' + e.message); });
+        });
+      }, Promise.resolve()).then(function () {
+        ctx.store.log(S.me.name, 'added ' + done + ' photo' + (done === 1 ? '' : 's'));
+        up.value = ''; S.redraw();
+      });
+    };
+    main.appendChild(row(field('Add photos', up), bar));
+    var grid = el('div', 'ad-photos');
+    main.appendChild(grid);
+
+    // Immich: albums from the family's own photo server
+    main.appendChild(el('h2', null, 'Immich'));
+    var ib = el('div', 'ad-box');
+    main.appendChild(ib);
+    function immich() {
+      ib.textContent = '';
+      ctx.server.immich('status').then(function (st) {
+        var url = text(st.url, 'http://192.168.68.10:2283');
+        var key = text('', st.configured ? 'API key is saved · paste to change' : 'API key (Immich → Account settings → API keys)');
+        ib.appendChild(row(field('Immich address', url), field('API key', key)));
+        ib.appendChild(row(btn(st.configured ? 'Save' : 'Connect', 'small', function () {
+          ctx.server.immich('setup', { url: url.value.trim(), apiKey: key.value.trim() || undefined }).then(function () { MM.toast('Immich is connected'); immich(); }, function (e) { MM.toast(e.message); });
+        }), st.configured ? btn('Disconnect', 'ghost small', function () { ctx.server.immich('forget').then(immich); }) : null));
+        if (!st.configured) return;
+        var chosen = (((ctx.store.config.settings || {}).immich) || {}).albums || [];
+        ib.appendChild(el('p', null, 'Albums to show:'));
+        var pk = el('div', 'ad-picks');
+        ib.appendChild(pk);
+        ctx.server.immich('albums').then(function (as) {
+          var old = pk;
+          pk = picks(as.map(function (a) { return [a.id, a.name + ' (' + a.count + ')']; }), chosen);
+          ib.replaceChild(pk, old);
+          ib.appendChild(row(btn('Save albums', 'small', function () {
+            var v = pk.value();
+            S.save('chose Immich albums', function (c) { c.settings = Object.assign({}, c.settings, { immich: { albums: v } }); });
+          })));
+        }, function (e) { ib.appendChild(el('p', 'mm-error', e.message)); });
+      });
+    }
+    immich();
+    ctx.server.photos().then(function (ps) {
+      if (!ps.length) grid.appendChild(el('p', 'ad-hint', 'No photos yet.'));
+      ps.forEach(function (p) {
+        var c = el('div', 'ad-photo');
+        var im = el('img'); im.src = p.url; im.loading = 'lazy';
+        c.appendChild(im);
+        c.appendChild(btn('✕', 'ghost small', function () {
+          MM.ask('Delete this photo?', p.name, [{ label: 'Delete', value: true, cls: 'danger' }]).then(function (ok) {
+            if (ok) ctx.server.deletePhoto(p.name).then(function () { ctx.store.log(S.me.name, 'deleted a photo'); c.remove(); });
+          });
+        }));
+        grid.appendChild(c);
+      });
+    });
+  };
+
+  // ── calendars (Google, straight from the app server) ─────────────────────
+  A.tabs.calendars = function (main, S) {
+    var ctx = S.ctx, cfg = ctx.store.config;
+    var cals = JSON.parse(JSON.stringify(MM.cal.sources(ctx)));
+    main.appendChild(el('h2', null, 'Calendars'));
+    var list = el('div');
+    main.appendChild(list);
+    function drawList() {
+      list.textContent = '';
+      cals.forEach(function (c, i) {
+        var name = text(c.name);
+        name.oninput = function () { c.name = name.value; };
+        var sw = el('div', 'ad-swatches');
+        [''].concat(F.COLORS).forEach(function (col) {
+          var b = el('button', 'ad-swatch' + ((c.color || '') === col ? ' on' : '')); b.type = 'button';
+          b.style.background = col || 'transparent'; if (!col) { b.textContent = 'auto'; b.title = 'The person’s colour, or automatic'; }
+          b.onclick = function () { c.color = col || undefined; drawList(); };
+          sw.appendChild(b);
+        });
+        var kind = (c.type === 'local' ? 'On the frame' : c.type === 'outlook' ? 'Outlook' : 'Google') + (c.writable ? '' : ' · view only');
+        list.appendChild(row(el('span', 'ad-tag', kind), name, sw,
+          c.type === 'local' ? null : btn('Remove', 'ghost small', function () { cals.splice(i, 1); drawList(); })));
+      });
+    }
+    drawList();
+    main.appendChild(row(btn('Save calendars', '', function () { S.save('changed the calendars', function (c) { c.calendars = cals; }); })));
+
+    var g = el('div', 'ad-box');
+    main.appendChild(el('h2', null, 'Google Calendar'));
+    main.appendChild(g);
+    function google() {
+      g.textContent = '';
+      g.appendChild(el('p', 'ad-hint', 'Checking…'));
+      ctx.server.google('status').then(function (st) {
+        g.textContent = '';
+        if (st.signedIn) {
+          g.appendChild(el('p', null, '✅ Signed in to Google. Pick the calendars to show:'));
+          var picks2 = el('div', 'ad-picks');
+          g.appendChild(picks2);
+          ctx.server.google('calendars').then(function (gs) {
+            gs.forEach(function (gc) {
+              var id = 'g:' + gc.id;
+              var has = cals.some(function (c) { return c.id === id; });
+              var b = el('button', 'ad-pick' + (has ? ' on' : ''), gc.name + (gc.writable ? '' : ' (view only)')); b.type = 'button';
+              b.onclick = function () {
+                var i = cals.map(function (c) { return c.id; }).indexOf(id);
+                if (i >= 0) cals.splice(i, 1);
+                else cals.push({ id: id, type: 'google', gid: gc.id, name: gc.name, writable: gc.writable });
+                b.classList.toggle('on', i < 0);
+                drawList();
+              };
+              picks2.appendChild(b);
+            });
+            g.appendChild(el('p', 'ad-hint', 'Then tap “Save calendars” above. Link a calendar to a person in 👪 People so it shows in their colour.'));
+          }, function (e) { g.appendChild(el('p', 'mm-error', e.message)); });
+          g.appendChild(row(btn('Sign out of Google', 'ghost small', function () { ctx.server.google('signout').then(google); })));
+          return;
+        }
+        g.appendChild(el('p', 'ad-hint', 'The frame talks to Google itself, with your own free Google key. Make the key once on a computer (about 10 minutes, steps in the README: “Google Calendar”). Then do the rest from a phone or computer that can open Google.'));
+        var id = text('', 'Client ID (….apps.googleusercontent.com)');
+        var sec = text('', st.configured ? 'Client secret is saved · paste to change' : 'Client secret');
+        g.appendChild(field('1. Client ID', id)); g.appendChild(field('Client secret', sec));
+        var link = el('div');
+        g.appendChild(row(btn('2. Get the Google sign-in', 'small', function () {
+          ctx.server.google('start', { clientId: id.value.trim() || undefined, clientSecret: sec.value.trim() || undefined }).then(function (r) {
+            link.textContent = '';
+            var a = el('a', 'mm-btn small', 'Sign in with Google ↗'); a.href = r.url; a.target = '_blank'; a.rel = 'noopener';
+            link.appendChild(a);
+            link.appendChild(el('p', 'ad-hint', 'Google says “hasn’t verified this app”: that is your own key, so tap Advanced → Go to (unsafe). Allow both. At the end the browser shows a page that can’t be reached, starting http://127.0.0.1:53682/. Copy that whole address and paste it below.'));
+          }, function (e) { MM.toast(e.message); });
+        })));
+        g.appendChild(link);
+        var back = text('', 'http://127.0.0.1:53682/?state=…&code=…');
+        g.appendChild(field('3. The address from the browser bar', back));
+        g.appendChild(row(btn('Finish sign-in', 'small', function () {
+          ctx.server.google('finish', back.value).then(function (r) {
+            MM.toast(r.partial ? 'Signed in, but editing was not allowed. Sign in again and tick both.' : 'Google is connected');
+            ctx.store.log(S.me.name, 'connected Google Calendar');
+            google();
+          }, function (e) { MM.toast(e.message); });
+        })));
+      }, function (e) { g.textContent = ''; g.appendChild(el('p', 'mm-error', 'The app server did not answer: ' + e.message)); });
+    }
+    google();
+
+    // Outlook / Microsoft 365: a code typed on any phone
+    var o = el('div', 'ad-box');
+    main.appendChild(el('h2', null, 'Outlook / Microsoft 365'));
+    main.appendChild(o);
+    var timer = null;
+    function outlook() {
+      clearTimeout(timer);
+      if (!document.body.contains(o)) return;
+      ctx.server.outlook('status').then(function (st) {
+        o.textContent = '';
+        if (st.signedIn) {
+          o.appendChild(el('p', null, '✅ Signed in to Outlook. Pick the calendars to show:'));
+          var pk = el('div', 'ad-picks');
+          o.appendChild(pk);
+          ctx.server.outlook('calendars').then(function (os) {
+            os.forEach(function (oc) {
+              var id = 'o:' + oc.id;
+              var has = cals.some(function (c) { return c.id === id; });
+              var b = el('button', 'ad-pick' + (has ? ' on' : ''), oc.name + (oc.writable ? '' : ' (view only)')); b.type = 'button';
+              b.onclick = function () {
+                var i = cals.map(function (c) { return c.id; }).indexOf(id);
+                if (i >= 0) cals.splice(i, 1);
+                else cals.push({ id: id, type: 'outlook', gid: oc.id, name: oc.name, writable: oc.writable });
+                b.classList.toggle('on', i < 0);
+                drawList();
+              };
+              pk.appendChild(b);
+            });
+            o.appendChild(el('p', 'ad-hint', 'Then tap “Save calendars” above.'));
+          }, function (e) { o.appendChild(el('p', 'mm-error', e.message)); });
+          o.appendChild(row(btn('Sign out of Outlook', 'ghost small', function () { ctx.server.outlook('signout').then(outlook); })));
+          return;
+        }
+        if (st.pending) {
+          o.appendChild(el('p', null, 'On any phone or computer, open ' + st.pending.uri + ' and type this code:'));
+          o.appendChild(el('div', 'ad-code', st.pending.code));
+          o.appendChild(el('p', 'ad-hint', 'This page carries on by itself once you have signed in.'));
+          timer = setTimeout(outlook, 4000);
+          return;
+        }
+        if (st.failed) o.appendChild(el('p', 'mm-error', 'Microsoft said: ' + st.failed));
+        o.appendChild(el('p', 'ad-hint', 'Needs your own free Microsoft “app registration” (Client ID, about 5 minutes, steps in the README: “Outlook”).'));
+        var cid = text('', st.configured ? 'Client ID is saved · paste to change' : 'Application (client) ID');
+        o.appendChild(field('Application (client) ID', cid));
+        o.appendChild(row(btn('Get a sign-in code', 'small', function () {
+          ctx.server.outlook('start', { clientId: cid.value.trim() || undefined }).then(outlook, function (e) { MM.toast(e.message); });
+        })));
+      }, function (e) { o.textContent = ''; o.appendChild(el('p', 'mm-error', e.message)); });
+    }
+    outlook();
+  };
+
+  // ── Home Assistant (only the map and presence use it) ────────────────────
+  A.tabs.hass = function (main, S) {
+    var ctx = S.ctx, st = (ctx.store.config.settings || {}).hass || {};
+    main.appendChild(el('h2', null, 'Home Assistant'));
+    main.appendChild(el('p', 'ad-hint', 'Home Assistant is one module: the Marauder’s Map (lights, motion, temperature) and home/away on the family board. Everything else works without it.'));
+    var url = text(st.url, 'http://192.168.68.122:8123');
+    main.appendChild(field('Address', url));
+    var status = { connected: '✅ Connected on this screen', connecting: 'Connecting…', disconnected: 'Can’t reach it right now', auth_invalid: '⚠ It refused this screen’s sign-in', signed_out: 'This screen is not signed in', off: 'Not set up' }[MM.App.hassStatus] || MM.App.hassStatus;
+    main.appendChild(el('p', null, status));
+    main.appendChild(row(
+      btn('Save address', '', function () {
+        var u = url.value.trim().replace(/\/+$/, '');
+        if (u && !/^https?:\/\/[^/]+$/.test(u)) { MM.toast('Like http://192.168.1.10:8123'); return; }
+        S.save('set the Home Assistant address', function (c) { c.settings = Object.assign({}, c.settings, { hass: { url: u } }); });
+      }),
+      btn('Sign this screen in', 'ghost', function () { location.href = location.pathname + '?setup' + (MM.App.mock ? '&mock' : ''); }),
+      btn('Sign this screen out', 'ghost small', function () { MM.Auth.clear(); MM.App._hassKey = null; MM.App.startHass(); S.redraw(); })));
+    main.appendChild(el('p', 'ad-hint', 'Each screen signs in once (HA’s login page or a long-lived token). The sign-in stays in that browser.'));
   };
 })();

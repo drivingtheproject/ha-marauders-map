@@ -104,7 +104,7 @@
       { key: 'followMotion', label: 'Switch to the floor where someone moves', type: 'bool', default: true }
     ],
     create: function (el, cfg, ctx) {
-      var base = cfg.assets || '../marauder/';
+      var base = cfg.assets || 'map/';
       var th = Object.assign({ hot: 25, cold: 18, humid: 65 }, (ctx.store.config.settings || {}).thresholds, cfg.thresholds);
       var floors = (ctx.store.config.floors && ctx.store.config.floors.length) ? ctx.store.config.floors : [MM.builtinFloor()];
       var seq = 0, cur = null, R = {}, map, sky, stars, owl, watch = {};
@@ -114,7 +114,7 @@
       el.appendChild(stage);
       if (floors.length > 1) el.appendChild(tabs);
 
-      function A(f) { return /^(https?:|data:|blob:)/.test(f) ? f : f.charAt(0) === '/' ? ctx.conn.resolveUrl(f) : base + f; }
+      function A(f) { return /^(https?:|data:|blob:)/.test(f) ? f : f.charAt(0) === '/' ? f : base + f; }
       function img(src, x, y, w, cls) {
         var i = U.el('img', 'mmap-el' + (cls ? ' ' + cls : ''));
         i.alt = ''; i.draggable = false;
@@ -308,6 +308,20 @@
       var saved = localStorage.getItem('mm.floor');
       build(floors.filter(function (f) { return f.id === saved; })[0] || floors[0]);
       ctx.every(function () { if (map) updateSky(); }, 60000);
+
+      // the map is the Home Assistant module: say so when HA isn't there
+      var badge = U.el('button', 'mmap-offline');
+      el.appendChild(badge);
+      badge.onclick = function () { MM.App.openAdmin('hass'); };
+      function hassBadge() {
+        var st = ctx.hassStatus;
+        badge.style.display = st === 'connected' ? 'none' : '';
+        badge.textContent = st === 'off' ? '🏰 Connect Home Assistant to bring the map to life'
+          : st === 'signed_out' ? '🏰 Sign this screen in to Home Assistant'
+          : st === 'auth_invalid' ? '🏰 Home Assistant refused the sign-in' : '🏰 Reaching Home Assistant…';
+      }
+      hassBadge();
+      ctx.onData(function (kind) { if (kind === 'hass') hassBadge(); });
 
       return {
         update: function (changed) {

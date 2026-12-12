@@ -419,3 +419,22 @@ button { font-family: inherit; }
 .mm-cal-ev { cursor: pointer; }
 .mm-cal-day:first-child { margin-top: 0; }
 .mm-mockpanel { left: 240px; }
+
+/* ── v3: app server, HA as a module ── */
+.mmap-offline { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 6;
+  background: rgba(27, 18, 10, .82); color: #f3e6c4; border: 1px solid #c9a96e; border-radius: 999px;
+  padding: 8px 18px; font: inherit; font-size: 15px; cursor: pointer; }
+.mm-marauders-map { position: relative; }
+.cal-problem { background: #f6dcc4; color: #6b2a10; border-radius: 8px; padding: 6px 10px; margin: 0 0 8px; font-size: 14px; }
+.ad-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.ad-pick { border: 1px solid #b89a63; background: transparent; border-radius: 999px; padding: 6px 12px; font: inherit; color: inherit; cursor: pointer; }
+.ad-pick.on { background: #2a1709; color: #f3e6c4; border-color: #2a1709; }
+.ad-pick.on::before { content: '✓ '; }
+.ad-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-top: 10px; }
+.ad-photo { position: relative; aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden; background: #e8d8b3; }
+.ad-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ad-photo .mm-btn { position: absolute; top: 4px; right: 4px; background: rgba(255,255,255,.85); }
+.ad-tag { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; opacity: .7; white-space: nowrap; }
+.ad-box { border: 1px dashed #b89a63; border-radius: 10px; padding: 12px 14px; }
+.ad-swatch { min-width: 28px; font-size: 11px; }
+.ad-code { font: 700 40px/1.2 ui-monospace, monospace; letter-spacing: .15em; margin: 6px 0; }

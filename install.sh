@@ -35,35 +35,17 @@ else
     || die "download failed from github.com/$REPO"
 fi
 SRC="$(find "$TMP" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
-[ -d "$SRC/www/marauder" ] || die "download looks incomplete (no www/marauder)"
+[ -d "$SRC/marauder/app/map" ] || die "download looks incomplete (no marauder/app/map)"
 ok "downloaded $REPO@$BRANCH"
 
 # ── 1. images → www/marauder ────────────────────────────────────────────────
 WWW_NEW=0
 [ -d "$CONFIG/www" ] || WWW_NEW=1
 mkdir -p "$CONFIG/www/marauder"
-cp -f "$SRC"/www/marauder/* "$CONFIG/www/marauder/"
+cp -f "$SRC"/marauder/app/map/* "$CONFIG/www/marauder/"
 # card YAML next to the images, so the browser can open it at /local/marauder/card.yaml
 cp -f "$SRC/marauders-map-card.yaml" "$CONFIG/www/marauder/card.yaml"
-ok "images copied to www/marauder ($(ls "$SRC/www/marauder" | wc -l | tr -d ' ') files)"
-
-# ── 1b. standalone app → www/marauder-app (your config.js is never overwritten) ──
-if [ -d "$SRC/www/marauder-app" ]; then
-  APP="$CONFIG/www/marauder-app"
-  mkdir -p "$APP"
-  ( cd "$SRC/www/marauder-app" && find . -type f ! -name config.js ) | while read -r f; do
-    mkdir -p "$APP/$(dirname "$f")"
-    cp -f "$SRC/www/marauder-app/$f" "$APP/$f"
-  done
-  if [ -f "$APP/config.js" ]; then
-    ok "app updated in www/marauder-app (your config.js was kept)"
-    cmp -s "$APP/config.js" "$APP/config.example.js" || \
-      say "      new settings, if any, are in config.example.js"
-  else
-    cp "$APP/config.example.js" "$APP/config.js"
-    ok "app installed in www/marauder-app (settings: www/marauder-app/config.js)"
-  fi
-fi
+ok "images copied to www/marauder ($(ls "$SRC/marauder/app/map" | wc -l | tr -d ' ') files)"
 
 # ── 2. helpers → packages/marauder_map.yaml ─────────────────────────────────
 mkdir -p "$CONFIG/packages"
@@ -124,10 +106,11 @@ say "     Open  http://<your-ha>:8123/local/marauder/card.yaml  and copy it all,
 say "     then Dashboard → ✏️ Edit → Add card → Manual → paste → Save."
 say "     Use a Panel view so the map fills the frame."
 say ""
-say "  Standalone app (no dashboard needed, made for the frame):"
-say "     http://<your-ha>:8123/local/marauder-app/index.html"
-say "     Sign in once on the frame. Settings: www/marauder-app/config.js"
-say "     Demo without HA: add ?mock to the address."
+say "  Standalone family app (map, family, tasks, calendar, photos):"
+say "     Runs on its own: Docker on a NAS (see README) or as a Home Assistant add-on:"
+say "     Settings → Add-ons → Add-on store → ⋮ → Repositories →"
+say "     add https://github.com/$REPO , then install \"Marauder\"."
+say "     Then open http://<your-ha>:8099/ on the frame."
 say ""
 say "  Updating later: run the same command again. Your card stays as it is;"
 say "  paste card.yaml again only if you want the newest card layout."

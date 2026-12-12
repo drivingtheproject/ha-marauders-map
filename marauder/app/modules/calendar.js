@@ -1,11 +1,11 @@
 /* Family calendar, made for a wall screen: day, week, month and list views, every person in
  * their own colour, and "+ Event" right on the frame.
- * It reads and writes Home Assistant calendar entities, so Google Calendar (through HA's
- * Google Calendar integration), Local Calendar, CalDAV and others stay in sync both ways.
+ * Events come from the app server (core/calendars.js): the frame's own calendar and Google
+ * calendars, both ways. No Home Assistant involved.
  * Colours: a person's own calendar (set on their profile), else their name in the event title
  * ("Riya: dentist"), else the calendar's colour.
  * Options: view ('week' | 'month' | 'day' | 'agenda'), compact (sidebar list), entities,
- *          days (list view), max, addTo (calendar for new events). */
+ *          calendars (source ids, none = all), days (list view), max, addTo. */
 (function () {
   'use strict';
   var U = MM.util, F = MM.family;
@@ -32,8 +32,8 @@
       { key: 'title', label: 'Title', type: 'text' },
       { key: 'view', label: 'Starts in', type: 'select', choices: [['week', 'Week'], ['month', 'Month'], ['day', 'Day'], ['agenda', 'List']] },
       { key: 'compact', label: 'Small list (for a side column)', type: 'bool' },
-      { key: 'entities', label: 'Calendars (none = all)', type: 'entities', domain: 'calendar' },
-      { key: 'addTo', label: 'New events go in', type: 'entity', domain: 'calendar' },
+      { key: 'calendars', label: 'Calendars (none = all)', type: 'calendars' },
+      { key: 'addTo', label: 'New events go in', type: 'calendar' },
       { key: 'days', label: 'Days in the list', type: 'number' },
       { key: 'max', label: 'Most events in the list', type: 'number' }
     ],
@@ -42,13 +42,15 @@
       var view = compact ? 'agenda' : (cfg.view || 'week');
       var anchor = startOfDay(new Date());
       var hidden = {};              // member id or calendar id switched off with the chips
-      var events = [], loadedKey = null, busy = false;
+      var events = [], loadedKey = null, busy = false, problem = null;
       el.classList.toggle('compact', compact);
 
-      function calendars() {
-        if (cfg.entities && cfg.entities.length) return cfg.entities;
-        return Object.keys(ctx.states).filter(function (id) { return id.indexOf('calendar.') === 0; }).sort();
+      function sources() {
+        var all = MM.cal.sources(ctx);
+        if (cfg.calendars && cfg.calendars.length) all = all.filter(function (s) { return cfg.calendars.indexOf(s.id) >= 0; });
+        return all;
       }
+      function calendars() { return sources().map(function (s) { return s.id; }); }
       function members() { return ctx.store ? F.members(ctx) : []; }
 
       // who an event belongs to (for its colour)
@@ -64,7 +66,7 @@
       function colorOf(e) {
         var m = owner(e);
         if (m) return m.color;
-        if (cfg.colors && cfg.colors[e.cal]) return cfg.colors[e.cal];
+        if (e.src && e.src.color) return e.src.color;
         return PALETTE[calendars().indexOf(e.cal) % PALETTE.length] || PALETTE[0];
       }
       function visible(e) {
@@ -88,20 +90,16 @@
         var r = range(), key = view + r[0].toISOString() + calendars().join();
         if (!force && key === loadedKey) { draw(); return; }
         if (busy) return;
-        var ids = calendars();
-        if (!ids.length) { events = []; loadedKey = key; draw(); return; }
+        var srcs = sources();
+        if (!srcs.length) { events = []; loadedKey = key; draw(); return; }
         busy = true;
-        var q = '?start=' + encodeURIComponent(r[0].toISOString()) + '&end=' + encodeURIComponent(r[1].toISOString());
-        Promise.all(ids.map(function (id) {
-          return ctx.conn.fetchJSON('/api/calendars/' + id + q).then(function (evs) {
-            return evs.map(function (e) {
-              return { cal: id, title: e.summary, start: toDate(e.start), end: toDate(e.end),
-                       allDay: !(e.start && e.start.dateTime), where: e.location, about: e.description };
-            });
-          }).catch(function (err) { console.warn(id, err); return []; });
+        var failed = [];
+        Promise.all(srcs.map(function (src) {
+          return MM.cal.fetch(ctx, src, r[0], r[1]).catch(function (err) { console.warn(src.id, err); failed.push(src.name + ': ' + err.message); return []; });
         })).then(function (lists) {
           busy = false;
           loadedKey = key;
+          problem = failed.length ? failed[0] : null;
           events = [].concat.apply([], lists).sort(function (a, b) { return a.start - b.start || (b.allDay - a.allDay); });
           draw();
         });
@@ -115,6 +113,7 @@
       // ── drawing ──
       function draw() {
         el.textContent = '';
+        if (problem && !compact) { var pb = U.el('div', 'cal-problem', '⚠ ' + problem); el.appendChild(pb); }
         if (compact) { drawHead(true); drawAgenda(); return; }
         drawHead(false);
         drawChips();
@@ -285,17 +284,27 @@
       function details(e) {
         var when = e.allDay ? U.dayLabel(e.start, ctx.locale) + ' · all day'
           : U.dayLabel(e.start, ctx.locale) + ' · ' + U.time(e.start, ctx.locale, ctx.hour12) + ' – ' + U.time(e.end, ctx.locale, ctx.hour12);
-        var calName = U.name(ctx.state(e.cal), e.cal);
-        ctx.ask(e.title || '(no title)', [when, e.where, calName, e.about].filter(Boolean).join('\n'), [{ label: 'Close', value: 1, cls: 'ghost' }]);
+        var can = e.src && e.src.writable && !e.recurring;
+        var choices = can ? [{ label: 'Change', value: 'edit' }, { label: 'Delete', value: 'delete', cls: 'danger' }] : [];
+        choices.push({ label: 'Close', value: 1, cls: 'ghost' });
+        ctx.ask(e.title || '(no title)', [when, e.where, e.src && e.src.name, e.about, e.recurring ? 'Repeating event: change it in the calendar app.' : ''].filter(Boolean).join('\n'), choices).then(function (v) {
+          if (v === 'edit') eventForm(e);
+          if (v === 'delete') ctx.ask('Delete \u201C' + e.title + '\u201D?', 'It goes from ' + e.src.name + ' too.', [{ label: 'Delete', value: 1, cls: 'danger' }]).then(function (ok) {
+            if (ok) MM.cal.remove(ctx, e).then(function () { ctx.toast('Deleted'); load(true); }, function (err) { ctx.toast(err.message); });
+          });
+        });
       }
 
       // ── + Event ──
-      function addEvent() {
-        var ids = calendars();
-        if (!ids.length) { ctx.toast('Add a calendar in Home Assistant first (Google Calendar or Local Calendar).'); return; }
+      function addEvent() { eventForm(null); }
+      function eventForm(ex) {
+        var writable = sources().filter(function (s) { return s.writable; });
+        if (ex) writable = [ex.src];
+        var ids = writable.map(function (s) { return s.id; });
+        if (!ids.length) { ctx.toast('None of these calendars can be changed from here.'); return; }
         var back = U.el('div', 'mm-modal-back');
         var box = U.el('form', 'mm-modal parchment cal-form');
-        box.appendChild(U.el('h2', null, 'New event'));
+        box.appendChild(U.el('h2', null, ex ? 'Change event' : 'New event'));
         var title = U.el('input'); title.placeholder = 'What’s happening?';
         var date = U.el('input'); date.type = 'date'; date.value = iso(view === 'agenda' ? new Date() : anchor);
         var allDay = U.el('input'); allDay.type = 'checkbox';
@@ -304,8 +313,15 @@
         var where = U.el('input'); where.placeholder = 'Where (optional)';
         var who = [], faces = U.el('div', 'cal-chips');
         var cal = U.el('select');
-        var def = cfg.addTo || (ctx.store && (ctx.store.config.settings || {}).familyCalendar) || ids[0];
-        ids.forEach(function (id) { var o = U.el('option', null, U.name(ctx.state(id), id)); o.value = id; if (id === def) o.selected = true; cal.appendChild(o); });
+        var def = ex ? ex.cal : cfg.addTo || (ctx.store.config.settings || {}).familyCalendar || ids[0];
+        if (ids.indexOf(def) < 0) def = ids[0];
+        writable.forEach(function (sc) { var o = U.el('option', null, sc.name); o.value = sc.id; if (sc.id === def) o.selected = true; cal.appendChild(o); });
+        if (ex) {
+          title.value = ex.title; where.value = ex.where || '';
+          date.value = iso(ex.start); allDay.checked = ex.allDay;
+          if (!ex.allDay) { start.value = hhmm(ex.start); end.value = hhmm(ex.end); }
+          cal.disabled = true;
+        }
         members().forEach(function (m) {
           var c = U.el('button', 'cal-chip off'); c.type = 'button';
           tint(c, m.color);
@@ -329,10 +345,11 @@
         times.appendChild(st); times.appendChild(en);
         box.appendChild(times);
         allDay.onchange = function () { st.style.display = en.style.display = allDay.checked ? 'none' : ''; };
+        allDay.onchange();
         box.appendChild(line('Where', where));
         box.appendChild(line('Calendar', cal));
         var row = U.el('div', 'mm-modal-buttons');
-        var save = U.el('button', 'mm-btn', 'Add event'); save.type = 'submit';
+        var save = U.el('button', 'mm-btn', ex ? 'Save' : 'Add event'); save.type = 'submit';
         var cancel = U.el('button', 'mm-btn ghost', 'Cancel'); cancel.type = 'button';
         cancel.onclick = function () { back.remove(); };
         row.appendChild(save); row.appendChild(cancel);
@@ -341,23 +358,22 @@
           ev.preventDefault();
           var t = title.value.trim();
           if (!t) { title.focus(); return; }
-          var summary = who.length === 1 && !(who[0].calendars || []).length ? who[0].name + ': ' + t : t;
-          var data = { summary: summary };
-          if (where.value.trim()) data.location = where.value.trim();
-          if (who.length > 1) data.description = 'For ' + who.map(function (m) { return m.name; }).join(', ');
-          if (allDay.checked) { data.start_date = date.value; data.end_date = iso(addDays(new Date(date.value + 'T12:00'), 1)); }
+          var summary = ex ? t : who.length === 1 && !(who[0].calendars || []).length ? who[0].name + ': ' + t : t;
+          var data = { summary: summary, location: where.value.trim(), description: ex ? ex.about : who.length > 1 ? 'For ' + who.map(function (m) { return m.name; }).join(', ') : '' };
+          if (allDay.checked) { data.allDay = true; data.start = date.value; data.end = iso(addDays(new Date(date.value + 'T12:00'), 1)); }
           else {
             if (end.value <= start.value) { ctx.toast('The end is before the start'); return; }
-            data.start_date_time = date.value + ' ' + start.value + ':00'; data.end_date_time = date.value + ' ' + end.value + ':00';
+            data.allDay = false;
+            data.start = new Date(date.value + 'T' + start.value).toISOString(); data.end = new Date(date.value + 'T' + end.value).toISOString();
           }
           save.disabled = true;
-          ctx.call('calendar', 'create_event', data, { entity_id: cal.value }).then(function () {
+          var name = (MM.cal.source(ctx, cal.value) || {}).name || '';
+          (ex ? MM.cal.update(ctx, ex, data) : MM.cal.create(ctx, cal.value, data)).then(function () {
             back.remove();
-            ctx.toast('Added to ' + U.name(ctx.state(cal.value), cal.value));
-            if (ctx.store) ctx.store.log('Frame', 'added event “' + summary + '” on ' + date.value);
+            ctx.toast(ex ? 'Saved' : 'Added to ' + name);
             anchor = startOfDay(new Date(date.value + 'T12:00'));
             load(true);
-          }, function () { save.disabled = false; });
+          }, function (err) { save.disabled = false; ctx.toast(err.message); });
         };
         back.appendChild(box);
         back.onclick = function (e) { if (e.target === back) back.remove(); };
@@ -365,19 +381,13 @@
         title.focus();
       }
 
-      // refresh: every 10 min, at midnight, and when a calendar entity changes (an event starts or ends)
-      ctx.every(function () { load(true); }, 10 * 60000);
+      // refresh: every 5 min, at midnight, and when the frame's own events or the calendar list change
+      ctx.every(function () { load(true); }, 5 * 60000);
       var today = new Date().getDate();
       ctx.every(function () { if (new Date().getDate() !== today) { today = new Date().getDate(); anchor = startOfDay(new Date()); load(true); } }, 60000);
-      if (ctx.onData) ctx.onData(function () { draw(); });
-      if (Object.keys(ctx.states).length) load(true); else draw();
-      var started = !!Object.keys(ctx.states).length;
-      return {
-        update: function (ch) {
-          if (!started) { started = true; load(true); return; }
-          if (ch.some(function (id) { return id.indexOf('calendar.') === 0; })) load(true);
-        }
-      };
+      ctx.onData(function (kind) { if (kind === 'events') load(true); else if (kind === 'activity' || kind === 'hass') return; else draw(); });
+      load(true);
+      return {};
     }
   });
 })();

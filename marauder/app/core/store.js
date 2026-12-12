@@ -1,19 +1,24 @@
-/* Shared app data, kept inside Home Assistant so every screen sees the same thing.
- *   config:   people, tasks, rewards, pages, floors, settings   (changed from the admin dashboard)
- *   activity: points, task completions, points history          (changed all day by tapping)
- * Stored with HA's frontend storage (.storage/frontend.system_data, shared by all HA users,
- * writing needs an HA admin login). Falls back to per-user storage for a non-admin login
- * or an HA too old for system data. */
+/* Shared app data, kept by the app's own server (marauder/server) so every screen and phone
+ * sees the same thing, live. Home Assistant is not involved.
+ *   config:   people, tasks, rewards, pages, floors, calendars, settings   (admin pages)
+ *   activity: points, task completions, points history, audit log         (tapping, all day)
+ *   lists:    to-do and shopping lists
+ *   events:   events on the frame's own calendar
+ * Each save sends the revision it changed; if another screen saved first, the change is
+ * re-applied on top of theirs, so two taps at once never undo each other. */
 (function () {
   'use strict';
-  var KEYS = { config: 'marauder_app_config', activity: 'marauder_app_activity' };
+  var KINDS = ['config', 'activity', 'lists', 'events'];
 
-  function Store(conn) {
-    this.conn = conn;
-    this.config = null;
-    this.activity = null;
-    this.mode = null;
+  function Store(server) {
+    this.server = server;
+    this.revs = {};
+    this._queue = {};
     this._listeners = [];
+    this._pending = {};
+    this._latest = {};
+    var self = this;
+    KINDS.forEach(function (k) { self[k] = null; self.revs[k] = 0; self._queue[k] = Promise.resolve(); });
   }
   MM.Store = Store;
 
@@ -21,51 +26,82 @@
     on: function (fn) { this._listeners.push(fn); },
     _emit: function (kind) { this._listeners.forEach(function (fn) { try { fn(kind); } catch (e) { console.error(e); } }); },
 
-    // resolves once both keys have arrived (null if never saved)
+    // a document from the server (first load, or another screen saved)
+    _take: function (key, doc) {
+      if (KINDS.indexOf(key) < 0 || !doc || doc.rev <= this.revs[key]) return false;
+      if (doc.by && doc.by === MM.clientId) return false;          // our own save coming back
+      this._latest[key] = doc.value;
+      this.revs[key] = doc.rev;
+      var v = this._rebase(key, doc.value);
+      var same = JSON.stringify(v) === JSON.stringify(this[key]);
+      this[key] = v;
+      return !same;
+    },
+    // our changes that are not saved yet, on top of the server's copy
+    _rebase: function (key, base) {
+      var pend = this._pending[key] || [];
+      if (!pend.length || base == null) return base;
+      var copy = JSON.parse(JSON.stringify(base));
+      pend.forEach(function (c) { c(copy); });
+      return copy;
+    },
+
     load: function () {
-      var self = this, conn = self.conn;
-      return conn.send({ type: 'auth/current_user' }).catch(function () { return {}; }).then(function (u) {
-        self.user = u || {};
-        self.mode = u && u.is_admin ? 'system' : 'user';
-        return self._subscribeAll().catch(function (e) {
-          if (self.mode !== 'system') throw e;
-          console.warn('system data not available, using user data', e);
-          self.mode = 'user';
-          return self._subscribeAll();
+      var self = this;
+      return self.server.docs().then(function (docs) {
+        KINDS.forEach(function (k) { if (docs[k]) self._take(k, docs[k]); });
+        self.server.stream({
+          doc: function (d) { if (self._take(d.key, d)) self._emit(d.key); },
+          photos: function () { self._emit('photos'); },
+          resync: function () {
+            self.server.docs().then(function (all) { KINDS.forEach(function (k) { if (all[k] && self._take(k, all[k])) self._emit(k); }); });
+          }
         });
       });
     },
 
-    _subscribeAll: function () {
-      var self = this;
-      return Promise.all(Object.keys(KEYS).map(function (k) {
-        return new Promise(function (resolve, reject) {
-          var first = true;
-          self.conn.subscribe({ type: 'frontend/subscribe_' + self.mode + '_data', key: KEYS[k] }, function (ev) {
-            var v = ev.value == null ? null : ev.value;
-            if (!first && JSON.stringify(v) === JSON.stringify(self[k])) return;
-            self[k] = v;
-            if (first) { first = false; resolve(); } else self._emit(k);
-          }, reject);
-        });
-      }));
-    },
-
-    save: function (kind) {
-      var self = this;
-      return self.conn.send({ type: 'frontend/set_' + self.mode + '_data', key: KEYS[kind], value: self[kind] })
-        .catch(function (e) { MM.toast('Could not save: ' + e.message); throw e; });
-    },
-
     // change the data, save, and tell the app. log: { who: name, what: text } goes in the audit log.
     edit: function (kind, fn, log) {
-      var copy = JSON.parse(JSON.stringify(this[kind]));
-      fn(copy);
-      if (log && kind === 'activity') MM.data.addLog(copy, log);
-      this[kind] = copy;
-      this._emit(kind);
-      var p = this.save(kind);
-      if (log && kind !== 'activity') this.edit('activity', function () {}, log);
+      var self = this;
+      var change = function (copy) {
+        fn(copy);
+        if (log && kind === 'activity') MM.data.addLog(copy, log);
+      };
+      var pending = self._pending[kind] = self._pending[kind] || [];
+      pending.push(change);
+      var copy = JSON.parse(JSON.stringify(self[kind]));
+      change(copy);
+      self[kind] = copy;
+      self._emit(kind);
+      var p = self._queue[kind] = self._queue[kind].catch(function () {}).then(function () {
+        var tries = 0;
+        function attempt() {
+          var value = self[kind];
+          var base = self.revs[kind];
+          return self.server.put(kind, value, base, MM.clientId).then(function (r) {
+            pending.splice(pending.indexOf(change), 1);
+            if (r.rev >= self.revs[kind]) { self.revs[kind] = r.rev; self._latest[kind] = value; }
+            else {
+              // a newer save from another screen arrived meanwhile; it already holds this change
+              self[kind] = self._rebase(kind, self._latest[kind]);
+              self._emit(kind);
+            }
+          }, function (e) {
+            if (e.status !== 409 || ++tries > 5) {
+              pending.splice(pending.indexOf(change), 1);
+              MM.toast('Could not save: ' + e.message); throw e;
+            }
+            // another screen saved first: redo the changes on top of theirs
+            self.revs[kind] = e.body.rev;
+            self._latest[kind] = e.body.value;
+            self[kind] = self._rebase(kind, e.body.value);
+            self._emit(kind);
+            return attempt();
+          });
+        }
+        return attempt();
+      });
+      if (log && kind !== 'activity') self.edit('activity', function () {}, log);
       return p;
     },
     log: function (who, what) { return this.edit('activity', function () {}, { who: who, what: what }); }
@@ -79,12 +115,19 @@
       return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     },
     // PINs keep little hands out of the admin pages. They are not a security boundary:
-    // the HA login is. (crypto.subtle is unavailable on plain http, so this is a simple hash.)
+    // anyone on the home network can reach the app. (crypto.subtle is unavailable on plain http, so this is a simple hash.)
     hashPin: function (pin) {
       var h = 2166136261, s = 'marauder:' + pin;
       for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
       return (h >>> 0).toString(16);
     },
+    emptyLists: function () {
+      return { lists: [
+        { id: 'todo', name: 'To-do', icon: '\u2712', items: [] },
+        { id: 'shopping', name: 'Shopping', icon: '\uD83D\uDED2', items: [] }
+      ] };
+    },
+    list: function (lists, id) { return ((lists && lists.lists) || []).filter(function (l) { return l.id === id; })[0]; },
     emptyActivity: function () { return { points: {}, done: {}, ledger: [], requests: [], log: [] }; },
     addLog: function (act, e) {
       act.log = act.log || [];

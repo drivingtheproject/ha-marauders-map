@@ -1,10 +1,10 @@
-/* App shell: config, module registry, pages + navigation, sign-in screen, toasts.
+/* App shell: module registry, pages + navigation, the Home Assistant module's connection, toasts.
  * A module is a plain script that calls MM.register('type', { create(el, cfg, ctx) {...} }).
  * See README "Writing a module". */
 (function () {
   'use strict';
   var MM = window.MM = window.MM || {};
-  var VERSION = MM.VERSION = '2.0.0';
+  var VERSION = MM.VERSION = '3.0.0';
   var modules = MM.modules = {};
 
   MM.register = function (type, def) { modules[type] = def; };
@@ -130,8 +130,8 @@
         modules: [{ type: 'calendar', area: 'main', view: 'week', grow: true }] },
       { id: 'lists', title: 'Lists', icon: '\uD83D\uDCDC', layout: 'three',
         modules: [
-          { type: 'todo', area: 'left', title: 'To-do', icon: '\u2712', entity: 'todo.tasks', grow: true },
-          { type: 'todo', area: 'middle', title: 'Shopping', icon: '\uD83D\uDED2', entity: 'todo.shopping_list', grow: true },
+          { type: 'todo', area: 'left', list: 'todo', grow: true },
+          { type: 'todo', area: 'middle', list: 'shopping', grow: true },
           { type: 'photos', area: 'right', title: 'Memories', grow: true }
         ] }
     ];
@@ -144,67 +144,83 @@
       ['A new book', 60, '📚'], ['Day out of your choice', 150, '🎡']
     ].map(function (r) { return { id: D.id(), name: r[0], cost: r[1], icon: r[2] }; });
   };
-  // config.js can still give pages and map rooms; they seed the first save
-  MM.seedConfig = function (file) {
-    var rooms;
-    (file.pages || []).forEach(function (p) { (p.modules || []).forEach(function (m) { if (m.type === 'marauders-map' && m.rooms) rooms = m.rooms; }); });
+  // what a new house starts with, until the first admin saves from the Grown-ups' Room
+  MM.seedConfig = function () {
     return {
-      v: 1,
-      house: { name: (file.house && file.house.name) || 'The Marauder’s Map' },
+      v: 2,
+      house: { name: 'The Marauder’s Map' },
       members: [], tasks: [], rewards: MM.defaultRewards(),
-      floors: [MM.builtinFloor ? MM.builtinFloor(rooms) : { id: 'first', name: 'First Floor', builtin: 'first-floor' }],
-      pages: file.pages || MM.defaultPages(),
-      settings: { idleReturnSeconds: file.idleReturnSeconds != null ? file.idleReturnSeconds : 120, kidPins: false,
-                  thresholds: { hot: 25, cold: 18, humid: 65 }, locale: file.locale, hour12: file.hour12 }
+      floors: [MM.builtinFloor ? MM.builtinFloor() : { id: 'first', name: 'First Floor', builtin: 'first-floor' }],
+      pages: MM.defaultPages(),
+      calendars: [{ id: 'local', type: 'local', name: 'Family' }],
+      settings: { idleReturnSeconds: 120, kidPins: false, thresholds: { hot: 25, cold: 18, humid: 65 },
+                  shoppingList: 'shopping', familyCalendar: 'local', hass: { url: '' } }
     };
   };
-
-  MM.defaultConfig = { hass: { url: '' } };
 
   // ── the app ──────────────────────────────────────────────────────────────
   var App = MM.App = {
     boot: function () {
       var params = new URLSearchParams(location.search);
-      var config = App.config = Object.assign({}, MM.defaultConfig, window.MARAUDER_CONFIG || {});
-      App.mock = params.has('mock') || !!config.mock;
+      App.mock = params.has('mock');
       App.wantAdmin = params.has('admin');
-      if (params.has('setup')) { MM.Auth.load(); return App.setup(); }
-
-      MM.Auth.handleRedirect().catch(function (e) {
-        MM.toast('Sign-in failed: ' + e.message);
-      }).then(function () {
-        if (!App.mock && !MM.Auth.load()) return App.setup();
-        return (App.mock ? loadScript('core/mock.js?v=' + VERSION) : Promise.resolve())
-          .then(function () { return App.loadModules(); })
-          .then(function () {
-            var conn = App.conn = App.mock ? new MM.MockConnection(config) : new MM.Connection(MM.Auth.hassUrl(), MM.Auth);
-            var root = document.getElementById('app');
-            root.innerHTML = '<div class="mm-loading">Opening the map…</div>';
-            App.renderStatus(conn);
-            var started = false;
-            conn.onStatus(function (st) {
-              if (st !== 'connected' || started) return;
-              started = true;
-              var store = App.store = new MM.Store(conn);
-              store.load().then(function () {
-                if (!store.config) store.config = MM.seedConfig(config);
-                if (!store.activity) store.activity = MM.data.emptyActivity();
-                store.on(function (kind) {
-                  if (kind === 'config') App.render();
-                  else App.dataListeners.forEach(function (fn) { try { fn(kind); } catch (e) { console.error(e); } });
-                });
-                conn.onStates(function (changed) {
-                  App.instances.forEach(function (i) { if (i.update) { try { i.update(changed); } catch (e) { console.error(e); } } });
-                });
-                return App.loadModules().then(function () {
-                  App.render();
-                  if (App.wantAdmin) App.openAdmin();
-                });
-              }).catch(function (e) { App.fatal(e); });
-            });
-            conn.connect();
+      App.dataListeners = []; App.instances = [];
+      var root = document.getElementById('app');
+      root.innerHTML = '<div class="mm-loading">Opening the map…</div>';
+      (App.mock ? loadScript('core/mock.js?v=' + VERSION) : Promise.resolve()).then(function () {
+        var server = App.server = App.mock ? new MM.MockServer() : new MM.Server();
+        App.renderStatus(server);
+        var store = App.store = new MM.Store(server);
+        return store.load().then(function () {
+          if (!store.config) store.config = MM.seedConfig();
+          if (!store.activity) store.activity = MM.data.emptyActivity();
+          if (!store.lists) store.lists = MM.data.emptyLists();
+          if (!store.events) store.events = { list: [] };
+          return MM.Auth.handleRedirect().catch(function (e) { MM.toast('Home Assistant sign-in failed: ' + e.message); });
+        }).then(function () {
+          if (params.has('setup')) return App.setup();
+          store.on(function (kind) {
+            if (kind === 'config') { App.startHass(); App.loadModules().then(App.render); }
+            else App.dataListeners.forEach(function (fn) { try { fn(kind); } catch (e) { console.error(e); } });
           });
+          App.startHass();
+          return App.loadModules().then(function () {
+            App.render();
+            if (App.wantAdmin) App.openAdmin(params.get('admin') || null);
+          });
+        });
       }).catch(App.fatal);
+    },
+
+    // ── the Home Assistant module: connected only when an address is set and this screen is signed in ──
+    hassUrl: function () {
+      var h = ((App.store.config.settings || {}).hass) || {};
+      return String(h.url || '').replace(/\/+$/, '');
+    },
+    startHass: function () {
+      var url = App.hassUrl();
+      var signed = MM.Auth.load() && MM.Auth.hassUrl() === url;
+      var key = App.mock ? 'mock' : (url && signed ? url : '');
+      if (key === App._hassKey) return;
+      App._hassKey = key;
+      if (App.hass) App.hass.close();
+      App.hass = null;
+      App.hassStatus = !url && !App.mock ? 'off' : key ? 'connecting' : 'signed_out';
+      if (!key) return;
+      var conn = App.hass = App.mock ? new MM.MockConnection(App.store.config) : new MM.Connection(url, MM.Auth);
+      if (!conn.close) conn.close = function () {};
+      conn.onStates(function (changed) {
+        if (App.hass !== conn) return;
+        App.instances.forEach(function (i) { if (i.update) { try { i.update(changed); } catch (e) { console.error(e); } } });
+      });
+      conn.onStatus(function (st, detail) {
+        if (App.hass !== conn) return;
+        var was = App.hassStatus;
+        App.hassStatus = st;
+        if (st === 'auth_invalid') MM.toast('Home Assistant refused the sign-in' + (detail ? ' (' + detail + ')' : '') + '. Sign in again from 🔑 → Home Assistant.');
+        if (was !== st) App.dataListeners.forEach(function (fn) { try { fn('hass'); } catch (e) { console.error(e); } });
+      });
+      conn.connect();
     },
 
     fatal: function (e) {
@@ -224,7 +240,7 @@
 
     // (re)build every page from the stored config
     render: function () {
-      var store = App.store, conn = App.conn, cfg = store.config;
+      var store = App.store, cfg = store.config;
       var settings = cfg.settings || {};
       (App.instances || []).forEach(function (i) { if (i.destroy) try { i.destroy(); } catch (e) { console.error(e); } });
       (App.timers || []).forEach(clearInterval);
@@ -236,15 +252,21 @@
       var pagesEl = U.el('div', 'mm-pages');
       root.appendChild(pagesEl);
 
+      var NONE = {};
       var ctx = {
-        conn: conn, store: store, config: App.config,
-        get states() { return conn.states; },
-        state: function (id) { return id ? conn.states[id] : undefined; },
+        store: store, server: App.server,
+        get hass() { return App.hass && App.hassStatus === 'connected' ? App.hass : null; },
+        get hassStatus() { return App.hassStatus; },
+        get states() { return App.hass ? App.hass.states : NONE; },
+        state: function (id) { return id && App.hass ? App.hass.states[id] : undefined; },
         call: function (domain, service, data, target) {
-          return conn.callService(domain, service, data, target).catch(function (e) {
+          if (!ctx.hass) { MM.toast('Home Assistant is not connected'); return Promise.reject(new Error('Home Assistant is not connected')); }
+          return App.hass.callService(domain, service, data, target).catch(function (e) {
             MM.toast('Home Assistant said no: ' + e.message); throw e;
           });
         },
+        // tell Home Assistant something happened (for automations); quietly skipped without HA
+        fire: function (type, data) { if (ctx.hass) ctx.hass.send({ type: 'fire_event', event_type: type, event_data: data }).catch(function () {}); },
         onData: function (fn) {
           App.dataListeners.push(fn);
           return function () { var i = App.dataListeners.indexOf(fn); if (i >= 0) App.dataListeners.splice(i, 1); };
@@ -289,7 +311,7 @@
 
       App.renderNav(root, pages);
       App.show(Math.min(App.current || 0, App.pages.length - 1));
-      if (App.mock && MM.mockPanel) MM.mockPanel(root, conn);
+      if (App.mock && MM.mockPanel && App.hass) MM.mockPanel(root, App.hass);
       App.idle(settings.idleReturnSeconds, settings.screensaverMinutes);
       if (App.statusEl) root.appendChild(App.statusEl);
     },
@@ -399,79 +421,55 @@
       });
     },
 
-    renderStatus: function (conn) {
+    renderStatus: function (server) {
       var s = App.statusEl = U.el('div', 'mm-status');
       document.getElementById('app').appendChild(s);
-      conn.onStatus(function (st, detail) {
+      server.onStatus(function (st) {
         if (st === 'connected') { s.className = 'mm-status ok'; s.textContent = ''; return; }
-        if (st === 'auth_invalid') { App.setup('Home Assistant refused the login' + (detail ? ' (' + detail + ')' : '') + '. Sign in again.'); return; }
         s.className = 'mm-status show';
-        s.textContent = st === 'connecting' ? 'Connecting to the castle…' : 'Lost the castle. Trying again…';
+        s.textContent = st === 'connecting' ? 'Opening the castle gates…' : 'Lost the app server. Trying again…';
       });
     },
 
-    // ── sign-in screen ─────────────────────────────────────────────────────
+    // ── Home Assistant sign-in for this screen (?setup) ──
     setup: function (message) {
-      var config = App.config || MM.defaultConfig;
       var root = document.getElementById('app');
       root.textContent = '';
-      var onHa = location.pathname.indexOf('/local/') >= 0;
-      var url = MM.Auth.hassUrl() || (onHa ? location.origin : (config.hass && config.hass.url) || '');
+      var url = App.hassUrl();
+      var signed = MM.Auth.load() && MM.Auth.hassUrl() === url;
       var box = U.el('div', 'mm-setup parchment');
       box.innerHTML =
-        '<h1>The Marauder’s Map</h1>' +
-        '<p class="oath">“I solemnly swear that I am up to no good.”</p>' +
-        (message ? '<p class="mm-error"></p>' : '') +
-        '<label>Home Assistant address<input id="mm-url" type="url" placeholder="http://192.168.1.10:8123"></label>' +
+        '<h1>Home Assistant</h1>' +
+        '<p class="oath">The map and the smart-home tiles need it. Everything else works without it.</p>' +
+        '<p class="mm-error" style="display:none"></p>' +
+        '<label>Home Assistant address<input id="mm-url" type="url" readonly></label>' +
+        '<p class="mm-state"></p>' +
         '<button class="mm-btn" id="mm-login">Sign in with Home Assistant</button>' +
         '<p class="mm-or">or paste a long-lived access token (your HA profile → Security)</p>' +
         '<textarea id="mm-token" rows="3" placeholder="eyJ0eXAiOiJKV1Qi…"></textarea>' +
         '<button class="mm-btn" id="mm-save">Use this token</button>' +
-        '<p class="mm-small">The token stays in this browser only. Nothing is saved on the server.</p>' +
-        '<div class="mm-setup-foot"><button class="mm-btn ghost" id="mm-demo">Preview with demo data</button>' +
-        (MM.Auth.data ? '<button class="mm-btn ghost" id="mm-out">Sign out</button>' : '') + '</div>';
+        '<p class="mm-small">The sign-in stays in this browser only. Each screen signs in once.</p>' +
+        '<div class="mm-setup-foot"><button class="mm-btn ghost" id="mm-back">Back to the app</button>' +
+        (signed ? '<button class="mm-btn ghost" id="mm-out">Sign this screen out</button>' : '') + '</div>';
       root.appendChild(box);
-      if (message) box.querySelector('.mm-error').textContent = message;
-      var urlIn = box.querySelector('#mm-url');
-      urlIn.value = url;
-      var loginBtn = box.querySelector('#mm-login');
-      function sameOrigin() { try { return new URL(urlIn.value).origin === location.origin; } catch (e) { return false; } }
-      function refresh() { loginBtn.disabled = !sameOrigin(); loginBtn.title = sameOrigin() ? '' : 'Only when the app is opened from Home Assistant (/local/...)'; }
-      urlIn.oninput = refresh; refresh();
-      loginBtn.onclick = function () { MM.Auth.startLogin(urlIn.value); };
+      var err = box.querySelector('.mm-error');
+      if (message) { err.textContent = message; err.style.display = ''; }
+      box.querySelector('#mm-url').value = url || 'Not set yet: 🔑 → Home Assistant';
+      box.querySelector('.mm-state').textContent = !url ? '' : signed ? 'This screen is signed in.' : 'This screen is not signed in yet.';
+      box.querySelector('#mm-login').disabled = !url;
+      box.querySelector('#mm-save').disabled = !url;
+      box.querySelector('#mm-login').onclick = function () { MM.Auth.startLogin(url); };
       box.querySelector('#mm-save').onclick = function () {
         var tok = box.querySelector('#mm-token').value.trim();
-        if (!urlIn.value || !tok) { MM.toast('Fill in the address and the token'); return; }
-        MM.Auth.useToken(urlIn.value, tok);
+        if (!tok) { MM.toast('Paste the token first'); return; }
+        MM.Auth.useToken(url, tok);
         location.href = location.pathname;
       };
-      box.querySelector('#mm-demo').onclick = function () { location.href = location.pathname + '?mock'; };
+      box.querySelector('#mm-back').onclick = function () { location.href = location.pathname + (App.mock ? '?mock' : ''); };
       var out = box.querySelector('#mm-out');
       if (out) out.onclick = function () { MM.Auth.clear(); location.href = location.pathname + '?setup'; };
     }
   };
 
   document.addEventListener('DOMContentLoaded', App.boot);
-})();
-
-/* To-do lists: live items for a todo.* entity. Uses todo/item/subscribe (HA 2024.1+),
- * and falls back to todo/item/list when the entity's state changes. */
-(function () {
-  'use strict';
-  MM.watchTodo = function (ctx, id, cb) {
-    var fallback = false;
-    function list() {
-      ctx.conn.send({ type: 'todo/item/list', entity_id: id })
-        .then(function (r) { cb(r.items || []); }, function (e) { cb(null, e); });
-    }
-    var sub = ctx.conn.subscribe({ type: 'todo/item/subscribe', entity_id: id },
-      function (ev) { cb(ev.items || []); },
-      function () { fallback = true; list(); });
-    return {
-      update: function (changed) { if (fallback && changed.indexOf(id) >= 0) list(); },
-      refresh: list,
-      close: function () { if (sub) sub.close(); }
-    };
-  };
-
 })();

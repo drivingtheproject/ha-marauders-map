@@ -20,16 +20,29 @@ layers (night map, sun/moon) are static images that only change every few minute
 
 ## Standalone app (made for the frame)
 
-`www/marauder-app/` is a family wall app that talks to Home Assistant directly over its WebSocket
-API. Changes arrive live, so there's no dashboard, no polling and no HACS. It's plain JavaScript and CSS
-with no framework and no build step, and it runs on the frame's Chrome 106 WebView at 1920×1080.
+`marauder/` is a family wall app with its own small server. The server keeps the family's data and
+talks to Google, Outlook and Immich itself. **Home Assistant is just one module**: the Marauder's Map
+(lights, motion, temperature) and home/away on the family board. Everything else works without HA.
+The page is plain JavaScript and CSS (no framework, no build step) and runs on the frame's Chrome 106
+WebView at 1920×1080. The server is one Node file with no dependencies.
 
-**Open it:** `http://192.168.68.122:8123/local/marauder-app/index.html` (use this as Fully's Start URL;
-phones and laptops can open the same address). The first time, press **Sign in with Home Assistant**.
-Use an HA **admin** login so every screen shares the same family data (see *Where things are kept*).
+### Run it on the Synology (Container Manager)
 
-**Try it without HA:** add `?mock` (add `&reset` to start the demo over). The demo PIN is `1234`.
-**Sign out or change server:** `?setup`. **Open the admin pages directly:** `?admin`.
+1. Container Manager → **Project** → **Create**. Pick a folder such as `/docker/marauder` and paste
+   [`marauder/docker-compose.yml`](marauder/docker-compose.yml) (set `TZ` to your time zone).
+   It pulls `ghcr.io/drivingtheproject/marauder:latest`, which GitHub builds on every push to `main`.
+   (The first time, set the package to **public** on GitHub → Packages, or use `build: .` with this repo's
+   `marauder/` folder copied next to the compose file.)
+2. Open `http://<synology-ip>:8099/` on the frame and use it as Fully Kiosk's **Start URL**. Phones and
+   laptops can open the same address.
+3. Tap **🔑** and create the first admin (with a PIN).
+
+Other ways to run it: as a **Home Assistant add-on** (Settings → Add-ons → Add-on store → ⋮ →
+Repositories → add this repo's URL → install **Marauder**), or anywhere with Node 18+:
+`DATA_DIR=./data node marauder/server/server.js`.
+
+**Try it without anything:** add `?mock` to the address (`&reset` starts the demo over; the demo PIN is
+`1234`). **Open the admin pages directly:** `?admin`.
 
 ### What's in it
 
@@ -37,45 +50,81 @@ Use an HA **admin** login so every screen shares the same family data (see *Wher
 |---|---|
 | **The Map** | `marauders-map` (every floor, with tabs to switch), `clock`, `family` (small), `calendar` (small list) |
 | **Family** | `family` (progress ring, points and streak per person), `tasks` (today, by morning/afternoon/evening), `rewards` |
-| **Calendar** | `calendar`: day / week / month / list, a colour per person, filter chips, **+ Event** on the frame |
+| **Calendar** | `calendar`: day / week / month / list, a colour per person, filter chips, **+ Event**, change and delete |
 | **Lists** | `todo` (to-do), `todo` (shopping, with "buy again" chips), `photos` (album slideshow) |
 
 Pages, layouts and which modules sit where are all changed in **🔑 → Pages**. A box can hold any number of modules.
 
-- **People and roles.** *Admins* change everything. *Parents* add and change kids, tasks, rewards, and
-  approve things. *Kids* tap their face to see their day and tick tasks. Grown-ups have a PIN; kids can
-  have one too (Settings → "Kids use their PIN"). PINs keep little hands out; the HA login is the real lock.
+- **People and roles.** *Admins* change everything. *Parents* add and change kids, tasks, rewards, lists
+  and photos, and approve things. *Kids* tap their face to see their day and tick tasks. Grown-ups have a
+  PIN; kids can have one too (Settings → "Kids use their PIN"). PINs keep little hands out; they are not a
+  lock against people on your home network.
 - **Tasks** repeat every day, on chosen weekdays, or once (a one-off stays until it's done). Each has
   points, a part of the day, and optionally "a grown-up must OK it". Ticking adds points straight away
   (or after the OK); unticking takes them back. Streaks count days where everything was done.
 - **Rewards**: a kid picks one, a grown-up says yes with their PIN now or later from **Approvals**.
-  HA gets a `marauder_reward` event (and `marauder_task_done` for tasks) for your own automations.
-- **Shopping**: anyone can add on the Lists page; kids can also add from their own day sheet
-  (logged under their name). Ticked items come back as one-tap chips.
-- **Log**: every change, tick, approval and reward, with who and when (🔑 → Log).
-- **Floors**: the hand-drawn First Floor ships built in. Add more floors in 🔑 → Floors: upload a plan
-  (kept by HA's image store), drag to draw each room, then pick its lights, motion, temperature,
-  humidity and smoke sensors. Lights glow, fog/heat/frost and footprints work on every floor. The map
-  shows a dot on a floor's tab when someone is moving there, and follows them when nobody is touching the screen.
-- **Calendar and Google**: add HA's **Google Calendar** integration; its calendars appear here and
-  events added on the frame go to Google (and back). Give each person their own calendars on their
-  profile so their events show in their colour; otherwise a name in the title ("Riya: dentist") works.
-- **Photos**: a slideshow from an HA media folder (Media → Local media, or Immich/Google Photos
-  integrations). Settings → "Photo slideshow after N minutes" turns the frame into a photo frame when idle.
+  With the HA module connected, HA also gets `marauder_reward` and `marauder_task_done` events.
+- **Lists** (🔑 → Lists): to-do and shopping to start with, add as many as you like. Kids can add to the
+  shopping list from their own day sheet (logged under their name). Ticked items come back as one-tap chips.
+- **Log**: every change, tick, approval, reward and event, with who and when (🔑 → Log).
+- **Calendars** (🔑 → Calendars): the frame's own calendar, plus **Google** and **Outlook** calendars,
+  read and write, straight from the server (no HA). Link a calendar to a person in 👪 People so its
+  events show in their colour; otherwise a name in the title ("Riya: dentist") works.
+- **Photos** (🔑 → Photos): upload from any phone or computer, and/or pick **Immich** albums. Settings →
+  "Photo slideshow after N minutes" turns the frame into a photo frame when nobody's using it.
+- **Floors**: the hand-drawn First Floor ships built in. Add more floors in 🔑 → Floors: upload a plan,
+  drag to draw each room, then pick its lights, motion, temperature, humidity and smoke sensors.
+- **Home Assistant** (🔑 → Home Assistant): set the address, then sign each screen in once (HA's login
+  page or a long-lived token; kept only in that browser). Without it the map shows a "Connect Home
+  Assistant" note and everything else carries on.
+
+### Google Calendar (about 10 minutes, once)
+
+Google only allows calendar access from a server with your own key, so the app uses its own free
+"OAuth client" (the same way [OpenSky](https://github.com/CosmoJM/OpenSky) does it).
+
+1. On a computer, open <https://console.cloud.google.com>, create a project (e.g. `Marauder`), search
+   **Google Calendar API** and **Enable** it.
+2. APIs & Services → **OAuth consent screen** → Get started: app name `Marauder`, your email,
+   Audience **External**. On **Branding** add a home page and privacy link (any page, e.g. this repo) and
+   `github.com` as an authorized domain. On **Audience** press **Publish app** (otherwise Google signs
+   you out after 7 days).
+3. **Clients** → Create client → type **Desktop app**. Copy the **Client ID** and **Client secret**.
+4. On the frame or a phone: 🔑 → Calendars → paste both → **Get the Google sign-in** → sign in. Google
+   warns "hasn't verified this app" (it's yours): Advanced → Go to Marauder, allow both permissions.
+5. The browser ends on a page that can't load, starting `http://127.0.0.1:53682/`. Copy that whole
+   address, paste it in step 3 on the Calendars page, and press **Finish sign-in**. Pick the calendars
+   to show and **Save calendars**.
+
+The sign-in is kept only on the server (`data/secrets.json`). It can see your calendar list and add,
+change and delete events, nothing else.
+
+### Outlook / Microsoft 365 (about 5 minutes, once)
+
+1. Open <https://entra.microsoft.com> → App registrations → **New registration**: name `Marauder`,
+   supported accounts **"Any organizational directory and personal Microsoft accounts"**, no redirect URI.
+2. In the new app: **Authentication** → *Allow public client flows* → **Yes** → Save.
+   Copy the **Application (client) ID** from Overview.
+3. 🔑 → Calendars → Outlook → paste the ID → **Get a sign-in code**. Open
+   `microsoft.com/devicelogin` on any phone, type the code and sign in. The page carries on by itself.
+
+### Immich
+
+Immich → Account settings → **API keys** → New key. Then 🔑 → Photos → Immich: address (e.g.
+`http://192.168.68.10:2283`) and the key → **Connect**, tick albums, **Save albums**. The key stays on the
+server; the frame gets the pictures through the app server.
 
 ### Where things are kept
 
-People, tasks, rewards, pages, floors, points and the log are saved **inside Home Assistant**
-(`frontend/set_system_data`, which ends up in `.storage` and in HA backups). Every screen signed in
-to the same HA sees the same thing. Writing needs an HA admin login; with a non-admin login the app
-falls back to that user's own storage. 🔑 → Settings → Backup shows everything as text you can copy.
-
-`www/marauder-app/config.js` is only read once, for the HA address and house name before anything
-has been saved. Never put an access token in it: everything in `config/www` is readable without a login.
+Everything lives in the server's data folder (`/data` in Docker and the add-on):
+`store.json` (people, tasks, points, log, lists, events, pages), `photos/`, `uploads/` (floor plans),
+`secrets.json` (Google, Outlook and Immich sign-ins, never sent to a browser), and `backups/` (a copy of
+`store.json` every day for 14 days). Every screen sees changes live; if two screens save at once, both
+changes are kept. 🔑 → Settings → Backup shows everything as text you can copy.
 
 ### Writing a module
 
-Drop a file in `www/marauder-app/modules/` and it appears in **🔑 → Pages → Add a module**
+Drop a file in `marauder/app/modules/` and it appears in **🔑 → Pages → Add a module**
 once listed in `MM.KNOWN_MODULES` (or load it by adding `{ type: 'my-thing' }` to a page).
 
 ```js
@@ -92,9 +141,10 @@ MM.register('my-thing', {
 });
 ```
 
-`ctx` has `state(id)`, `states`, `call(domain, service, data, target)`, `conn.send({...})` for any WebSocket
-command, `conn.fetchJSON('/api/...')`, `store` (the shared family data; `store.edit(kind, fn, log)`),
-`onData(fn)`, `every(fn, ms)`, `toast`, `ask`. `MM.family` has people, avatars, rings and the PIN pad.
+`ctx` has `store` (the shared data: `store.edit(kind, fn, log)`), `server` (the app server's API),
+`onData(fn)`, `every(fn, ms)`, `toast`, `ask`. Only modules that show Home Assistant things use
+`ctx.hass` (null when HA isn't connected), `state(id)`, `states` and `call(domain, service, data, target)`.
+`MM.family` has people, avatars, rings and the PIN pad; `MM.lists` and `MM.cal` handle lists and calendars.
 
 ## Install (one command)
 
@@ -104,7 +154,7 @@ In Home Assistant, open the **Terminal & SSH** add-on and run:
 curl -fsSL https://raw.githubusercontent.com/drivingtheproject/ha-marauders-map/main/install.sh | bash
 ```
 
-It copies the images to `config/www/marauder/`, the standalone app to `config/www/marauder-app/` (keeping your `config.js`), the helpers to `config/packages/marauder_map.yaml`,
+This is for the dashboard card. It copies the images to `config/www/marauder/`, the helpers to `config/packages/marauder_map.yaml`,
 and adds `packages: !include_dir_named packages` under `homeassistant:` in `configuration.yaml`
 if it isn't there yet (a dated backup of `configuration.yaml` is saved first; an existing
 `packages:` line is never changed). Then:
@@ -120,11 +170,13 @@ re-apply your entity IDs. Your dashboard card isn't touched.
 ## Files
 
 ```
-www/marauder-app/           ← standalone app (index.html, core/, modules/, config.example.js)
-install.sh                  ← one-command installer / updater
+marauder/                   ← standalone app: server/ (Node), app/ (the page), Dockerfile, docker-compose.yml,
+                              config.yaml (Home Assistant add-on)
+marauder/app/map/           ← floorplan + every icon and overlay (also copied to config/www/marauder by install.sh)
+install.sh                  ← one-command installer / updater for the dashboard card
 marauders-map-card.yaml     ← the dashboard card
 packages/marauder_map.yaml  ← template sensors that decide hot / cold / humid per room
-www/marauder/               ← floorplan + every icon and overlay
+repository.yaml             ← lets Home Assistant use this repo as an add-on repository
 ```
 
 ## What the helpers do
@@ -140,7 +192,7 @@ so these sensors turn the readings into states the card can use.
 
 <details><summary>Manual install (without the script)</summary>
 
-1. Copy `www/marauder` into `config/www/` so you have `config/www/marauder/floorplan.jpg`.
+1. Copy `marauder/app/map` to `config/www/marauder` so you have `config/www/marauder/floorplan.jpg`.
 2. Copy `packages/marauder_map.yaml` into `config/packages/`. If you don't use packages yet, add to `configuration.yaml`:
    ```yaml
    homeassistant:
