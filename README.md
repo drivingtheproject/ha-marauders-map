@@ -18,78 +18,149 @@ Nothing from HACS is needed. All animation is CSS inside small SVGs (opacity and
 which keeps it light for the RK3326 frame and its Chromium 106 WebView. The big full-map
 layers (night map, sun/moon) are static images that only change every few minutes.
 
-## Standalone app (made for the frame)
+## Kinstead: the family wall app (made for the frame)
 
-`www/marauder-app/` is a small web app that talks to Home Assistant directly over its
-WebSocket API. State changes are pushed live, so there's no dashboard, no polling and no HACS.
-It is plain JavaScript and CSS (no framework, no build step) and runs on the frame's Chrome 106 WebView.
+**Kinstead** (kin + homestead), in `marauder/`, is a family wall app with its own small server. The server keeps the family's data and
+talks to Google, Outlook and Immich itself. **Home Assistant is just one module**: the Marauder's Map
+(lights, motion, temperature) and home/away on the family board. Everything else works without HA.
+The page is plain JavaScript and CSS (no framework, no build step) and runs on the frame's Chrome 106
+WebView at 1920×1080. The server is one Node file with no dependencies.
 
-It has pages you swipe between (or tap at the bottom), and returns to the map after 2 idle minutes:
+### Run it on the Synology (Container Manager)
 
-| Page | Modules |
+1. Container Manager → **Project** → **Create**. Pick a folder such as `/docker/marauder` and paste
+   [`marauder/docker-compose.yml`](marauder/docker-compose.yml) (set `TZ` to your time zone).
+   It pulls `ghcr.io/drivingtheproject/marauder:latest`, which GitHub builds on every push to `main`.
+   (The first time, set the package to **public** on GitHub → Packages, or use `build: .` with this repo's
+   `marauder/` folder copied next to the compose file.)
+2. Open `http://<synology-ip>:8099/` on the frame and use it as Fully Kiosk's **Start URL**. Phones and
+   laptops can open the same address.
+3. Tap **🔑** and create the first admin (with a PIN).
+
+Other ways to run it: as a **Home Assistant add-on** (Settings → Add-ons → Add-on store → ⋮ →
+Repositories → add this repo's URL → install **Kinstead**), or anywhere with Node 18+:
+`DATA_DIR=./data node marauder/server/server.js`.
+
+**Try it without anything:** add `?mock` to the address (`&reset` starts the demo over; the demo PIN is
+`1234`). **Open the admin pages directly:** `?admin`.
+
+### What's in it
+
+| Page (default) | Modules |
 |---|---|
-| **The Map** | `marauders-map` (everything in the table above), `clock`, `family` (compact), `calendar` |
-| **Family** | `family` (who's home, points), `chores` (one to-do list per person, ticking earns points), `rewards` |
-| **Lists** | `todo` for your to-do list, `todo` for the shopping list, `calendar` (2 weeks) |
+| **The Map** | `marauders-map` (every floor, with tabs to switch), `clock`, `family` (small), `calendar` (small list) |
+| **Family** | `family` (progress ring, points and streak per person), `tasks` (today, by morning/afternoon/evening), `rewards` |
+| **Calendar** | `calendar`: day / week / month / list, a colour per person, filter chips, **+ Event**, change and delete |
+| **Lists** | `todo` (to-do), `todo` (shopping, with "buy again" chips), `photos` (album slideshow) |
+| **Draw** | `drawing`: a finger-painting pad with inks, brush sizes, rubber and undo; **Keep it** saves the picture to the photo album under the artist's name |
 
-**Open it:** `http://192.168.68.122:8123/local/marauder-app/index.html` (set this as Fully's Start URL).
-The first time, press **Sign in with Home Assistant** and log in. The app keeps its login in the
-browser and refreshes it by itself. You can paste a long-lived token instead. The token is never written
-to a file: anything in `config/www` can be read by anyone on your network without a password.
+Pages are listed in a **side menu** on the left: wide (icons and names) or compact (icons only), switched with « on each screen.
 
-**Try it without HA:** add `?mock` to the address. You get pretend data and a ✦ Demo button
-(bottom left) to switch day/night, heat, cold, fog, motion and smoke.
+- **Page designer.** Tap **✎ Design pages** in the side menu (grown-ups, PIN). The page you are on gets tools:
+  **＋ Add here** in each box opens a picker of modules, and each module has ⚙ (its settings), ↑ ↓ (order),
+  ⇄ (next box) and ✕. **＋ New page** asks for a name, an icon, a layout and who can see it; the page goes
+  straight into the side menu. **⚙ This page** changes those later, moves the page up or down the menu, or
+  deletes it. Nothing is kept until **Save**, which also goes in the log. (🔑 → Pages still has the same
+  thing as a form.)
+- **Who can see a page.** Tick roles (Admins, Parents, Kids) and/or people. Nothing ticked = everyone.
+  Admins see every page; parents also see the kids' pages. Pages that are limited have a 🔒 in the menu.
+- **Profiles.** The top of the side menu shows who is using the screen. Tap it to switch: kids tap their
+  face (or type their PIN if they have one), grown-ups type their PIN. A grown-up who just switched in can
+  open 🔑 without typing the PIN again for 5 minutes. **Kids switch back** to the grown-up the frame rests on
+  after 10 untouched minutes (🔑 → Settings: "The frame rests on" and "Kids switch back after").
+  Each screen remembers its own profile.
+**Themes** (🔑 → Settings): **Marauder** (parchment and ink) or **Bluey** (sunny blue and orange).
 
-**Sign out or change server:** add `?setup` to the address.
+- **People and roles.** *Admins* change everything. *Parents* add and change kids, tasks, rewards, lists
+  and photos, and approve things. *Kids* tap their face to see their day and tick tasks. Grown-ups have a
+  PIN; kids can have one too (Settings → "Kids use their PIN"). PINs keep little hands out; they are not a
+  lock against people on your home network.
+- **Tasks** repeat every day, on chosen weekdays, or once (a one-off stays until it's done). Each has
+  points, a part of the day, and optionally "a grown-up must OK it". Ticking adds points straight away
+  (or after the OK); unticking takes them back. Streaks count days where everything was done.
+- **Rewards**: a kid picks one, a grown-up says yes with their PIN now or later from **Approvals**.
+  With the HA module connected, HA also gets `marauder_reward` and `marauder_task_done` events.
+- **Lists** (🔑 → Lists): to-do and shopping to start with, add as many as you like. Kids can add to the
+  shopping list from their own day sheet (logged under their name). Ticked items come back as one-tap chips.
+- **Log**: every change, tick, approval, reward and event, with who and when (🔑 → Log).
+- **Calendars** (🔑 → Calendars): the frame's own calendar, plus **Google** and **Outlook** calendars,
+  read and write, straight from the server (no HA). Link a calendar to a person in 👪 People so its
+  events show in their colour; otherwise a name in the title ("Riya: dentist") works.
+- **Photos** (🔑 → Photos): upload from any phone or computer, and/or pick **Immich** albums. Settings →
+  "Photo slideshow after N minutes" turns the frame into a photo frame when nobody's using it.
+- **Floors**: the hand-drawn First Floor ships built in. Add more floors in 🔑 → Floors: upload a plan,
+  drag to draw each room, then pick its lights, motion, temperature, humidity and smoke sensors.
+- **Home Assistant** (🔑 → Home Assistant): set the address, then sign each screen in once (HA's login
+  page or a long-lived token; kept only in that browser). Without it the map shows a "Connect Home
+  Assistant" note and everything else carries on.
 
-### Settings: `www/marauder-app/config.js`
+### Google Calendar (about 10 minutes, once)
 
-The installer creates it once from `config.example.js` and never overwrites it. It holds the pages,
-which modules go where, room → entity mapping for the map, thresholds (25 °C / 18 °C / 65 %), calendars,
-to-do lists and rewards. The HA template helpers in `packages/` are **not** needed by the app.
-After editing, reload the page (Fully: menu → Reload).
+Google only allows calendar access from a server with your own key, so the app uses its own free
+"OAuth client" (the same way [OpenSky](https://github.com/CosmoJM/OpenSky) does it).
 
-### What to create in Home Assistant
+1. On a computer, open <https://console.cloud.google.com>, create a project (e.g. `Marauder`), search
+   **Google Calendar API** and **Enable** it.
+2. APIs & Services → **OAuth consent screen** → Get started: app name `Marauder`, your email,
+   Audience **External**. On **Branding** add a home page and privacy link (any page, e.g. this repo) and
+   `github.com` as an authorized domain. On **Audience** press **Publish app** (otherwise Google signs
+   you out after 7 days).
+3. **Clients** → Create client → type **Desktop app**. Copy the **Client ID** and **Client secret**.
+4. On the frame or a phone: 🔑 → Calendars → paste both → **Get the Google sign-in** → sign in. Google
+   warns "hasn't verified this app" (it's yours): Advanced → Go to Marauder, allow both permissions.
+5. The browser ends on a page that can't load, starting `http://127.0.0.1:53682/`. Copy that whole
+   address, paste it in step 3 on the Calendars page, and press **Finish sign-in**. Pick the calendars
+   to show and **Save calendars**.
 
-| For | Create | Default entity |
-|---|---|---|
-| Family | People (Settings → People). Every `person.*` shows up unless you list members in config | `person.<name>` |
-| Points | Nothing. On the Family page, tap a person with "Set up points" and the app creates the helper | `input_number.<name>_points` |
-| Chores | A **Local To-do** list per person called "<Name> chores". Put points in the name: `Make your bed (+5)` | `todo.<name>_chores` |
-| To-do | A Local To-do list called "Tasks" | `todo.tasks` |
-| Shopping | The Shopping List integration | `todo.shopping_list` |
-| Calendar | Any calendar integration (Google, Local, CalDAV). All `calendar.*` are shown unless you list some | |
+The sign-in is kept only on the server (`data/secrets.json`). It can see your calendar list and add,
+change and delete events, nothing else.
 
-Chores are unticked again after midnight (`resetDaily`), and ticking earns points straight into the
-person's `input_number` (unticking takes them back). Rewards spend points. Each redemption fires a
-`marauder_reward` event (`member`, `reward`, `cost`) you can use in an automation, for example to
-send a phone notification. Tap a person on the Family page to give or take points by hand.
+### Outlook / Microsoft 365 (about 5 minutes, once)
+
+1. Open <https://entra.microsoft.com> → App registrations → **New registration**: name `Marauder`,
+   supported accounts **"Any organizational directory and personal Microsoft accounts"**, no redirect URI.
+2. In the new app: **Authentication** → *Allow public client flows* → **Yes** → Save.
+   Copy the **Application (client) ID** from Overview.
+3. 🔑 → Calendars → Outlook → paste the ID → **Get a sign-in code**. Open
+   `microsoft.com/devicelogin` on any phone, type the code and sign in. The page carries on by itself.
+
+### Immich
+
+Immich → Account settings → **API keys** → New key. Then 🔑 → Photos → Immich: address (e.g.
+`http://192.168.68.10:2283`) and the key → **Connect**, tick albums, **Save albums**. The key stays on the
+server; the frame gets the pictures through the app server.
+
+### Where things are kept
+
+Everything lives in the server's data folder (`/data` in Docker and the add-on):
+`store.json` (people, tasks, points, log, lists, events, pages), `photos/`, `uploads/` (floor plans),
+`secrets.json` (Google, Outlook and Immich sign-ins, never sent to a browser), and `backups/` (a copy of
+`store.json` every day for 14 days). Every screen sees changes live; if two screens save at once, both
+changes are kept. 🔑 → Settings → Backup shows everything as text you can copy.
 
 ### Writing a module
 
-Drop a file in `www/marauder-app/modules/` and add `{ type: 'my-thing', area: 'side' }` to a page
-in `config.js`. The app loads `modules/<type>.js` by itself.
+Drop a file in `marauder/app/modules/` and it appears in **🔑 → Pages → Add a module**
+once listed in `MM.KNOWN_MODULES` (or load it by adding `{ type: 'my-thing' }` to a page).
 
 ```js
 MM.register('my-thing', {
-  create: function (el, cfg, ctx) {          // el: your box; cfg: your config entry
-    var t = MM.util.el('div', 'mm-title', cfg.title || 'Outside');
+  label: 'Outside temperature',
+  options: [{ key: 'entity', label: 'Sensor', type: 'entity', domain: 'sensor' }],  // the admin form
+  create: function (el, cfg, ctx) {
+    var t = MM.util.el('div', 'mm-clock-time');
     el.appendChild(t);
     function draw() { t.textContent = MM.util.fmtNum(ctx.state(cfg.entity)); }
     draw();
-    return {
-      update: function (changed) {           // entity IDs that just changed
-        if (changed.indexOf(cfg.entity) >= 0) draw();
-      }
-    };
+    return { update: function (changed) { if (changed.indexOf(cfg.entity) >= 0) draw(); } };
   }
 });
 ```
 
-`ctx` gives you `state(id)`, `states`, `call(domain, service, data, target)`, `conn.send({...})` for any
-WebSocket command, `conn.fetchJSON('/api/...')` for REST, `members()`, `toast(msg)` and
-`ask(title, text, choices)`. `MM.watchTodo(ctx, 'todo.x', cb)` gives live to-do items.
-Set `card: false` in the definition for a module without the parchment frame (like the map).
+`ctx` has `store` (the shared data: `store.edit(kind, fn, log)`), `server` (the app server's API),
+`onData(fn)`, `every(fn, ms)`, `toast`, `ask`. Only modules that show Home Assistant things use
+`ctx.hass` (null when HA isn't connected), `state(id)`, `states` and `call(domain, service, data, target)`.
+`MM.family` has people, avatars, rings and the PIN pad; `MM.lists` and `MM.cal` handle lists and calendars.
 
 ## Install (one command)
 
@@ -99,7 +170,7 @@ In Home Assistant, open the **Terminal & SSH** add-on and run:
 curl -fsSL https://raw.githubusercontent.com/drivingtheproject/ha-marauders-map/main/install.sh | bash
 ```
 
-It copies the images to `config/www/marauder/`, the standalone app to `config/www/marauder-app/` (keeping your `config.js`), the helpers to `config/packages/marauder_map.yaml`,
+This is for the dashboard card. It copies the images to `config/www/marauder/`, the helpers to `config/packages/marauder_map.yaml`,
 and adds `packages: !include_dir_named packages` under `homeassistant:` in `configuration.yaml`
 if it isn't there yet (a dated backup of `configuration.yaml` is saved first; an existing
 `packages:` line is never changed). Then:
@@ -115,11 +186,13 @@ re-apply your entity IDs. Your dashboard card isn't touched.
 ## Files
 
 ```
-www/marauder-app/           ← standalone app (index.html, core/, modules/, config.example.js)
-install.sh                  ← one-command installer / updater
+marauder/                   ← standalone app: server/ (Node), app/ (the page), Dockerfile, docker-compose.yml,
+                              config.yaml (Home Assistant add-on)
+marauder/app/map/           ← floorplan + every icon and overlay (also copied to config/www/marauder by install.sh)
+install.sh                  ← one-command installer / updater for the dashboard card
 marauders-map-card.yaml     ← the dashboard card
 packages/marauder_map.yaml  ← template sensors that decide hot / cold / humid per room
-www/marauder/               ← floorplan + every icon and overlay
+repository.yaml             ← lets Home Assistant use this repo as an add-on repository
 ```
 
 ## What the helpers do
@@ -135,7 +208,7 @@ so these sensors turn the readings into states the card can use.
 
 <details><summary>Manual install (without the script)</summary>
 
-1. Copy `www/marauder` into `config/www/` so you have `config/www/marauder/floorplan.jpg`.
+1. Copy `marauder/app/map` to `config/www/marauder` so you have `config/www/marauder/floorplan.jpg`.
 2. Copy `packages/marauder_map.yaml` into `config/packages/`. If you don't use packages yet, add to `configuration.yaml`:
    ```yaml
    homeassistant:

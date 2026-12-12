@@ -1,0 +1,64 @@
+/* Photos from an Immich server (e.g. on the same Synology). The API key stays on the server;
+ * the frame gets pictures through /api/immich/img/<id>, so it never needs the key. */
+'use strict';
+module.exports = function (h) {
+  const { secrets, saveSecrets, readJSONBody, send, fail, setting } = h;
+  function s() { return (secrets().immich = secrets().immich || {}); }
+  let cache = { key: '', at: 0, list: [] };
+
+  async function api(p) {
+    const c = s();
+    if (!c.url || !c.apiKey) throw Object.assign(new Error('Immich is not set up'), { status: 409 });
+    const r = await fetch(c.url + '/api' + p, { headers: { 'x-api-key': c.apiKey, Accept: 'application/json' } });
+    if (!r.ok) throw Object.assign(new Error('Immich said ' + r.status + (r.status === 401 ? ' (check the API key)' : '')), { status: 502 });
+    return r.json();
+  }
+
+  return async function route(req, res, rest) {
+    const m = req.method;
+    if (rest === 'status' && m === 'GET') return send(res, 200, { configured: !!(s().url && s().apiKey), url: s().url || '' });
+    if (rest === 'setup' && m === 'POST') {
+      const b = await readJSONBody(req);
+      const url = String(b.url || '').trim().replace(/\/+$/, '').replace(/\/api$/, '');
+      if (!/^https?:\/\/[^\s]+$/.test(url)) return fail(res, 400, 'Like http://192.168.68.10:2283');
+      const old = Object.assign({}, s());
+      s().url = url;
+      if (b.apiKey) s().apiKey = String(b.apiKey).trim();
+      try { await api('/albums'); } catch (e) { secrets().immich = old; return fail(res, 400, 'Could not open Immich: ' + e.message); }
+      saveSecrets(); cache.at = 0;
+      return send(res, 200, { ok: true });
+    }
+    if (rest === 'forget' && m === 'POST') { secrets().immich = {}; saveSecrets(); return send(res, 200, { ok: true }); }
+    if (rest === 'albums' && m === 'GET') {
+      const [own, shared] = await Promise.all([api('/albums'), api('/albums?shared=true').catch(() => [])]);
+      const seen = {};
+      return send(res, 200, own.concat(shared).filter(a => !seen[a.id] && (seen[a.id] = 1))
+        .map(a => ({ id: a.id, name: a.albumName, count: a.assetCount })));
+    }
+    if (rest === 'photos' && m === 'GET') {
+      const albums = (setting('immich') || {}).albums || [];
+      if (!s().url || !albums.length) return send(res, 200, []);
+      const key = albums.join();
+      if (cache.key !== key || Date.now() - cache.at > 15 * 60000) {
+        const lists = await Promise.all(albums.map(id => api('/albums/' + encodeURIComponent(id)).catch(() => ({ assets: [] }))));
+        const out = [];
+        lists.forEach(a => (a.assets || []).forEach(x => {
+          if (x.type === 'IMAGE') out.push({ url: '/api/immich/img/' + x.id, title: x.originalFileName || '' });
+        }));
+        cache = { key, at: Date.now(), list: out };
+      }
+      return send(res, 200, cache.list);
+    }
+    const im = rest.match(/^img\/([\w-]{8,64})$/);
+    if (im && m === 'GET') {
+      const c = s();
+      if (!c.url) return fail(res, 404, 'not set up');
+      const r = await fetch(c.url + '/api/assets/' + im[1] + '/thumbnail?size=preview', { headers: { 'x-api-key': c.apiKey } });
+      if (!r.ok) return fail(res, 502, 'Immich said ' + r.status);
+      const buf = Buffer.from(await r.arrayBuffer());
+      res.writeHead(200, { 'Content-Type': r.headers.get('content-type') || 'image/jpeg', 'Content-Length': buf.length, 'Cache-Control': 'public, max-age=86400' });
+      return res.end(buf);
+    }
+    return fail(res, 404, 'not found');
+  };
+};
