@@ -1,0 +1,1067 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  Marauder's Map: The First Floor  (picture-elements card, no HACS needed)
+#  Layers, bottom to top:
+#    0. day/night: moonlit map after sunset, sun or moon along the bottom margin casting the
+#       house shadow, twinkling stars, and an owl gliding past at night
+#    1. climate moods: fog when humid, frost when cold, heat haze when warm
+#       (driven by the template sensors in packages/marauder_map.yaml)
+#    2. warm glow over a room while its light is on
+#    3. ink footprints while motion is on, fading when it clears
+#    4. icons: tap a lamp to toggle; smoke detectors pulse red on alarm; readings
+#  Search for replace_me: placeholder entity IDs for you to swap for real ones.
+#  Positions are % of the image (1448x1086). The preview prints them on click.
+# ─────────────────────────────────────────────────────────────────────────────
+type: picture-elements
+image: /local/marauder/floorplan.jpg
+elements:
+
+  # ═══════════ 0. DAY / NIGHT SKY (sun.sun + sensor.marauder_sky) ═══════════
+
+  # ── night: moonlit version of the map ──
+  - type: image
+    entity: sun.sun
+    image: /local/marauder/blank.svg
+    state_image:
+      "below_horizon": /local/marauder/floorplan-night.jpg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 50%
+      top: 50%
+      width: 100%
+      pointer-events: none
+
+  # ── sun / moon on its arc, light wash, and the house shadow it casts ──
+  - type: image
+    entity: sensor.marauder_sky
+    image: /local/marauder/blank.svg
+    state_image:
+      "day_0": /local/marauder/sky-day_0.svg
+      "day_1": /local/marauder/sky-day_1.svg
+      "day_2": /local/marauder/sky-day_2.svg
+      "day_3": /local/marauder/sky-day_3.svg
+      "day_4": /local/marauder/sky-day_4.svg
+      "day_5": /local/marauder/sky-day_5.svg
+      "day_6": /local/marauder/sky-day_6.svg
+      "day_7": /local/marauder/sky-day_7.svg
+      "day_8": /local/marauder/sky-day_8.svg
+      "night_0": /local/marauder/sky-night_0.svg
+      "night_1": /local/marauder/sky-night_1.svg
+      "night_2": /local/marauder/sky-night_2.svg
+      "night_3": /local/marauder/sky-night_3.svg
+      "night_4": /local/marauder/sky-night_4.svg
+      "night_5": /local/marauder/sky-night_5.svg
+      "night_6": /local/marauder/sky-night_6.svg
+      "night_7": /local/marauder/sky-night_7.svg
+      "night_8": /local/marauder/sky-night_8.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 50%
+      top: 50%
+      width: 100%
+      pointer-events: none
+
+  # ── star 1 (night only) ──
+  - type: image
+    entity: sun.sun
+    image: /local/marauder/blank.svg
+    state_image:
+      "below_horizon": /local/marauder/star1.svg?0
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 4.83%
+      top: 8.29%
+      width: 1.5%
+      pointer-events: none
+
+  # ── star 2 (night only) ──
+  - type: image
+    entity: sun.sun
+    image: /local/marauder/blank.svg
+    state_image:
+      "below_horizon": /local/marauder/star2.svg?1
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 95.3%
+      top: 7.37%
+      width: 1.5%
+      pointer-events: none
+
+  # ── star 3 (night only) ──
+  - type: image
+    entity: sun.sun
+    image: /local/marauder/blank.svg
+    state_image:
+      "below_horizon": /local/marauder/star3.svg?2
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 7.6%
+      top: 30.39%
+      width: 1.5%
+      pointer-events: none
+
+  # ── star 4 (night only) ──
+  - type: image
+    entity: sun.sun
+    image: /local/marauder/blank.svg
+    state_image:
+      "below_horizon": /local/marauder/star1.svg?3
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 93.23%
+      top: 27.62%
+      width: 1.5%
+      pointer-events: none
+
+  # ── star 5 (night only) ──
+  - type: image
+    entity: sun.sun
+    image: /local/marauder/blank.svg
+    state_image:
+      "below_horizon": /local/marauder/star2.svg?4
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 4.14%
+      top: 88.4%
+      width: 1.5%
+      pointer-events: none
+
+  # ── star 6 (night only) ──
+  - type: image
+    entity: sun.sun
+    image: /local/marauder/blank.svg
+    state_image:
+      "below_horizon": /local/marauder/star3.svg?5
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 96.34%
+      top: 91.16%
+      width: 1.5%
+      pointer-events: none
+
+  # ── star 7 (night only) ──
+  - type: image
+    entity: sun.sun
+    image: /local/marauder/blank.svg
+    state_image:
+      "below_horizon": /local/marauder/star1.svg?6
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 20.72%
+      top: 93.92%
+      width: 1.5%
+      pointer-events: none
+
+  # ── star 8 (night only) ──
+  - type: image
+    entity: sun.sun
+    image: /local/marauder/blank.svg
+    state_image:
+      "below_horizon": /local/marauder/star2.svg?7
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 79.42%
+      top: 94.84%
+      width: 1.5%
+      pointer-events: none
+
+  # ── star 9 (night only) ──
+  - type: image
+    entity: sun.sun
+    image: /local/marauder/blank.svg
+    state_image:
+      "below_horizon": /local/marauder/star3.svg?8
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 86.33%
+      top: 18.42%
+      width: 1.5%
+      pointer-events: none
+
+  # ── star 10 (night only) ──
+  - type: image
+    entity: sun.sun
+    image: /local/marauder/blank.svg
+    state_image:
+      "below_horizon": /local/marauder/star1.svg?9
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 15.88%
+      top: 16.57%
+      width: 1.5%
+      pointer-events: none
+
+  # ═══════════ 1. CLIMATE MOODS ═══════════
+
+  # ── Guest Bedroom: heat haze / frost ──
+  - type: image
+    entity: sensor.marauder_guest_bedroom_temp_mood
+    image: /local/marauder/blank.svg
+    state_image:
+      "hot": /local/marauder/heat-guest_bedroom.svg
+      "cold": /local/marauder/frost-guest_bedroom.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 25.45%
+      top: 46.87%
+      width: 23.83%
+      pointer-events: none
+
+  # ── Guest Bedroom: fog ──
+  - type: image
+    entity: binary_sensor.marauder_guest_bedroom_humid
+    image: /local/marauder/blank.svg
+    state_image:
+      "on": /local/marauder/fog-guest_bedroom.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 25.45%
+      top: 46.87%
+      width: 23.83%
+      pointer-events: none
+
+  # ── Kid Bedroom: heat haze / frost ──
+  - type: image
+    entity: sensor.marauder_kid_bedroom_temp_mood
+    image: /local/marauder/blank.svg
+    state_image:
+      "hot": /local/marauder/heat-kid_bedroom.svg
+      "cold": /local/marauder/frost-kid_bedroom.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 49.72%
+      top: 46.87%
+      width: 21.82%
+      pointer-events: none
+
+  # ── Kid Bedroom: fog ──
+  - type: image
+    entity: binary_sensor.marauder_kid_bedroom_humid
+    image: /local/marauder/blank.svg
+    state_image:
+      "on": /local/marauder/fog-kid_bedroom.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 49.72%
+      top: 46.87%
+      width: 21.82%
+      pointer-events: none
+
+  # ── Master Bedroom: heat haze / frost ──
+  - type: image
+    entity: sensor.marauder_master_bedroom_temp_mood
+    image: /local/marauder/blank.svg
+    state_image:
+      "hot": /local/marauder/heat-master_bedroom.svg
+      "cold": /local/marauder/frost-master_bedroom.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 72.72%
+      top: 46.87%
+      width: 20.72%
+      pointer-events: none
+
+  # ── Master Bedroom: fog ──
+  - type: image
+    entity: binary_sensor.marauder_master_bedroom_humid
+    image: /local/marauder/blank.svg
+    state_image:
+      "on": /local/marauder/fog-master_bedroom.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 72.72%
+      top: 46.87%
+      width: 20.72%
+      pointer-events: none
+
+  # ── Guest Bathroom: heat haze / frost ──
+  - type: image
+    entity: sensor.marauder_guest_bathroom_temp_mood
+    image: /local/marauder/blank.svg
+    state_image:
+      "hot": /local/marauder/heat-guest_bathroom.svg
+      "cold": /local/marauder/frost-guest_bathroom.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 22.13%
+      top: 73.3%
+      width: 16.92%
+      pointer-events: none
+
+  # ── Guest Bathroom: fog ──
+  - type: image
+    entity: binary_sensor.marauder_guest_bathroom_humid
+    image: /local/marauder/blank.svg
+    state_image:
+      "on": /local/marauder/fog-guest_bathroom.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 22.13%
+      top: 73.3%
+      width: 16.92%
+      pointer-events: none
+
+  # ── Master Bathroom: heat haze / frost ──
+  - type: image
+    entity: sensor.marauder_master_bathroom_temp_mood
+    image: /local/marauder/blank.svg
+    state_image:
+      "hot": /local/marauder/heat-master_bathroom.svg
+      "cold": /local/marauder/frost-master_bathroom.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 74.76%
+      top: 73.3%
+      width: 16.64%
+      pointer-events: none
+
+  # ── Master Bathroom: fog ──
+  - type: image
+    entity: binary_sensor.marauder_master_bathroom_humid
+    image: /local/marauder/blank.svg
+    state_image:
+      "on": /local/marauder/fog-master_bathroom.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 74.76%
+      top: 73.3%
+      width: 16.64%
+      pointer-events: none
+
+  # ── Hallway: heat haze / frost ──
+  - type: image
+    entity: sensor.marauder_hallway_temp_mood
+    image: /local/marauder/blank.svg
+    state_image:
+      "hot": /local/marauder/heat-hallway.svg
+      "cold": /local/marauder/frost-hallway.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 46.1%
+      top: 66.85%
+      width: 30.46%
+      pointer-events: none
+
+  # ── Hallway: fog ──
+  - type: image
+    entity: binary_sensor.marauder_hallway_humid
+    image: /local/marauder/blank.svg
+    state_image:
+      "on": /local/marauder/fog-hallway.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 46.1%
+      top: 66.85%
+      width: 30.46%
+      pointer-events: none
+
+  # ═══════════ 2. ROOM GLOW WHEN A LIGHT IS ON ═══════════
+
+  # ── Guest Bedroom: glow ──
+  - type: image
+    entity: switch.guestroom_light_switch_1
+    image: /local/marauder/blank.svg
+    state_image:
+      "on": /local/marauder/glow-guest_bedroom.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 25.45%
+      top: 46.87%
+      width: 23.83%
+      pointer-events: none
+
+  # ── Kid Bedroom: glow ──
+  - type: image
+    entity: switch.kidroom_light_switch_1
+    image: /local/marauder/blank.svg
+    state_image:
+      "on": /local/marauder/glow-kid_bedroom.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 49.72%
+      top: 46.87%
+      width: 21.82%
+      pointer-events: none
+
+  # ── Master Bedroom: glow ──
+  - type: image
+    entity: switch.replace_me_master_bedroom_light
+    image: /local/marauder/blank.svg
+    state_image:
+      "on": /local/marauder/glow-master_bedroom.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 72.72%
+      top: 46.87%
+      width: 20.72%
+      pointer-events: none
+
+  # ── Guest Bathroom: glow ──
+  - type: image
+    entity: switch.replace_me_guest_bathroom_light
+    image: /local/marauder/blank.svg
+    state_image:
+      "on": /local/marauder/glow-guest_bathroom.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 22.13%
+      top: 73.3%
+      width: 16.92%
+      pointer-events: none
+
+  # ── Master Bathroom: glow ──
+  - type: image
+    entity: switch.bathroom_light_switch_1
+    image: /local/marauder/blank.svg
+    state_image:
+      "on": /local/marauder/glow-master_bathroom-1.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 74.76%
+      top: 73.3%
+      width: 16.64%
+      pointer-events: none
+
+  # ── Master Bathroom: glow ──
+  - type: image
+    entity: switch.bathroom_spotlight_switch_1
+    image: /local/marauder/blank.svg
+    state_image:
+      "on": /local/marauder/glow-master_bathroom-2.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 74.76%
+      top: 73.3%
+      width: 16.64%
+      pointer-events: none
+
+  # ── Puja room: glow ──
+  - type: image
+    entity: switch.replace_me_puja_room_spotlight
+    image: /local/marauder/blank.svg
+    state_image:
+      "on": /local/marauder/glow-puja_room.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 37.98%
+      top: 77.72%
+      width: 12.85%
+      pointer-events: none
+
+  # ── Hallway: glow ──
+  - type: image
+    entity: switch.replace_me_hallway_light
+    image: /local/marauder/blank.svg
+    state_image:
+      "on": /local/marauder/glow-hallway.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 46.1%
+      top: 66.85%
+      width: 30.46%
+      pointer-events: none
+
+  # ── Stairs: glow ──
+  - type: image
+    entity: switch.replace_me_stairs_light
+    image: /local/marauder/blank.svg
+    state_image:
+      "on": /local/marauder/glow-stairs.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 53.11%
+      top: 77.72%
+      width: 16.44%
+      pointer-events: none
+
+  # ═══════════ 3. FOOTPRINTS ═══════════
+
+  # ── Guest Bedroom: footprints (PLACEHOLDER motion sensor) ──
+  - type: image
+    entity: binary_sensor.replace_me_guest_bedroom_motion
+    image: /local/marauder/blank.svg
+    state_image:
+      "on": /local/marauder/trail-straight-walk.svg?guest_bedroom
+      "off": /local/marauder/trail-straight-fade.svg?guest_bedroom
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 31.98%
+      top: 48.34%
+      width: 3.2%
+      transform: translate(-50%, -50%) rotate(-20deg)
+      pointer-events: none
+
+  # ── Kid Bedroom: footprints (PLACEHOLDER motion sensor) ──
+  - type: image
+    entity: binary_sensor.replace_me_kid_bedroom_motion
+    image: /local/marauder/blank.svg
+    state_image:
+      "on": /local/marauder/trail-straight-walk.svg?kid_bedroom
+      "off": /local/marauder/trail-straight-fade.svg?kid_bedroom
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 56.98%
+      top: 48.34%
+      width: 3.2%
+      transform: translate(-50%, -50%) rotate(-12deg)
+      pointer-events: none
+
+  # ── Master Bedroom: footprints (PLACEHOLDER motion sensor) ──
+  - type: image
+    entity: binary_sensor.replace_me_master_bedroom_motion
+    image: /local/marauder/blank.svg
+    state_image:
+      "on": /local/marauder/trail-straight-walk.svg?master_bedroom
+      "off": /local/marauder/trail-straight-fade.svg?master_bedroom
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 66.3%
+      top: 49.72%
+      width: 3.2%
+      transform: translate(-50%, -50%) rotate(0deg)
+      pointer-events: none
+
+  # ── Hallway: footprints (live) ──
+  - type: image
+    entity: binary_sensor.motion_sensor_158d0001aea4b0
+    image: /local/marauder/blank.svg
+    state_image:
+      "on": /local/marauder/trail-long-walk.svg?hallway
+      "off": /local/marauder/trail-long-fade.svg?hallway
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 45.58%
+      top: 69.89%
+      width: 3.2%
+      transform: translate(-50%, -50%) rotate(90deg)
+      pointer-events: none
+
+  # ═══════════ 4. ICONS ═══════════
+
+  # ── Guest Bedroom: light ──
+  - type: image
+    entity: switch.guestroom_light_switch_1
+    image: /local/marauder/lamp-unknown.svg
+    state_image:
+      "on": /local/marauder/lamp-on.svg
+      "off": /local/marauder/lamp-off.svg
+    tap_action: { action: toggle }
+    hold_action: { action: more-info }
+    style:
+      left: 25.41%
+      top: 46.87%
+      width: 3.6%
+
+  # ── Kid Bedroom: light ──
+  - type: image
+    entity: switch.kidroom_light_switch_1
+    image: /local/marauder/lamp-unknown.svg
+    state_image:
+      "on": /local/marauder/lamp-on.svg
+      "off": /local/marauder/lamp-off.svg
+    tap_action: { action: toggle }
+    hold_action: { action: more-info }
+    style:
+      left: 49.72%
+      top: 46.87%
+      width: 3.6%
+
+  # ── Master Bedroom: light · PLACEHOLDER ──
+  - type: image
+    entity: switch.replace_me_master_bedroom_light
+    image: /local/marauder/lamp-unknown.svg
+    state_image:
+      "on": /local/marauder/lamp-on.svg
+      "off": /local/marauder/lamp-off.svg
+    tap_action: { action: toggle }
+    hold_action: { action: more-info }
+    style:
+      left: 72.72%
+      top: 46.87%
+      width: 3.6%
+
+  # ── Guest Bathroom: light · PLACEHOLDER ──
+  - type: image
+    entity: switch.replace_me_guest_bathroom_light
+    image: /local/marauder/lamp-unknown.svg
+    state_image:
+      "on": /local/marauder/lamp-on.svg
+      "off": /local/marauder/lamp-off.svg
+    tap_action: { action: toggle }
+    hold_action: { action: more-info }
+    style:
+      left: 22.1%
+      top: 73.3%
+      width: 3.6%
+
+  # ── Master Bathroom: light · CHECK: assumed master bathroom ──
+  - type: image
+    entity: switch.bathroom_light_switch_1
+    image: /local/marauder/lamp-unknown.svg
+    state_image:
+      "on": /local/marauder/lamp-on.svg
+      "off": /local/marauder/lamp-off.svg
+    tap_action: { action: toggle }
+    hold_action: { action: more-info }
+    style:
+      left: 74.72%
+      top: 73.3%
+      width: 3.6%
+
+  # ── Master Bathroom: light · CHECK: assumed master bathroom ──
+  - type: image
+    entity: switch.bathroom_spotlight_switch_1
+    image: /local/marauder/lamp-unknown.svg
+    state_image:
+      "on": /local/marauder/lamp-on.svg
+      "off": /local/marauder/lamp-off.svg
+    tap_action: { action: toggle }
+    hold_action: { action: more-info }
+    style:
+      left: 69.41%
+      top: 76.89%
+      width: 3.6%
+
+  # ── Puja room: light · PLACEHOLDER ──
+  - type: image
+    entity: switch.replace_me_puja_room_spotlight
+    image: /local/marauder/lamp-unknown.svg
+    state_image:
+      "on": /local/marauder/lamp-on.svg
+      "off": /local/marauder/lamp-off.svg
+    tap_action: { action: toggle }
+    hold_action: { action: more-info }
+    style:
+      left: 37.98%
+      top: 77.72%
+      width: 3.6%
+
+  # ── Hallway: light · PLACEHOLDER ──
+  - type: image
+    entity: switch.replace_me_hallway_light
+    image: /local/marauder/lamp-unknown.svg
+    state_image:
+      "on": /local/marauder/lamp-on.svg
+      "off": /local/marauder/lamp-off.svg
+    tap_action: { action: toggle }
+    hold_action: { action: more-info }
+    style:
+      left: 46.13%
+      top: 66.85%
+      width: 3.6%
+
+  # ── Stairs: light · PLACEHOLDER ──
+  - type: image
+    entity: switch.replace_me_stairs_light
+    image: /local/marauder/lamp-unknown.svg
+    state_image:
+      "on": /local/marauder/lamp-on.svg
+      "off": /local/marauder/lamp-off.svg
+    tap_action: { action: toggle }
+    hold_action: { action: more-info }
+    style:
+      left: 53.11%
+      top: 77.72%
+      width: 3.6%
+
+  # ── Guest Bedroom: smoke ──
+  - type: image
+    entity: binary_sensor.smoke_sensor_158d0001d956cd
+    image: /local/marauder/smoke-unknown.svg
+    state_image:
+      "on": /local/marauder/smoke-alarm.svg
+      "off": /local/marauder/smoke-ok.svg
+    tap_action: { action: more-info }
+    style:
+      left: 29.01%
+      top: 35.45%
+      width: 3.0%
+
+  # ── Kid Bedroom: smoke ──
+  - type: image
+    entity: binary_sensor.smoke_sensor_158d0001d63f86
+    image: /local/marauder/smoke-unknown.svg
+    state_image:
+      "on": /local/marauder/smoke-alarm.svg
+      "off": /local/marauder/smoke-ok.svg
+    tap_action: { action: more-info }
+    style:
+      left: 52.49%
+      top: 35.45%
+      width: 3.0%
+
+  # ── Master Bedroom: smoke ──
+  - type: image
+    entity: binary_sensor.smoke_sensor_158d0001d70a4f
+    image: /local/marauder/smoke-unknown.svg
+    state_image:
+      "on": /local/marauder/smoke-alarm.svg
+      "off": /local/marauder/smoke-ok.svg
+    tap_action: { action: more-info }
+    style:
+      left: 81.49%
+      top: 34.99%
+      width: 3.0%
+
+  # ── Hallway: smoke ──
+  - type: image
+    entity: binary_sensor.smoke_sensor_158d0001d640e6
+    image: /local/marauder/smoke-unknown.svg
+    state_image:
+      "on": /local/marauder/smoke-alarm.svg
+      "off": /local/marauder/smoke-ok.svg
+    tap_action: { action: more-info }
+    style:
+      left: 34.88%
+      top: 65.56%
+      width: 3.0%
+
+  # ── Guest Bedroom: temperature & humidity ──
+  - type: image
+    image: /local/marauder/thermo.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 14.5%
+      top: 51.57%
+      width: 1.2%
+      pointer-events: none
+  - type: state-label
+    entity: sensor.guestroom_temperature_temperature
+    tap_action: { action: more-info }
+    style:
+      left: 15.4%
+      top: 51.57%
+      transform: translate(0, -50%)
+      color: '#2a1709'
+      font-family: Georgia, 'Noto Serif', serif
+      font-style: italic
+      font-weight: 600
+      font-size: max(12px, 1.05vw)
+      padding: 0
+      white-space: nowrap
+      text-shadow: '0 0 3px #f3e6c4, 0 0 6px #f3e6c4'
+  - type: image
+    image: /local/marauder/drop.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 14.5%
+      top: 55.37%
+      width: 1.2%
+      pointer-events: none
+  - type: state-label
+    entity: sensor.guestroom_temperature_humidity
+    tap_action: { action: more-info }
+    style:
+      left: 15.4%
+      top: 55.37%
+      transform: translate(0, -50%)
+      color: '#2a1709'
+      font-family: Georgia, 'Noto Serif', serif
+      font-style: italic
+      font-weight: 600
+      font-size: max(12px, 1.05vw)
+      padding: 0
+      white-space: nowrap
+      text-shadow: '0 0 3px #f3e6c4, 0 0 6px #f3e6c4'
+
+  # ── Kid Bedroom: temperature & humidity ──
+  - type: image
+    image: /local/marauder/thermo.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 39.71%
+      top: 51.57%
+      width: 1.2%
+      pointer-events: none
+  - type: state-label
+    entity: sensor.kidroom_temperature_temperature
+    tap_action: { action: more-info }
+    style:
+      left: 40.61%
+      top: 51.57%
+      transform: translate(0, -50%)
+      color: '#2a1709'
+      font-family: Georgia, 'Noto Serif', serif
+      font-style: italic
+      font-weight: 600
+      font-size: max(12px, 1.05vw)
+      padding: 0
+      white-space: nowrap
+      text-shadow: '0 0 3px #f3e6c4, 0 0 6px #f3e6c4'
+  - type: image
+    image: /local/marauder/drop.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 39.71%
+      top: 55.37%
+      width: 1.2%
+      pointer-events: none
+  - type: state-label
+    entity: sensor.kidroom_temperature_humidity
+    tap_action: { action: more-info }
+    style:
+      left: 40.61%
+      top: 55.37%
+      transform: translate(0, -50%)
+      color: '#2a1709'
+      font-family: Georgia, 'Noto Serif', serif
+      font-style: italic
+      font-weight: 600
+      font-size: max(12px, 1.05vw)
+      padding: 0
+      white-space: nowrap
+      text-shadow: '0 0 3px #f3e6c4, 0 0 6px #f3e6c4'
+
+  # ── Master Bedroom: temperature & humidity ──
+  - type: image
+    image: /local/marauder/thermo.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 69.06%
+      top: 56.17%
+      width: 1.2%
+      pointer-events: none
+  - type: state-label
+    entity: sensor.bedroom_temperature_temperature
+    tap_action: { action: more-info }
+    style:
+      left: 69.96%
+      top: 56.17%
+      transform: translate(0, -50%)
+      color: '#2a1709'
+      font-family: Georgia, 'Noto Serif', serif
+      font-style: italic
+      font-weight: 600
+      font-size: max(12px, 1.05vw)
+      padding: 0
+      white-space: nowrap
+      text-shadow: '0 0 3px #f3e6c4, 0 0 6px #f3e6c4'
+  - type: image
+    image: /local/marauder/drop.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 69.06%
+      top: 59.97%
+      width: 1.2%
+      pointer-events: none
+  - type: state-label
+    entity: sensor.bedroom_temperature_humidity
+    tap_action: { action: more-info }
+    style:
+      left: 69.96%
+      top: 59.97%
+      transform: translate(0, -50%)
+      color: '#2a1709'
+      font-family: Georgia, 'Noto Serif', serif
+      font-style: italic
+      font-weight: 600
+      font-size: max(12px, 1.05vw)
+      padding: 0
+      white-space: nowrap
+      text-shadow: '0 0 3px #f3e6c4, 0 0 6px #f3e6c4'
+
+  # ── Guest Bathroom: temperature & humidity ──
+  - type: image
+    image: /local/marauder/thermo.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 20.03%
+      top: 78.08%
+      width: 1.2%
+      pointer-events: none
+  - type: state-label
+    entity: sensor.guest_bathroom_temperature_temperature
+    tap_action: { action: more-info }
+    style:
+      left: 20.93%
+      top: 78.08%
+      transform: translate(0, -50%)
+      color: '#2a1709'
+      font-family: Georgia, 'Noto Serif', serif
+      font-style: italic
+      font-weight: 600
+      font-size: max(12px, 1.05vw)
+      padding: 0
+      white-space: nowrap
+      text-shadow: '0 0 3px #f3e6c4, 0 0 6px #f3e6c4'
+  - type: image
+    image: /local/marauder/drop.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 20.03%
+      top: 81.88%
+      width: 1.2%
+      pointer-events: none
+  - type: state-label
+    entity: sensor.guest_bathroom_temperature_humidity
+    tap_action: { action: more-info }
+    style:
+      left: 20.93%
+      top: 81.88%
+      transform: translate(0, -50%)
+      color: '#2a1709'
+      font-family: Georgia, 'Noto Serif', serif
+      font-style: italic
+      font-weight: 600
+      font-size: max(12px, 1.05vw)
+      padding: 0
+      white-space: nowrap
+      text-shadow: '0 0 3px #f3e6c4, 0 0 6px #f3e6c4'
+
+  # ── Master Bathroom: temperature & humidity ──
+  - type: image
+    image: /local/marauder/thermo.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 73.2%
+      top: 78.45%
+      width: 1.2%
+      pointer-events: none
+  - type: state-label
+    entity: sensor.bathroom_temperature_temperature
+    tap_action: { action: more-info }
+    style:
+      left: 74.1%
+      top: 78.45%
+      transform: translate(0, -50%)
+      color: '#2a1709'
+      font-family: Georgia, 'Noto Serif', serif
+      font-style: italic
+      font-weight: 600
+      font-size: max(12px, 1.05vw)
+      padding: 0
+      white-space: nowrap
+      text-shadow: '0 0 3px #f3e6c4, 0 0 6px #f3e6c4'
+  - type: image
+    image: /local/marauder/drop.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 73.2%
+      top: 82.25%
+      width: 1.2%
+      pointer-events: none
+  - type: state-label
+    entity: sensor.bathroom_temperature_humidity
+    tap_action: { action: more-info }
+    style:
+      left: 74.1%
+      top: 82.25%
+      transform: translate(0, -50%)
+      color: '#2a1709'
+      font-family: Georgia, 'Noto Serif', serif
+      font-style: italic
+      font-weight: 600
+      font-size: max(12px, 1.05vw)
+      padding: 0
+      white-space: nowrap
+      text-shadow: '0 0 3px #f3e6c4, 0 0 6px #f3e6c4'
+
+  # ── Hallway: temperature & humidity ──
+  - type: image
+    image: /local/marauder/thermo.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 51.45%
+      top: 64.18%
+      width: 1.2%
+      pointer-events: none
+  - type: state-label
+    entity: sensor.replace_me_hallway_temperature
+    tap_action: { action: more-info }
+    style:
+      left: 52.35%
+      top: 64.18%
+      transform: translate(0, -50%)
+      color: '#2a1709'
+      font-family: Georgia, 'Noto Serif', serif
+      font-style: italic
+      font-weight: 600
+      font-size: max(12px, 1.05vw)
+      padding: 0
+      white-space: nowrap
+      text-shadow: '0 0 3px #f3e6c4, 0 0 6px #f3e6c4'
+  - type: image
+    image: /local/marauder/drop.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 51.45%
+      top: 67.98%
+      width: 1.2%
+      pointer-events: none
+  - type: state-label
+    entity: sensor.replace_me_hallway_humidity
+    tap_action: { action: more-info }
+    style:
+      left: 52.35%
+      top: 67.98%
+      transform: translate(0, -50%)
+      color: '#2a1709'
+      font-family: Georgia, 'Noto Serif', serif
+      font-style: italic
+      font-weight: 600
+      font-size: max(12px, 1.05vw)
+      padding: 0
+      white-space: nowrap
+      text-shadow: '0 0 3px #f3e6c4, 0 0 6px #f3e6c4'
+
+  # ── an owl glides across the top every 40 s at night ──
+  - type: image
+    entity: sun.sun
+    image: /local/marauder/blank.svg
+    state_image:
+      "below_horizon": /local/marauder/owl.svg
+    tap_action: { action: none }
+    hold_action: { action: none }
+    style:
+      left: 50%
+      top: 7.37%
+      width: 100%
+      pointer-events: none

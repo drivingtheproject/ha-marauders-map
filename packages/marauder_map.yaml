@@ -1,0 +1,87 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  Marauder's Map helpers: one "temp mood" sensor (hot / cold / comfortable) and one
+#  "humid" binary sensor per room (heat haze, frost or fog on the map), plus
+#  "Marauder sky" (day_0..8 / night_0..8) which places the sun or moon on its arc.
+#  Change the thresholds here: HOT above 25 °C, COLD below 18 °C, HUMID above 65 %.
+#  Install: put this file in config/packages/ and make sure configuration.yaml has
+#    homeassistant:
+#      packages: !include_dir_named packages
+#  then Developer tools → YAML → check configuration → restart.
+# ─────────────────────────────────────────────────────────────────────────────
+template:
+  - sensor:
+      - name: "Marauder Guest Bedroom temp mood"
+        unique_id: marauder_guest_bedroom_temp_mood
+        availability: "{{ has_value('sensor.guestroom_temperature_temperature') }}"
+        state: >
+          {% set t = states('sensor.guestroom_temperature_temperature') | float(0) %}
+          {{ 'hot' if t > 25 else 'cold' if t < 18 else 'comfortable' }}
+      - name: "Marauder Kid Bedroom temp mood"
+        unique_id: marauder_kid_bedroom_temp_mood
+        availability: "{{ has_value('sensor.kidroom_temperature_temperature') }}"
+        state: >
+          {% set t = states('sensor.kidroom_temperature_temperature') | float(0) %}
+          {{ 'hot' if t > 25 else 'cold' if t < 18 else 'comfortable' }}
+      - name: "Marauder Master Bedroom temp mood"
+        unique_id: marauder_master_bedroom_temp_mood
+        availability: "{{ has_value('sensor.bedroom_temperature_temperature') }}"
+        state: >
+          {% set t = states('sensor.bedroom_temperature_temperature') | float(0) %}
+          {{ 'hot' if t > 25 else 'cold' if t < 18 else 'comfortable' }}
+      - name: "Marauder Guest Bathroom temp mood"
+        unique_id: marauder_guest_bathroom_temp_mood
+        availability: "{{ has_value('sensor.guest_bathroom_temperature_temperature') }}"
+        state: >
+          {% set t = states('sensor.guest_bathroom_temperature_temperature') | float(0) %}
+          {{ 'hot' if t > 25 else 'cold' if t < 18 else 'comfortable' }}
+      - name: "Marauder Master Bathroom temp mood"
+        unique_id: marauder_master_bathroom_temp_mood
+        availability: "{{ has_value('sensor.bathroom_temperature_temperature') }}"
+        state: >
+          {% set t = states('sensor.bathroom_temperature_temperature') | float(0) %}
+          {{ 'hot' if t > 25 else 'cold' if t < 18 else 'comfortable' }}
+      - name: "Marauder Hallway temp mood"
+        unique_id: marauder_hallway_temp_mood
+        availability: "{{ has_value('sensor.replace_me_hallway_temperature') }}"
+        state: >
+          {% set t = states('sensor.replace_me_hallway_temperature') | float(0) %}
+          {{ 'hot' if t > 25 else 'cold' if t < 18 else 'comfortable' }}
+      - name: "Marauder sky"
+        unique_id: marauder_sky
+        icon: mdi:weather-sunset
+        state: >-
+          {%- set az = state_attr('sun.sun', 'azimuth') | float(180) -%}
+          {%- set day = is_state('sun.sun', 'above_horizon') -%}
+          {%- set p = (az - 60) / 240 if day else ((az - 300) % 360) / 120 -%}
+          {{ 'day' if day else 'night' }}_{{ [[(p * 8) | round(0) | int, 0] | max, 8] | min }}
+    binary_sensor:
+      - name: "Marauder Guest Bedroom humid"
+        unique_id: marauder_guest_bedroom_humid
+        device_class: moisture
+        availability: "{{ has_value('sensor.guestroom_temperature_humidity') }}"
+        state: "{{ states('sensor.guestroom_temperature_humidity') | float(0) > 65 }}"
+      - name: "Marauder Kid Bedroom humid"
+        unique_id: marauder_kid_bedroom_humid
+        device_class: moisture
+        availability: "{{ has_value('sensor.kidroom_temperature_humidity') }}"
+        state: "{{ states('sensor.kidroom_temperature_humidity') | float(0) > 65 }}"
+      - name: "Marauder Master Bedroom humid"
+        unique_id: marauder_master_bedroom_humid
+        device_class: moisture
+        availability: "{{ has_value('sensor.bedroom_temperature_humidity') }}"
+        state: "{{ states('sensor.bedroom_temperature_humidity') | float(0) > 65 }}"
+      - name: "Marauder Guest Bathroom humid"
+        unique_id: marauder_guest_bathroom_humid
+        device_class: moisture
+        availability: "{{ has_value('sensor.guest_bathroom_temperature_humidity') }}"
+        state: "{{ states('sensor.guest_bathroom_temperature_humidity') | float(0) > 65 }}"
+      - name: "Marauder Master Bathroom humid"
+        unique_id: marauder_master_bathroom_humid
+        device_class: moisture
+        availability: "{{ has_value('sensor.bathroom_temperature_humidity') }}"
+        state: "{{ states('sensor.bathroom_temperature_humidity') | float(0) > 65 }}"
+      - name: "Marauder Hallway humid"
+        unique_id: marauder_hallway_humid
+        device_class: moisture
+        availability: "{{ has_value('sensor.replace_me_hallway_humidity') }}"
+        state: "{{ states('sensor.replace_me_hallway_humidity') | float(0) > 65 }}"
