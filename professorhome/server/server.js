@@ -1,0 +1,415 @@
+#!/usr/bin/env node
+/* ProfessorHome server: serves the family app and keeps its data. No dependencies, Node 18+.
+ *
+ *   GET  /                      the app (../app)
+ *   GET  /api/docs              every stored document  { key: { rev, value } }
+ *   PUT  /api/docs/:key         { value, rev }  rev = the rev you changed; 409 + the newer doc if someone was faster
+ *   GET  /api/stream            server-sent events: "doc" { key, rev, value } whenever a document changes
+ *   GET  /api/photos            [{ name, url, at }]       POST /api/photos?name=x.jpg (raw image body)
+ *   DELETE /api/photos/:name    GET /photos/:name
+ *   /api/google/...             Google Calendar, signed in with the family's own Google key (see README)
+ *   /api/outlook/...            Outlook / Microsoft 365 calendars (outlook.js)
+ *   /api/immich/...             photos from an Immich server (immich.js)
+ *   POST /api/hass/token        passes a Home Assistant sign-in to the HA address in settings
+ *                               (HA does not answer cross-site token requests from a browser)
+ *
+ * Data lives in DATA_DIR (default ../data; /data in the add-on): store.json, secrets.json, photos/.
+ * secrets.json (the Google key and sign-in) is never sent to a browser. */
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const PORT = +process.env.PORT || 8099;
+const APP_DIR = path.resolve(process.env.APP_DIR || path.join(__dirname, '..', 'app'));
+const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, '..', 'data'));
+const PHOTOS = path.join(DATA_DIR, 'photos');
+const UPLOADS = path.join(DATA_DIR, 'uploads');       // floor plans and other pictures that are not album photos
+const STORE_FILE = path.join(DATA_DIR, 'store.json');
+const SECRETS_FILE = path.join(DATA_DIR, 'secrets.json');
+const MAX_PHOTO = 40 * 1024 * 1024;
+const MAX_JSON = 8 * 1024 * 1024;
+const GOOGLE_REDIRECT = 'http://127.0.0.1:53682/';
+const GOOGLE_TOKEN = process.env.GOOGLE_TOKEN_URL || 'https://oauth2.googleapis.com/token';      // overridable for tests
+const GEOCODE = process.env.GEOCODE_URL || 'https://geocoding-api.open-meteo.com/v1/search';
+const GOOGLE_API = process.env.GOOGLE_API_URL || 'https://www.googleapis.com/calendar/v3';
+const GOOGLE_SCOPES = 'https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events';
+
+fs.mkdirSync(PHOTOS, { recursive: true });
+fs.mkdirSync(UPLOADS, { recursive: true });
+
+// ── small JSON files, written atomically ────────────────────────────────────
+function readJSON(file, fallback) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return fallback; }
+}
+function writeJSON(file, data) {
+  const tmp = file + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(data));
+  fs.renameSync(tmp, file);
+}
+
+const store = readJSON(STORE_FILE, { docs: {} });
+let secrets = readJSON(SECRETS_FILE, {});
+function saveSecrets() { writeJSON(SECRETS_FILE, secrets); try { fs.chmodSync(SECRETS_FILE, 0o600); } catch (e) {} }
+
+// keep a daily copy of store.json for 14 days
+function backup() {
+  const dir = path.join(DATA_DIR, 'backups');
+  fs.mkdirSync(dir, { recursive: true });
+  const day = new Date().toISOString().slice(0, 10);
+  const f = path.join(dir, 'store-' + day + '.json');
+  if (!fs.existsSync(f) && fs.existsSync(STORE_FILE)) fs.copyFileSync(STORE_FILE, f);
+  fs.readdirSync(dir).sort().reverse().slice(14).forEach(n => fs.unlinkSync(path.join(dir, n)));
+}
+setInterval(backup, 3600 * 1000);
+backup();
+
+// ── live updates ────────────────────────────────────────────────────────────
+const clients = new Set();
+function broadcast(event, data) {
+  const msg = 'event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n';
+  clients.forEach(res => res.write(msg));
+}
+setInterval(() => clients.forEach(res => res.write(': ping\n\n')), 25000);
+
+// ── helpers ─────────────────────────────────────────────────────────────────
+function send(res, status, body, headers) {
+  const isBuf = Buffer.isBuffer(body);
+  const data = isBuf ? body : JSON.stringify(body === undefined ? {} : body);
+  res.writeHead(status, Object.assign({
+    'Content-Type': isBuf ? 'application/octet-stream' : 'application/json',
+    'Cache-Control': 'no-store'
+  }, headers || {}));
+  res.end(data);
+}
+function fail(res, status, message) { send(res, status, { error: message }); }
+
+function readBody(req, max) {
+  return new Promise((resolve, reject) => {
+    const parts = []; let size = 0;
+    req.on('data', c => {
+      size += c.length;
+      if (size > max) { reject(Object.assign(new Error('too big'), { status: 413 })); req.destroy(); return; }
+      parts.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(parts)));
+    req.on('error', reject);
+  });
+}
+async function readJSONBody(req) {
+  const b = await readBody(req, MAX_JSON);
+  if (!b.length) return {};
+  try { return JSON.parse(b.toString('utf8')); } catch (e) { throw Object.assign(new Error('bad JSON'), { status: 400 }); }
+}
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp', '.gif': 'image/gif', '.ico': 'image/x-icon', '.yaml': 'text/plain; charset=utf-8', '.woff2': 'font/woff2'
+};
+function serveFile(req, res, root, rel, cache) {
+  const file = path.join(root, rel);
+  if (file !== root && !file.startsWith(root + path.sep)) return fail(res, 403, 'no');
+  fs.stat(file, (err, st) => {
+    if (err || !st.isFile()) return fail(res, 404, 'not found');
+    const etag = '"' + st.size.toString(36) + '-' + st.mtimeMs.toString(36) + '"';
+    if (req.headers['if-none-match'] === etag) { res.writeHead(304); return res.end(); }
+    res.writeHead(200, {
+      'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream',
+      'Content-Length': st.size, ETag: etag,
+      'Cache-Control': cache || 'no-cache'
+    });
+    if (req.method === 'HEAD') return res.end();
+    fs.createReadStream(file).pipe(res);
+  });
+}
+
+// ── documents (family, tasks, activity, lists, events, ...) ─────────────────
+const KEY_RE = /^[a-z][a-z0-9_-]{0,40}$/;
+function putDoc(key, value, baseRev, by) {
+  const cur = store.docs[key];
+  const rev = cur ? cur.rev : 0;
+  if (baseRev !== rev) return { conflict: true, doc: cur || { rev: 0, value: null } };
+  const doc = { rev: rev + 1, value: value, at: Date.now() };
+  store.docs[key] = doc;
+  writeJSON(STORE_FILE, store);
+  broadcast('doc', { key: key, rev: doc.rev, value: value, by: by ? String(by).slice(0, 20) : undefined });
+  return { doc: doc };
+}
+
+// ── photos ──────────────────────────────────────────────────────────────────
+const PHOTO_RE = /^[\w .()-]{1,120}\.(jpe?g|png|webp|gif)$/i;
+function listPhotos() {
+  return fs.readdirSync(PHOTOS).filter(n => PHOTO_RE.test(n)).map(n => {
+    const st = fs.statSync(path.join(PHOTOS, n));
+    return { name: n, url: '/photos/' + encodeURIComponent(n), at: st.mtimeMs, size: st.size };
+  }).sort((a, b) => b.at - a.at);
+}
+function freeName(name, dir) {
+  dir = dir || PHOTOS;
+  let base = path.basename(name).replace(/[^\w .()-]+/g, '_').slice(0, 100) || 'photo.jpg';
+  if (!PHOTO_RE.test(base)) base = base.replace(/\.[^.]*$/, '') + '.jpg';
+  const ext = path.extname(base), stem = base.slice(0, -ext.length);
+  let n = base, i = 1;
+  while (fs.existsSync(path.join(dir, n))) n = stem + '-' + (i++) + ext;
+  return n;
+}
+
+// ── Google Calendar (the family's own OAuth client, "Desktop app" type) ─────
+const google = {
+  status() {
+    const g = secrets.google || {};
+    return { configured: !!(g.clientId && g.clientSecret), signedIn: !!g.refreshToken, email: g.email || null };
+  },
+  start(body) {
+    const g = secrets.google = secrets.google || {};
+    if (body.clientId) g.clientId = String(body.clientId).trim();
+    if (body.clientSecret) g.clientSecret = String(body.clientSecret).trim();
+    if (!g.clientId || !g.clientSecret) throw Object.assign(new Error('Paste the Client ID and Client secret first'), { status: 400 });
+    g.state = crypto.randomBytes(12).toString('hex');
+    g.verifier = crypto.randomBytes(32).toString('base64url');
+    saveSecrets();
+    const challenge = crypto.createHash('sha256').update(g.verifier).digest('base64url');
+    const q = new URLSearchParams({
+      client_id: g.clientId, redirect_uri: GOOGLE_REDIRECT, response_type: 'code', scope: GOOGLE_SCOPES,
+      access_type: 'offline', prompt: 'consent', state: g.state, code_challenge: challenge, code_challenge_method: 'S256'
+    });
+    return { url: 'https://accounts.google.com/o/oauth2/v2/auth?' + q };
+  },
+  async finish(body) {
+    const g = secrets.google || {};
+    let u;
+    try { u = new URL(String(body.url || '').trim()); } catch (e) { throw Object.assign(new Error('That is not the address from the browser bar'), { status: 400 }); }
+    if (u.searchParams.get('error')) throw Object.assign(new Error('Google said: ' + u.searchParams.get('error')), { status: 400 });
+    const code = u.searchParams.get('code');
+    if (!code) throw Object.assign(new Error('No code in that address. Copy the whole address from the bar.'), { status: 400 });
+    if (g.state && u.searchParams.get('state') !== g.state) throw Object.assign(new Error('That sign-in is from an older attempt. Start again.'), { status: 400 });
+    const scope = u.searchParams.get('scope') || '';
+    const t = await google.token({ grant_type: 'authorization_code', code, redirect_uri: GOOGLE_REDIRECT, code_verifier: g.verifier });
+    if (!t.refresh_token) throw Object.assign(new Error('Google gave no lasting sign-in. Remove the app\'s access in your Google account and try again.'), { status: 400 });
+    g.refreshToken = t.refresh_token;
+    g.accessToken = t.access_token; g.expires = Date.now() + (t.expires_in - 60) * 1000;
+    delete g.state; delete g.verifier;
+    saveSecrets();
+    return { ok: true, partial: scope && scope.indexOf('calendar.events') < 0 };
+  },
+  async token(fields) {
+    const g = secrets.google || {};
+    const r = await fetch(GOOGLE_TOKEN, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(Object.assign({ client_id: g.clientId, client_secret: g.clientSecret }, fields))
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const msg = j.error === 'invalid_grant' ? 'The Google sign-in has expired. Sign in again from 🔑 → Calendars.'
+        : j.error === 'invalid_client' ? 'Google did not accept the Client ID or secret.' : 'Google: ' + (j.error_description || j.error || r.status);
+      throw Object.assign(new Error(msg), { status: 502, expired: j.error === 'invalid_grant' });
+    }
+    return j;
+  },
+  async access() {
+    const g = secrets.google || {};
+    if (!g.refreshToken) throw Object.assign(new Error('Google is not signed in'), { status: 409 });
+    if (g.accessToken && g.expires > Date.now()) return g.accessToken;
+    const t = await google.token({ grant_type: 'refresh_token', refresh_token: g.refreshToken });
+    g.accessToken = t.access_token; g.expires = Date.now() + (t.expires_in - 60) * 1000;
+    saveSecrets();
+    return g.accessToken;
+  },
+  async api(method, p, body) {
+    const tok = await google.access();
+    const r = await fetch(GOOGLE_API + p, {
+      method, headers: Object.assign({ Authorization: 'Bearer ' + tok }, body ? { 'Content-Type': 'application/json' } : {}),
+      body: body ? JSON.stringify(body) : undefined
+    });
+    if (r.status === 204) return {};
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error('Google refused that: ' + ((j.error && j.error.message) || r.status)), { status: r.status === 404 ? 404 : 502 });
+    return j;
+  },
+  // event in our shape <-> Google's
+  fromGoogle(e, cal) {
+    return {
+      id: e.id, cal: cal, summary: e.summary || '', location: e.location || '', description: e.description || '',
+      allDay: !!(e.start && e.start.date), start: e.start && (e.start.dateTime || e.start.date), end: e.end && (e.end.dateTime || e.end.date),
+      recurring: !!e.recurringEventId, link: e.htmlLink
+    };
+  },
+  toGoogle(e) {
+    const g = { summary: e.summary, location: e.location || '', description: e.description || '' };
+    if (e.allDay) { g.start = { date: e.start.slice(0, 10), dateTime: null }; g.end = { date: e.end.slice(0, 10), dateTime: null }; }
+    else {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      g.start = { dateTime: new Date(e.start).toISOString(), timeZone: e.timeZone || tz, date: null };
+      g.end = { dateTime: new Date(e.end).toISOString(), timeZone: e.timeZone || tz, date: null };
+    }
+    return g;
+  }
+};
+
+async function googleRoute(req, res, rest, q) {
+  const m = req.method;
+  if (rest === 'status' && m === 'GET') return send(res, 200, google.status());
+  if (rest === 'start' && m === 'POST') return send(res, 200, google.start(await readJSONBody(req)));
+  if (rest === 'finish' && m === 'POST') return send(res, 200, await google.finish(await readJSONBody(req)));
+  if (rest === 'signout' && m === 'POST') {
+    const g = secrets.google || {};
+    if (g.refreshToken) fetch('https://oauth2.googleapis.com/revoke?token=' + encodeURIComponent(g.refreshToken), { method: 'POST' }).catch(() => {});
+    delete g.refreshToken; delete g.accessToken;
+    if ((await readJSONBody(req)).forget) secrets.google = {};
+    saveSecrets();
+    return send(res, 200, google.status());
+  }
+  if (rest === 'calendars' && m === 'GET') {
+    const j = await google.api('GET', '/users/me/calendarList?maxResults=250');
+    return send(res, 200, (j.items || []).map(c => ({
+      id: c.id, name: c.summaryOverride || c.summary, color: c.backgroundColor, primary: !!c.primary,
+      writable: c.accessRole === 'owner' || c.accessRole === 'writer'
+    })));
+  }
+  const em = rest.match(/^events(?:\/([^/]+)\/([^/]+))?$/);
+  if (em) {
+    if (m === 'GET' && !em[1]) {
+      const cal = q.get('cal');
+      if (!cal) return fail(res, 400, 'cal missing');
+      const p = new URLSearchParams({ singleEvents: 'true', orderBy: 'startTime', maxResults: '500', timeMin: q.get('start'), timeMax: q.get('end') });
+      const j = await google.api('GET', '/calendars/' + encodeURIComponent(cal) + '/events?' + p);
+      return send(res, 200, (j.items || []).filter(e => e.status !== 'cancelled').map(e => google.fromGoogle(e, cal)));
+    }
+    if (m === 'POST' && !em[1]) {
+      const b = await readJSONBody(req);
+      if (!b.cal || !b.summary || !b.start || !b.end) return fail(res, 400, 'cal, summary, start and end are needed');
+      const j = await google.api('POST', '/calendars/' + encodeURIComponent(b.cal) + '/events', google.toGoogle(b));
+      return send(res, 200, google.fromGoogle(j, b.cal));
+    }
+    const cal = decodeURIComponent(em[1] || ''), id = decodeURIComponent(em[2] || '');
+    if (m === 'PATCH' && id) {
+      const b = await readJSONBody(req);
+      const j = await google.api('PATCH', '/calendars/' + encodeURIComponent(cal) + '/events/' + encodeURIComponent(id), google.toGoogle(b));
+      return send(res, 200, google.fromGoogle(j, cal));
+    }
+    if (m === 'DELETE' && id) {
+      await google.api('DELETE', '/calendars/' + encodeURIComponent(cal) + '/events/' + encodeURIComponent(id));
+      return send(res, 200, { ok: true });
+    }
+  }
+  return fail(res, 404, 'not found');
+}
+
+// ── Home Assistant sign-in relay ────────────────────────────────────────────
+function hassUrl() {
+  const c = store.docs.config && store.docs.config.value;
+  const u = c && c.settings && c.settings.hass && c.settings.hass.url;
+  return u ? String(u).replace(/\/+$/, '') : '';
+}
+async function hassToken(req, res) {
+  const b = await readJSONBody(req);
+  const base = hassUrl();
+  if (!base) return fail(res, 400, 'Set the Home Assistant address in 🔑 → Home Assistant first');
+  const fields = {};
+  ['grant_type', 'code', 'refresh_token', 'client_id'].forEach(k => { if (b[k]) fields[k] = String(b[k]); });
+  try {
+    const r = await fetch(base + '/auth/token', {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(fields)
+    });
+    const text = await r.text();
+    res.writeHead(r.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(text);
+  } catch (e) { fail(res, 502, 'Could not reach Home Assistant at ' + base); }
+}
+
+// ── Outlook and Immich (their own files) ──────────────────────────────────
+const helpers = {
+  secrets: () => secrets, saveSecrets, readJSONBody, send, fail,
+  setting: name => { const c = store.docs.config && store.docs.config.value; return c && c.settings ? c.settings[name] : undefined; }
+};
+const outlookRoute = require('./outlook')(helpers);
+const immichRoute = require('./immich')(helpers);
+
+// ── router ──────────────────────────────────────────────────────────────────
+async function route(req, res) {
+  const u = new URL(req.url, 'http://x');
+  const p = decodeURIComponent(u.pathname);
+  const m = req.method;
+
+  if (p === '/api/ping') return send(res, 200, { ok: true, version: require('./package.json').version });
+  if (p === '/api/docs' && m === 'GET') {
+    const out = {};
+    Object.keys(store.docs).forEach(k => { out[k] = { rev: store.docs[k].rev, value: store.docs[k].value }; });
+    return send(res, 200, out);
+  }
+  const dm = p.match(/^\/api\/docs\/([^/]+)$/);
+  if (dm && m === 'PUT') {
+    if (!KEY_RE.test(dm[1])) return fail(res, 400, 'bad key');
+    const b = await readJSONBody(req);
+    const r = putDoc(dm[1], b.value === undefined ? null : b.value, +b.rev || 0, b.by);
+    if (r.conflict) return send(res, 409, { rev: r.doc.rev, value: r.doc.value });
+    return send(res, 200, { rev: r.doc.rev });
+  }
+  if (p === '/api/stream' && m === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+    res.write('retry: 3000\n\n');
+    clients.add(res);
+    req.on('close', () => clients.delete(res));
+    return;
+  }
+  if (p === '/api/photos' && m === 'GET') return send(res, 200, listPhotos());
+  if (p === '/api/photos' && m === 'POST') {
+    const type = (req.headers['content-type'] || '').toLowerCase();
+    if (!/^image\/(jpeg|png|webp|gif)/.test(type)) return fail(res, 415, 'JPEG, PNG, WebP or GIF only');
+    const body = await readBody(req, MAX_PHOTO);
+    let name = u.searchParams.get('name') || ('photo-' + Date.now() + '.' + type.split('/')[1].replace('jpeg', 'jpg'));
+    name = freeName(name);
+    fs.writeFileSync(path.join(PHOTOS, name), body);
+    broadcast('photos', {});
+    return send(res, 200, { name: name, url: '/photos/' + encodeURIComponent(name) });
+  }
+  if (p === '/api/uploads' && m === 'POST') {
+    const type = (req.headers['content-type'] || '').toLowerCase();
+    if (!/^image\/(jpeg|png|webp|gif|svg\+xml)/.test(type)) return fail(res, 415, 'pictures only');
+    const body = await readBody(req, MAX_PHOTO);
+    const name = freeName(u.searchParams.get('name') || 'picture.jpg', UPLOADS);
+    fs.writeFileSync(path.join(UPLOADS, name), body);
+    return send(res, 200, { name: name, url: '/uploads/' + encodeURIComponent(name) });
+  }
+  const pm = p.match(/^\/api\/photos\/([^/]+)$/);
+  if (pm && m === 'DELETE') {
+    if (!PHOTO_RE.test(pm[1])) return fail(res, 400, 'bad name');
+    try { fs.unlinkSync(path.join(PHOTOS, pm[1])); } catch (e) { return fail(res, 404, 'not found'); }
+    broadcast('photos', {});
+    return send(res, 200, { ok: true });
+  }
+  if (p.startsWith('/api/google/')) return googleRoute(req, res, p.slice(12), u.searchParams);
+  if (p.startsWith('/api/outlook/')) return outlookRoute(req, res, p.slice(13), u.searchParams);
+  if (p.startsWith('/api/immich/')) return immichRoute(req, res, p.slice(12), u.searchParams);
+  if (p === '/api/hass/token' && m === 'POST') return hassToken(req, res);
+  if (p === '/api/geocode' && m === 'GET') {
+    // place search for 🔑 → Home (Open-Meteo, free, no key)
+    const q = (u.searchParams.get('q') || '').trim().slice(0, 80);
+    if (q.length < 2) return send(res, 200, []);
+    try {
+      const r = await fetch(GEOCODE + '?count=6&language=en&format=json&name=' + encodeURIComponent(q));
+      const j = await r.json();
+      return send(res, 200, (j.results || []).map(x => ({
+        name: x.name, region: x.admin1 || '', country: x.country || '', countryCode: x.country_code || '',
+        lat: x.latitude, lon: x.longitude, timezone: x.timezone || ''
+      })));
+    } catch (e) { return fail(res, 502, 'Could not search places right now'); }
+  }
+  if (p.startsWith('/api/')) return fail(res, 404, 'not found');
+
+  if (m !== 'GET' && m !== 'HEAD') return fail(res, 405, 'no');
+  if (p.startsWith('/photos/')) return serveFile(req, res, PHOTOS, p.slice(8), 'public, max-age=86400');
+  if (p.startsWith('/uploads/')) return serveFile(req, res, UPLOADS, p.slice(9), 'public, max-age=86400');
+  return serveFile(req, res, APP_DIR, p === '/' ? 'index.html' : p.slice(1));
+}
+
+const server = http.createServer((req, res) => {
+  route(req, res).catch(e => {
+    if (!e.status) console.error(e);
+    if (!res.headersSent) fail(res, e.status || 500, e.message || 'error');
+    else res.end();
+  });
+});
+server.listen(PORT, () => console.log('ProfessorHome on http://0.0.0.0:' + PORT + '  (data: ' + DATA_DIR + ')'));

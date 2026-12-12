@@ -1,10 +1,10 @@
-# Builds the Marauder app image for the Synology (and any Docker host) on every push to main:
-#   ghcr.io/drivingtheproject/marauder:latest   (amd64 + arm64)
+# Builds the ProfessorHome app image for the Synology (and any Docker host) on every push to main:
+#   ghcr.io/drivingtheproject/professorhome:latest   (amd64 + arm64)
 name: Docker image
 on:
   push:
     branches: [main]
-    paths: ['marauder/**', '.github/workflows/docker.yml']
+    paths: ['professorhome/**', '.github/workflows/docker.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,7 +23,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v6
         with:
-          context: marauder
+          context: professorhome
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/marauder:latest
+          tags: ghcr.io/${{ github.repository_owner }}/professorhome:latest

@@ -1,0 +1,383 @@
+/* Demo mode (?mock): a pretend app server (PH.MockServer: family, lists, calendar, photos,
+ * Google, kept in this browser) and a pretend Home Assistant (PH.MockConnection) for the map.
+ * Lights toggle when tapped, footprints wander between rooms, and a small panel (bottom left)
+ * switches day/night and the weather inside. ?mock&reset starts the demo over. */
+(function () {
+  'use strict';
+  var U = PH.util;
+
+  function S(id, state, attrs) { return { entity_id: id, state: String(state), attributes: attrs || {}, last_changed: new Date().toISOString() }; }
+
+  function MockConnection(config) {
+    this.states = {};
+    this.status = 'connecting';
+    this.url = location.origin;
+    this._stateL = []; this._statusL = [];
+    this.night = null;          // null = follow the real clock
+    this.config = config || {};
+    this._seed();
+  }
+
+  // the map's rooms, with any overrides from config.js
+  PH.mockRooms = function (config) {
+    var rooms = {}, base = PH.MAP_ROOMS || {}, over = {};
+    (config.pages || []).forEach(function (p) { p.modules.forEach(function (m) { if (m.type === 'marauders-map' && m.rooms) over = m.rooms; }); });
+    Object.keys(base).concat(Object.keys(over)).forEach(function (k) { rooms[k] = Object.assign({}, base[k], over[k]); });
+    return rooms;
+  };
+  PH.MockConnection = MockConnection;
+
+  MockConnection.prototype = {
+    _seed: function () {
+      var self = this, st = this.states;
+      function put(s) { st[s.entity_id] = s; }
+      var rooms = PH.mockRooms(this.config);
+      var climate = { guest_bedroom: [21.4, 48], kid_bedroom: [22.1, 52], master_bedroom: [20.6, 45],
+                      guest_bathroom: [23.2, 71], master_bathroom: [26.4, 74], hallway: [16.8, 50] };
+      Object.keys(rooms).forEach(function (k) {
+        var r = rooms[k], c = climate[k] || [21, 50];
+        (r.lights || []).forEach(function (id, i) { put(S(id, (k === 'kid_bedroom' || k === 'puja_room') && i === 0 ? 'on' : 'off', { friendly_name: k.replace(/_/g, ' ') + ' light' })); });
+        if (r.motion) put(S(r.motion, 'off', { device_class: 'motion' }));
+        if (r.smoke) put(S(r.smoke, 'off', { device_class: 'smoke' }));
+        if (r.temperature) put(S(r.temperature, c[0], { unit_of_measurement: '°C', device_class: 'temperature' }));
+        if (r.humidity) put(S(r.humidity, c[1], { unit_of_measurement: '%', device_class: 'humidity' }));
+      });
+      [['alex', 'Alex', 'home', 42], ['sam', 'Sam', 'not_home', 18], ['riya', 'Riya', 'home', 65], ['kabir', 'Kabir', 'School', 9]].forEach(function (p) {
+        put(S('person.' + p[0], p[2], { friendly_name: p[1] }));
+      });
+      [['light.living_room', 'on'], ['light.kitchen', 'off'], ['light.dining', 'off'], ['switch.porch_light', 'off'],
+       ['binary_sensor.living_room_motion', 'off'], ['binary_sensor.kitchen_motion', 'off']].forEach(function (e) { put(S(e[0], e[1], { friendly_name: e[0].split('.')[1].replace(/_/g, ' ') })); });
+      put(S('sensor.living_room_temperature', 22.4, { unit_of_measurement: '°C' }));
+      put(S('sensor.living_room_humidity', 47, { unit_of_measurement: '%' }));
+      put(S('sensor.kitchen_temperature', 25.9, { unit_of_measurement: '°C' }));
+      put(S('sensor.kitchen_humidity', 68, { unit_of_measurement: '%' }));
+      put(S('scene.lumos', 'scening', { friendly_name: 'All lights on' }));
+      put(S('scene.nox', 'scening', { friendly_name: 'All lights off' }));
+      put(S('script.muffliato', 'off', { friendly_name: 'Quiet the house' }));
+      self._sun(true);
+    },
+
+    // sun position: real time of day unless the panel forces day or night
+    _sun: function (quiet) {
+      var now = new Date(), h = now.getHours() + now.getMinutes() / 60;
+      var day = this.night == null ? (h >= 6.5 && h < 18.5) : !this.night;
+      var az;
+      if (this.night == null) {
+        az = day ? 60 + (h - 6.5) / 12 * 240 : (300 + ((h - 18.5 + 24) % 24) / 12 * 120) % 360;
+      } else az = this._az != null ? this._az : (day ? 180 : 0);
+      var rise = new Date(now), set = new Date(now);
+      rise.setHours(6, 30, 0, 0); if (rise < now) rise.setDate(rise.getDate() + 1);
+      set.setHours(18, 30, 0, 0); if (set < now) set.setDate(set.getDate() + 1);
+      this.states['sun.sun'] = S('sun.sun', day ? 'above_horizon' : 'below_horizon',
+        { azimuth: az, next_rising: rise.toISOString(), next_setting: set.toISOString() });
+      if (!quiet) this._emit(['sun.sun']);
+    },
+
+    onStates: function (fn) { this._stateL.push(fn); },
+    onStatus: function (fn) { this._statusL.push(fn); fn(this.status); },
+    _emit: function (ch) { var self = this; this._stateL.forEach(function (fn) { fn(ch, self.states); }); },
+    set: function (id, state, attrs) {
+      var cur = this.states[id] || S(id, state);
+      this.states[id] = S(id, state, Object.assign({}, cur.attributes, attrs));
+      this._emit([id]);
+    },
+
+    connect: function () {
+      var self = this;
+      // the map's rooms come from the map module, which may still be loading: wait for it, then fill them in
+      var waited = 0;
+      (function ready() {
+        if (!PH.MAP_ROOMS && (waited += 100) < 4000) { setTimeout(ready, 100); return; }
+        self._seed();
+        go();
+      })();
+      function go() {
+        self.status = 'connected';
+        self._statusL.forEach(function (fn) { fn('connected'); });
+        self._emit(Object.keys(self.states));
+      }
+      // footprints wander: someone walks into a room, then leaves a while later
+      setInterval(function () {
+        var motions = Object.keys(self.states).filter(function (id) { return /motion/.test(id); });
+        var id = motions[Math.floor(Math.random() * motions.length)];
+        if (!id || self.states[id].state === 'on') return;
+        self.set(id, 'on');
+        setTimeout(function () { self.set(id, 'off'); }, 6000 + Math.random() * 6000);
+      }, 5000);
+      setInterval(function () { self._sun(); }, 60000);
+    },
+
+    subscribe: function () { return { close: function () {} }; },
+
+    send: function (msg) {
+      var self = this;
+      return new Promise(function (resolve, reject) {
+        setTimeout(function () {
+          if (msg.type === 'auth/current_user') return resolve({ name: 'Demo', is_admin: true });
+          if (msg.type === 'fire_event') return resolve(null);
+          if (msg.type === 'call_service') return self.callService(msg.domain, msg.service, msg.service_data, msg.target).then(resolve, reject);
+          resolve(null);
+        }, 120);
+      });
+    },
+
+    callService: function (domain, service, data, target) {
+      var self = this, id = target && target.entity_id;
+      return new Promise(function (resolve, reject) {
+        setTimeout(function () {
+          var st = self.states[id];
+          if (domain === 'homeassistant' && service === 'toggle') {
+            if (!st) return reject(new Error('Entity not found'));
+            self.set(id, st.state === 'on' ? 'off' : 'on');
+          } else if (domain === 'scene' && (id === 'scene.lumos' || id === 'scene.nox')) {
+            var lit = id === 'scene.lumos', ch = [];
+            Object.keys(self.states).forEach(function (k) {
+              if (/^(switch|light)\./.test(k)) { self.states[k] = S(k, lit ? 'on' : 'off', self.states[k].attributes); ch.push(k); }
+            });
+            self._emit(ch);
+          } else if (domain === 'input_number' && service === 'set_value') {
+            self.set(id, data.value);
+          }
+          resolve({});
+        }, 150);
+      });
+    },
+
+    resolveUrl: function (p) { return p; }
+  };
+
+  // ── demo family, tasks and a second floor ──
+  PH.demoData = function () {
+    var D = PH.data, today = D.dayKey();
+    var cfg = PH.seedConfig({});
+    var ids = { alex: 'm_alex', sam: 'm_sam', riya: 'm_riya', kabir: 'm_kabir' };
+    cfg.house.name = 'The Professor’s House';
+    cfg.members = [
+      { id: ids.alex, name: 'Alex', role: 'admin', person: 'person.alex', pin: D.hashPin('1234'), color: '#8d2a24', calendars: ['g:alex'] },
+      { id: ids.sam, name: 'Sam', role: 'parent', person: 'person.sam', pin: D.hashPin('1234'), color: '#1f4a7a', calendars: ['g:sam'] },
+      { id: ids.riya, name: 'Riya', role: 'kid', person: 'person.riya', color: '#2f6b2a', emoji: '🦄' },
+      { id: ids.kabir, name: 'Kabir', role: 'kid', person: 'person.kabir', color: '#8a5a12', emoji: '🦖' }
+    ];
+    function t(id, title, icon, pts, who, part, extra) { return Object.assign({ id: id, title: title, icon: icon, points: pts, assignees: who, part: part, repeat: { type: 'daily' } }, extra); }
+    cfg.tasks = [
+      t('t1', 'Make your bed', '🛏', 2, [ids.riya, ids.kabir], 'morning'),
+      t('t2', 'Brush teeth', '🪥', 1, [ids.riya, ids.kabir], 'morning'),
+      t('t3', 'Homework', '📚', 5, [ids.riya], 'afternoon', { repeat: { type: 'weekly', days: [1, 2, 3, 4, 5] } }),
+      t('t4', 'Feed the fish', '🐠', 2, [ids.kabir], 'any'),
+      t('t5', 'Set the table', '🍽', 3, [ids.riya, ids.kabir], 'evening'),
+      t('t6', 'Tidy your room', '🧸', 5, [ids.riya, ids.kabir], 'evening', { approval: true }),
+      t('t7', 'Read for 20 minutes', '📖', 3, [ids.kabir], 'evening'),
+      t('t8', 'Help wash the car', '🚗', 10, [ids.riya], 'any', { repeat: { type: 'once', date: today }, approval: true })
+    ];
+    cfg.floors.push({ id: 'ground', name: 'Ground Floor', image: PH.demoPlan(), width: 1200, height: 900, rooms: [
+      { id: 'living', name: 'Living Room', rect: [6, 8, 50, 46], lights: ['light.living_room'], motion: 'binary_sensor.living_room_motion', temperature: 'sensor.living_room_temperature', humidity: 'sensor.living_room_humidity' },
+      { id: 'kitchen', name: 'Kitchen', rect: [56, 8, 38, 46], lights: ['light.kitchen'], motion: 'binary_sensor.kitchen_motion', temperature: 'sensor.kitchen_temperature', humidity: 'sensor.kitchen_humidity' },
+      { id: 'dining', name: 'Dining', rect: [6, 54, 50, 38], lights: ['light.dining'] },
+      { id: 'entry', name: 'Entry', rect: [56, 54, 38, 38], lights: ['switch.porch_light'] }
+    ] });
+    cfg.calendars = [
+      { id: 'local', type: 'local', name: 'Family' },
+      { id: 'g:alex', type: 'google', gid: 'alex', name: 'Alex (Google)', writable: true },
+      { id: 'g:sam', type: 'google', gid: 'sam', name: 'Sam (Google)', writable: true },
+      { id: 'g:school', type: 'google', gid: 'school', name: 'School', writable: false, color: '#5a2a7a' }
+    ];
+    cfg.settings.familyCalendar = 'local';
+    cfg.settings.spells = [{ id: 'lumos', name: 'Lumos', icon: '💡', entity: 'scene.lumos' }, { id: 'nox', name: 'Nox', icon: '🌑', entity: 'scene.nox' },
+      { id: 'muff', name: 'Muffliato', icon: '🤫', entity: 'script.muffliato' }];
+    cfg.settings.homeProfile = ids.sam;   // the frame rests on a parent
+    cfg.settings.hass = { url: 'http://demo-home-assistant:8123' };
+    var act = D.emptyActivity();
+    act.points[ids.riya] = 34; act.points[ids.kabir] = 12; act.points[ids.alex] = 0;
+    D.setStatus(act, today, 't1', ids.riya, { state: 'done', at: Date.now(), pts: 2 });
+    D.setStatus(act, today, 't2', ids.riya, { state: 'done', at: Date.now(), pts: 1 });
+    D.setStatus(act, today, 't2', ids.kabir, { state: 'done', at: Date.now(), pts: 1 });
+    for (var i = 1; i <= 4; i++) {          // a streak for Riya
+      var d = new Date(); d.setDate(d.getDate() - i); var k = D.dayKey(d);
+      D.tasksFor(cfg, act, ids.riya, k).forEach(function (tk) { D.setStatus(act, k, tk.id, ids.riya, { state: 'done', at: +d, pts: tk.points }); });
+    }
+    act.requests.push({ id: 'r1', member: ids.kabir, reward: cfg.rewards[0].id, name: cfg.rewards[0].name, cost: cfg.rewards[0].cost, at: Date.now() });
+    D.addLog(act, { who: 'Riya', what: 'finished “Make your bed” +2' });
+    D.addLog(act, { who: 'Kabir', what: 'asked for “' + cfg.rewards[0].name + '”' });
+    var lists = D.emptyLists(), n = 0;
+    function items(arr, doneIdx, by) {
+      return arr.map(function (t, i) { return { id: 'i' + (++n), text: t, done: (doneIdx || []).indexOf(i) >= 0, by: by && by[i], at: Date.now() - n * 3600e3 }; });
+    }
+    D.list(lists, 'shopping').items = items(['Milk', 'Bread', 'Paneer', 'Bananas', 'Coriander', 'Washing-up liquid', 'Rice', 'Eggs', 'Butter', 'Apples'], [6, 7, 8, 9], [null, null, 'Riya', 'Kabir']);
+    D.list(lists, 'todo').items = items(['Book the boiler service', 'Return library books', 'Renew car insurance', 'Fix the garden gate'], [3]);
+    var d2 = new Date(); d2.setDate(d2.getDate() + 2);
+    D.list(lists, 'todo').items[0].due = D.dayKey(d2);
+    var ev = PH.demoEvents();
+    return { config: cfg, activity: act, lists: lists, events: { list: ev.local }, google: ev.google };
+  };
+
+  // calendar events over a few weeks: the frame's own calendar, and three pretend Google calendars
+  PH.demoEvents = function () {
+    var local = [], google = { alex: [], sam: [], school: [] }, n = 0;
+    function put(cal, e) {
+      e.id = 'e' + (++n);
+      if (cal === 'local') { e.cal = 'local'; local.push(e); } else { e.cal = cal; google[cal].push(e); }
+    }
+    function at(off, h, m, len, title, cal, where) {
+      var d = new Date(); d.setDate(d.getDate() + off); d.setHours(h, m || 0, 0, 0);
+      put(cal, { summary: title, location: where || '', allDay: false, start: d.toISOString(), end: new Date(+d + (len || 60) * 60000).toISOString() });
+    }
+    function allDay(off, title, cal, days) {
+      var d = new Date(); d.setDate(d.getDate() + off); var e = new Date(d); e.setDate(e.getDate() + (days || 1));
+      put(cal, { summary: title, allDay: true, start: PH.data.dayKey(d), end: PH.data.dayKey(e) });
+    }
+    for (var w = -14; w < 35; w += 7) {
+      at(w + 1, 17, 30, 45, 'Riya: swimming', 'local', 'Leisure centre');
+      at(w + 3, 16, 0, 60, 'Kabir: football', 'local', 'Park');
+      at(w + 5, 19, 0, 120, 'Family film night', 'local');
+      at(w + 2, 8, 30, 30, 'Gym', 'sam');
+    }
+    at(0, 9, 0, 30, 'Standup call', 'alex');
+    at(0, 12, 30, 60, 'Lunch with Priya', 'alex', 'Café Rouge');
+    at(0, 15, 40, 30, 'Riya: dentist', 'local');
+    at(0, 18, 0, 90, 'Diwali prep', 'local');
+    at(1, 10, 0, 120, 'Farmers market', 'local');
+    at(2, 18, 0, 90, 'Parents evening', 'school');
+    at(4, 7, 45, 60, 'Flight to Delhi', 'sam');
+    allDay(1, 'Non-uniform day', 'school');
+    allDay(6, 'School trip: Science museum', 'school');
+    allDay(9, 'Grandma visiting', 'local', 4);
+    allDay(18, 'Half term', 'school', 5);
+    return { local: local, google: google };
+  };
+
+  // ── pretend app server, kept in this browser's storage ──
+  function MockServer() {
+    this.status = 'connecting';
+    this._statusListeners = [];
+    this._h = null;
+    var fresh = /[?&]reset/.test(location.search);
+    var demo = null, self = this;
+    this.docs_ = {};
+    ['config', 'activity', 'lists', 'events'].forEach(function (k) {
+      var v = fresh ? null : localStorage.getItem('ph.mock.doc.' + k);
+      if (v) self.docs_[k] = JSON.parse(v);
+      else { demo = demo || PH.demoData(); self.docs_[k] = { rev: 1, value: demo[k] }; }
+    });
+    var g = fresh ? null : localStorage.getItem('ph.mock.google');
+    this.gEvents = g ? JSON.parse(g) : (demo || PH.demoData()).google;
+    this.photos_ = ['Beach day', 'Mountain picnic', 'Lantern festival', 'Snowman', 'Birthday cake', 'Garden', 'First day of school']
+      .map(function (t, i) { return { name: t + '.jpg', url: PH.demoPhoto('demo/' + i), at: Date.now() - i * 864e5 }; });
+  }
+  PH.MockServer = MockServer;
+  MockServer.prototype = Object.create(PH.Server.prototype);
+  MockServer.prototype.constructor = MockServer;
+  Object.assign(MockServer.prototype, {
+    _later: function (fn, ms) { return new Promise(function (res, rej) { setTimeout(function () { try { res(fn()); } catch (e) { rej(e); } }, ms || 80); }); },
+    _save: function (k) { try { localStorage.setItem('ph.mock.doc.' + k, JSON.stringify(this.docs_[k])); } catch (e) { console.warn('demo storage full', e); } },
+    docs: function () { var d = this.docs_; return this._later(function () { return JSON.parse(JSON.stringify(d)); }); },
+    put: function (key, value, rev, by) {
+      var self = this;
+      return this._later(function () {
+        var cur = self.docs_[key] || { rev: 0, value: null };
+        if (cur.rev !== rev) { var e = new Error('conflict'); e.status = 409; e.body = JSON.parse(JSON.stringify(cur)); throw e; }
+        self.docs_[key] = { rev: rev + 1, value: JSON.parse(JSON.stringify(value)) };
+        self._save(key);
+        if (self._h) self._h.doc({ key: key, rev: rev + 1, value: JSON.parse(JSON.stringify(value)), by: by });
+        return { rev: rev + 1 };
+      });
+    },
+    stream: function (h) { var self = this; this._h = h; setTimeout(function () { self._setStatus('connected'); }, 50); return { close: function () {} }; },
+    photos: function () { var p = this.photos_; return this._later(function () { return p.slice(); }); },
+    uploadPhoto: function (blob, name) {
+      var self = this;
+      return new Promise(function (res) {
+        var r = new FileReader();
+        r.onload = function () {
+          var ph = { name: name || 'photo.jpg', url: r.result, at: Date.now() };
+          self.photos_.unshift(ph);
+          if (self._h && self._h.photos) self._h.photos();
+          res(ph);
+        };
+        r.readAsDataURL(blob);
+      });
+    },
+    deletePhoto: function (name) {
+      var self = this;
+      return this._later(function () { self.photos_ = self.photos_.filter(function (p) { return p.name !== name; }); if (self._h && self._h.photos) self._h.photos(); return {}; });
+    },
+    google: function (what, a, b, c) {
+      var self = this, G = this.gEvents;
+      function save() { try { localStorage.setItem('ph.mock.google', JSON.stringify(G)); } catch (e) {} }
+      function d(x) { return x.length === 10 ? new Date(x + 'T00:00') : new Date(x); }
+      return this._later(function () {
+        switch (what) {
+          case 'status': return { configured: true, signedIn: true, demo: true };
+          case 'calendars': return [
+            { id: 'alex', name: 'Alex (Google)', color: '#8d2a24', primary: true, writable: true },
+            { id: 'sam', name: 'Sam (Google)', color: '#1f4a7a', writable: true },
+            { id: 'school', name: 'School', color: '#5a2a7a', writable: false },
+            { id: 'holidays', name: 'Holidays in India', color: '#2f6b2a', writable: false }];
+          case 'events': return (G[a] || []).filter(function (e) { return d(e.end) > b && d(e.start) < c; });
+          case 'create': var e = Object.assign({}, a, { id: 'g' + Date.now() }); (G[a.cal] = G[a.cal] || []).push(e); save(); return e;
+          case 'update': (G[a] || []).forEach(function (e) { if (e.id === b) Object.assign(e, c, { id: b, cal: a }); }); save(); return c;
+          case 'remove': G[a] = (G[a] || []).filter(function (e) { return e.id !== b; }); save(); return {};
+          case 'start': return { url: 'https://accounts.google.com/o/oauth2/v2/auth?demo' };
+          case 'finish': return { ok: true };
+          case 'signout': return { configured: true, signedIn: false };
+        }
+      }, 150);
+    },
+    outlook: function (what) { return this._later(function () { if (what === 'status') return { configured: false, signedIn: false }; throw new Error('Outlook is not in the demo'); }); },
+    immich: function (what) { return this._later(function () { if (what === 'status') return { configured: false }; if (what === 'photos') return []; throw new Error('Immich is not in the demo'); }); },
+    geocode: function (q) { return this._later(function () { return [{ name: 'Leeds', region: 'England', country: 'United Kingdom', countryCode: 'GB', lat: 53.8, lon: -1.55, timezone: 'Europe/London' }, { name: 'Pune', region: 'Maharashtra', country: 'India', countryCode: 'IN', lat: 18.52, lon: 73.86, timezone: 'Asia/Kolkata' }].filter(function (x) { return x.name.toLowerCase().indexOf(q.toLowerCase().slice(0, 2)) === 0; }); }); },
+    hassToken: function () { return Promise.reject(new Error('Not in the demo')); }
+  });
+
+  // an ink plan for the demo ground floor
+  PH.demoPlan = function () {
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900"><rect width="1200" height="900" fill="#efe0bd"/>' +
+      '<g fill="none" stroke="#2a1709" stroke-width="10"><rect x="72" y="72" width="1056" height="756"/><path d="M672 72V420M72 486H1128M672 486V828"/></g>' +
+      '<g fill="none" stroke="#2a1709" stroke-width="3" opacity=".7"><rect x="140" y="140" width="220" height="90" rx="12"/><rect x="420" y="300" width="160" height="90"/>' +
+      '<rect x="760" y="110" width="320" height="60"/><circle cx="900" cy="320" r="50"/><rect x="200" y="590" width="300" height="140" rx="20"/><path d="M800 700h200v80"/></g>' +
+      '<g fill="#2a1709" opacity=".35"><path d="M600 828a70 70 0 0 1 70-70v70z"/><path d="M672 420a66 66 0 0 1 66 66h-66z"/></g></svg>';
+    return 'data:image/svg+xml,' + encodeURIComponent(svg);
+  };
+
+  // made-up photos for the demo album
+  PH.demoPhoto = function (id) {
+    var n = (id.charCodeAt(id.length - 1) || 0) + id.length;
+    var hues = [[200, 40], [30, 200], [280, 330], [120, 60], [10, 50], [180, 260], [340, 20]];
+    var h = hues[n % hues.length];
+    var c = document.createElement('canvas'); c.width = 960; c.height = 640;
+    var g = c.getContext('2d');
+    var gr = g.createLinearGradient(0, 0, 960, 640);
+    gr.addColorStop(0, 'hsl(' + h[0] + ',60%,55%)'); gr.addColorStop(1, 'hsl(' + h[1] + ',65%,40%)');
+    g.fillStyle = gr; g.fillRect(0, 0, 960, 640);
+    g.fillStyle = 'rgba(255,255,255,.25)';
+    for (var i = 0; i < 9; i++) { g.beginPath(); g.arc((n * 97 + i * 131) % 960, (n * 53 + i * 89) % 640, 40 + (i * 23) % 90, 0, 7); g.fill(); }
+    return c.toDataURL('image/jpeg', 0.8);
+  };
+
+  // ── the demo control panel ──
+  PH.mockPanel = function (root, conn) {
+    var wrap = U.el('div', 'ph-mockpanel');
+    var toggle = U.el('button', 'ph-btn small', '✦ Demo');
+    var body = U.el('div', 'ph-mockbody');
+    wrap.appendChild(toggle); wrap.appendChild(body);
+    toggle.onclick = function () { wrap.classList.toggle('open'); };
+    var rooms = PH.mockRooms(conn.config);
+    function each(key, fn) { Object.keys(rooms).forEach(function (k) { if (rooms[k][key]) fn(rooms[k][key], k); }); }
+    function btn(label, fn) { var b = U.el('button', 'ph-btn small ghost', label); b.onclick = fn; body.appendChild(b); return b; }
+    btn('Day', function () { conn.night = false; conn._az = null; conn._sun(); });
+    btn('Night', function () { conn.night = true; conn._az = null; conn._sun(); });
+    btn('Sun moves', function () {
+      conn._az = conn.states['sun.sun'].state === 'above_horizon' ? ((conn.states['sun.sun'].attributes.azimuth - 60 + 30) % 240) + 60 : (conn.states['sun.sun'].attributes.azimuth + 15) % 360;
+      if (conn.night == null) conn.night = conn.states['sun.sun'].state !== 'above_horizon';
+      conn._sun();
+    });
+    btn('Heat wave', function () { each('temperature', function (id) { conn.set(id, (26 + Math.random() * 3).toFixed(1)); }); });
+    btn('Cold snap', function () { each('temperature', function (id) { conn.set(id, (14 + Math.random() * 3).toFixed(1)); }); });
+    btn('Steamy', function () { each('humidity', function (id) { conn.set(id, 70 + Math.round(Math.random() * 15)); }); });
+    btn('Comfy', function () { each('temperature', function (id) { conn.set(id, (20 + Math.random() * 3).toFixed(1)); }); each('humidity', function (id) { conn.set(id, 45 + Math.round(Math.random() * 10)); }); });
+    btn('All lights', function () { each('lights', function (ids) { ids.forEach(function (id) { conn.set(id, 'on'); }); }); });
+    btn('Lights off', function () { each('lights', function (ids) { ids.forEach(function (id) { conn.set(id, 'off'); }); }); });
+    btn('Everyone walks', function () { each('motion', function (id) { conn.set(id, 'on'); setTimeout(function () { conn.set(id, 'off'); }, 7000); }); });
+    btn('Smoke!', function () { var id = conn.states['binary_sensor.smoke_sensor_158d0001d63f86'] ? 'binary_sensor.smoke_sensor_158d0001d63f86' : null; each('smoke', function (s) { id = id || s; }); if (id) { conn.set(id, 'on'); setTimeout(function () { conn.set(id, 'off'); }, 8000); } });
+    root.appendChild(wrap);
+  };
+})();

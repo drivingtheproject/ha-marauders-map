@@ -1,4 +1,8 @@
-# Marauder's Map: The First Floor (Home Assistant)
+# ProfessorHome
+
+A family wall app for the frame (below), plus the **Marauder's Map** dashboard card for Home Assistant.
+
+## Marauder's Map: The First Floor (Home Assistant card)
 
 A picture-elements card on your parchment map (`floorplan.jpg`, 1448×1086) where:
 
@@ -18,9 +22,9 @@ Nothing from HACS is needed. All animation is CSS inside small SVGs (opacity and
 which keeps it light for the RK3326 frame and its Chromium 106 WebView. The big full-map
 layers (night map, sun/moon) are static images that only change every few minutes.
 
-## Kinstead: the family wall app (made for the frame)
+## ProfessorHome: the family wall app (made for the frame)
 
-**Kinstead** (kin + homestead), in `marauder/`, is a family wall app with its own small server. The server keeps the family's data and
+**ProfessorHome**, in `professorhome/`, is a family wall app with its own small server. The server keeps the family's data and
 talks to Google, Outlook and Immich itself. **Home Assistant is just one module**: the Marauder's Map
 (lights, motion, temperature) and home/away on the family board. Everything else works without HA.
 The page is plain JavaScript and CSS (no framework, no build step) and runs on the frame's Chrome 106
@@ -29,8 +33,8 @@ WebView at 1920×1080. The server is one Node file with no dependencies.
 ### Run it on the Synology (Container Manager)
 
 1. Container Manager → **Project** → **Create**. Pick a folder such as `/docker/marauder` and paste
-   [`marauder/docker-compose.yml`](marauder/docker-compose.yml) (set `TZ` to your time zone).
-   It pulls `ghcr.io/drivingtheproject/marauder:latest`, which GitHub builds on every push to `main`.
+   [`professorhome/docker-compose.yml`](professorhome/docker-compose.yml) (set `TZ` to your time zone).
+   It pulls `ghcr.io/drivingtheproject/professorhome:latest`, which GitHub builds on every push to `main`.
    (The first time, set the package to **public** on GitHub → Packages, or use `build: .` with this repo's
    `marauder/` folder copied next to the compose file.)
 2. Open `http://<synology-ip>:8099/` on the frame and use it as Fully Kiosk's **Start URL**. Phones and
@@ -38,8 +42,8 @@ WebView at 1920×1080. The server is one Node file with no dependencies.
 3. Tap **🔑** and create the first admin (with a PIN).
 
 Other ways to run it: as a **Home Assistant add-on** (Settings → Add-ons → Add-on store → ⋮ →
-Repositories → add this repo's URL → install **Kinstead**), or anywhere with Node 18+:
-`DATA_DIR=./data node marauder/server/server.js`.
+Repositories → add this repo's URL → install **ProfessorHome**), or anywhere with Node 18+:
+`DATA_DIR=./data node professorhome/server/server.js`.
 
 **Try it without anything:** add `?mock` to the address (`&reset` starts the demo over; the demo PIN is
 `1234`). **Open the admin pages directly:** `?admin`.
@@ -59,11 +63,11 @@ the drawing seeps in behind it and *"I solemnly swear that I am up to no good"* 
 Then the colours arrive and the candles pop in. Switching floors wipes the old one away with *"Mischief managed"*.
 ✒ (top right) draws it again; a tap skips to the end. Turn it off per map with ⚙ "Ink the map in when it opens";
 screens set to "reduce motion" skip it. The ink pictures are made once from the painted plan by
-`marauder/tools/ink-trace.sh` (ImageMagick). Lamps are **candles**: a flickering flame when on, a snuffed wick
+`professorhome/tools/ink-trace.sh` (ImageMagick). Lamps are **candles**: a flickering flame when on, a snuffed wick
 when off, dashed with a ? when Home Assistant can't reach the light.
 **Spells** (🔑 → Home Assistant → 🪄 Spells): buttons beside the map that run a scene, script or automation, for
 example *Lumos* (lights on) or *Nox* (all off). Casting shows the spell's name with a golden ring and rising stars,
-sends HA the event `kinstead_spell` and goes in the log.
+sends HA the event `professorhome_spell` and goes in the log.
 
 Pages are listed in a **side menu** on the left: wide (icons and names) or compact (icons only), switched with « on each screen.
 
@@ -90,7 +94,7 @@ Pages are listed in a **side menu** on the left: wide (icons and names) or compa
   points, a part of the day, and optionally "a grown-up must OK it". Ticking adds points straight away
   (or after the OK); unticking takes them back. Streaks count days where everything was done.
 - **Rewards**: a kid picks one, a grown-up says yes with their PIN now or later from **Approvals**.
-  With the HA module connected, HA also gets `marauder_reward` and `marauder_task_done` events.
+  With the HA module connected, HA also gets `professorhome_reward` and `professorhome_task_done` events.
 - **Lists** (🔑 → Lists): to-do and shopping to start with, add as many as you like. Kids can add to the
   shopping list from their own day sheet (logged under their name). Ticked items come back as one-tap chips.
 - **Log**: every change, tick, approval, reward and event, with who and when (🔑 → Log).
@@ -151,17 +155,17 @@ changes are kept. 🔑 → Settings → Backup shows everything as text you can 
 
 ### Writing a module
 
-Drop a file in `marauder/app/modules/` and it appears in **🔑 → Pages → Add a module**
-once listed in `MM.KNOWN_MODULES` (or load it by adding `{ type: 'my-thing' }` to a page).
+Drop a file in `professorhome/app/modules/` and it appears in **🔑 → Pages → Add a module**
+once listed in `PH.KNOWN_MODULES` (or load it by adding `{ type: 'my-thing' }` to a page).
 
 ```js
-MM.register('my-thing', {
+PH.register('my-thing', {
   label: 'Outside temperature',
   options: [{ key: 'entity', label: 'Sensor', type: 'entity', domain: 'sensor' }],  // the admin form
   create: function (el, cfg, ctx) {
-    var t = MM.util.el('div', 'mm-clock-time');
+    var t = PH.util.el('div', 'ph-clock-time');
     el.appendChild(t);
-    function draw() { t.textContent = MM.util.fmtNum(ctx.state(cfg.entity)); }
+    function draw() { t.textContent = PH.util.fmtNum(ctx.state(cfg.entity)); }
     draw();
     return { update: function (changed) { if (changed.indexOf(cfg.entity) >= 0) draw(); } };
   }
@@ -171,7 +175,7 @@ MM.register('my-thing', {
 `ctx` has `store` (the shared data: `store.edit(kind, fn, log)`), `server` (the app server's API),
 `onData(fn)`, `every(fn, ms)`, `toast`, `ask`. Only modules that show Home Assistant things use
 `ctx.hass` (null when HA isn't connected), `state(id)`, `states` and `call(domain, service, data, target)`.
-`MM.family` has people, avatars, rings and the PIN pad; `MM.lists` and `MM.cal` handle lists and calendars.
+`PH.family` has people, avatars, rings and the PIN pad; `PH.lists` and `PH.cal` handle lists and calendars.
 
 ## Install (one command)
 
@@ -199,7 +203,7 @@ re-apply your entity IDs. Your dashboard card isn't touched.
 ```
 marauder/                   ← standalone app: server/ (Node), app/ (the page), Dockerfile, docker-compose.yml,
                               config.yaml (Home Assistant add-on)
-marauder/app/map/           ← floorplan + every icon and overlay (also copied to config/www/marauder by install.sh)
+professorhome/app/map/           ← floorplan + every icon and overlay (also copied to config/www/marauder by install.sh)
 install.sh                  ← one-command installer / updater for the dashboard card
 marauders-map-card.yaml     ← the dashboard card
 packages/marauder_map.yaml  ← template sensors that decide hot / cold / humid per room
@@ -219,7 +223,7 @@ so these sensors turn the readings into states the card can use.
 
 <details><summary>Manual install (without the script)</summary>
 
-1. Copy `marauder/app/map` to `config/www/marauder` so you have `config/www/marauder/floorplan.jpg`.
+1. Copy `professorhome/app/map` to `config/www/marauder` so you have `config/www/marauder/floorplan.jpg`.
 2. Copy `packages/marauder_map.yaml` into `config/packages/`. If you don't use packages yet, add to `configuration.yaml`:
    ```yaml
    homeassistant:
