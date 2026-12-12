@@ -4,6 +4,8 @@
   'use strict';
   var U = MM.util;
   MM.register('clock', {
+    label: 'Clock',
+    options: [{ key: 'seconds', label: 'Show seconds', type: 'bool' }],
     create: function (el, cfg, ctx) {
       var t = U.el('div', 'mm-clock-time'), d = U.el('div', 'mm-clock-date'), s = U.el('div', 'mm-clock-sun mm-muted');
       el.appendChild(t); el.appendChild(d); el.appendChild(s);
@@ -21,7 +23,7 @@
         s.textContent = isNaN(next) ? '' : (up ? '☼ Sunset ' : '☾ Sunrise ') + U.time(next, ctx.locale, ctx.hour12);
       }
       tick();
-      setInterval(tick, cfg.seconds ? 1000 : 10000);
+      ctx.every(tick, cfg.seconds ? 1000 : 10000);
       return { update: function (ch) { if (ch.indexOf('sun.sun') >= 0) sun(); } };
     }
   });

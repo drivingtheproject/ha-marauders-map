@@ -5,6 +5,15 @@
   'use strict';
   var U = MM.util;
   MM.register('todo', {
+    label: 'To-do / shopping list',
+    options: [
+      { key: 'title', label: 'Title', type: 'text' },
+      { key: 'icon', label: 'Icon (emoji)', type: 'text' },
+      { key: 'entity', label: 'List', type: 'entity', domain: 'todo' },
+      { key: 'allowAdd', label: 'Anyone can add items', type: 'bool', default: true },
+      { key: 'chips', label: 'Show \u201Cadd again\u201D chips from ticked items', type: 'bool', default: true },
+      { key: 'showCompleted', label: 'Ticked items to show', type: 'number' }
+    ],
     create: function (el, cfg, ctx) {
       var id = cfg.entity;
       var head = U.el('h2', 'mm-title', (cfg.icon ? cfg.icon + ' ' : '') + (cfg.title || 'To-do'));
@@ -14,6 +23,8 @@
       var list = U.el('div', 'mm-todo-list mm-scroll');
       el.appendChild(list);
       var items = [];
+      var chips = U.el('div', 'mm-chips');
+      if (cfg.chips !== false) el.appendChild(chips);
 
       if (cfg.allowAdd !== false) {
         var form = U.el('form', 'mm-todo-add');
@@ -52,6 +63,16 @@
           list.appendChild(h);
           done.slice(0, show).forEach(function (i) { list.appendChild(row(i)); });
         }
+        // one tap puts a ticked item back on the list (milk again!)
+        chips.textContent = '';
+        var openNames = {}; open.forEach(function (i) { openNames[i.summary.toLowerCase()] = 1; });
+        var seen = {};
+        done.filter(function (i) { var k = i.summary.toLowerCase(); if (seen[k] || openNames[k]) return false; seen[k] = 1; return true; })
+          .slice(0, cfg.maxChips || 10).forEach(function (i) {
+            var c = U.el('button', 'mm-chip', '+ ' + i.summary);
+            c.onclick = function () { c.disabled = true; ctx.call('todo', 'update_item', { item: i.uid || i.summary, status: 'needs_action' }, { entity_id: id }); };
+            chips.appendChild(c);
+          });
       }
 
       function row(i) {
@@ -71,7 +92,7 @@
       }
 
       var w = MM.watchTodo(ctx, id, function (its, err) { if (its) items = its; render(err); });
-      return { update: w.update };
+      return { update: w.update, destroy: w.close };
     }
   });
 })();

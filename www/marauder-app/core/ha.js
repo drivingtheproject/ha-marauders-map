@@ -204,15 +204,27 @@
     // Subscribes now (or once connected) and again after every reconnect.
     // onError(err) is called if HA rejects it, e.g. an unknown command on an older HA.
     subscribe: function (msg, onEvent, onError) {
-      var self = this;
+      var self = this, curId = null, closed = false;
       function go() {
+        if (closed) return;
         var m = JSON.parse(JSON.stringify(msg));
         var p = self.send(m);
+        curId = m.id;
         self._subs[m.id] = onEvent;
         p.catch(function (e) { delete self._subs[m.id]; if (onError && e.message !== 'connection lost') onError(e); });
       }
       self._resubscribe.push(go);
       if (self.status === 'connected') go();
+      return {
+        close: function () {
+          closed = true;
+          var i = self._resubscribe.indexOf(go); if (i >= 0) self._resubscribe.splice(i, 1);
+          if (curId != null && self._subs[curId]) {
+            delete self._subs[curId];
+            self.send({ type: 'unsubscribe_events', subscription: curId }).catch(function () {});
+          }
+        }
+      };
     },
 
     // subscribe_entities sends compressed states: a = added, c = changed (+ set / - removed), r = removed
@@ -267,6 +279,19 @@
         if (!r.ok) throw new Error(path + ': ' + r.status);
         return r.json();
       });
+    },
+
+    // picture into HA's image store (image_upload); served without a login at the URL returned
+    upload: function (blob, name) {
+      var self = this;
+      return self.auth.getAccessToken().then(function (token) {
+        var fd = new FormData();
+        fd.append('file', blob, name || 'floor.jpg');
+        return fetch(self.url + '/api/image/upload', { method: 'POST', body: fd, headers: { Authorization: 'Bearer ' + token } });
+      }).then(function (r) {
+        if (!r.ok) throw new Error('upload ' + r.status);
+        return r.json();
+      }).then(function (j) { return '/api/image/serve/' + j.id + '/original'; });
     },
 
     resolveUrl: function (path) { return /^https?:/.test(path) ? path : this.url + path; }

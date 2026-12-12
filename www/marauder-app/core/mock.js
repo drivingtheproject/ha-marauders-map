@@ -15,6 +15,7 @@
     this.todos = {};
     this.night = null;          // null = follow the real clock
     this.config = config;
+    this._dataSubs = {};
     this._seed();
   }
 
@@ -44,24 +45,40 @@
       });
       [['alex', 'Alex', 'home', 42], ['sam', 'Sam', 'not_home', 18], ['riya', 'Riya', 'home', 65], ['kabir', 'Kabir', 'School', 9]].forEach(function (p) {
         put(S('person.' + p[0], p[2], { friendly_name: p[1] }));
-        put(S('input_number.' + p[0] + '_points', p[3], { min: 0, max: 100000, step: 1, friendly_name: p[1] + ' points' }));
       });
-      put(S('calendar.family', 'off', { friendly_name: 'Family' }));
-      put(S('calendar.school', 'off', { friendly_name: 'School' }));
+      [['light.living_room', 'on'], ['light.kitchen', 'off'], ['light.dining', 'off'], ['switch.porch_light', 'off'],
+       ['binary_sensor.living_room_motion', 'off'], ['binary_sensor.kitchen_motion', 'off']].forEach(function (e) { put(S(e[0], e[1], { friendly_name: e[0].split('.')[1].replace(/_/g, ' ') })); });
+      put(S('sensor.living_room_temperature', 22.4, { unit_of_measurement: '°C' }));
+      put(S('sensor.living_room_humidity', 47, { unit_of_measurement: '%' }));
+      put(S('sensor.kitchen_temperature', 25.9, { unit_of_measurement: '°C' }));
+      put(S('sensor.kitchen_humidity', 68, { unit_of_measurement: '%' }));
+      [['family', 'Family (Google)'], ['school', 'School'], ['alex', 'Alex (Google)'], ['sam', 'Sam (Google)']].forEach(function (c) {
+        put(S('calendar.' + c[0], 'off', { friendly_name: c[1] }));
+      });
       var uid = 0;
       function items(arr, doneIdx) { return arr.map(function (s, i) { return { uid: 'u' + (++uid), summary: s, status: (doneIdx || []).indexOf(i) >= 0 ? 'completed' : 'needs_action' }; }); }
       var d2 = new Date(); d2.setDate(d2.getDate() + 2);
       self.todos = {
-        'todo.shopping_list': items(['Milk', 'Bread', 'Paneer', 'Bananas', 'Coriander', 'Washing-up liquid', 'Rice'], [6]),
-        'todo.tasks': items(['Book the boiler service', 'Return library books', 'Renew car insurance', 'Fix the garden gate'], [3]),
-        'todo.alex_chores': items(['Take the bins out (+3)', 'Water the plants (+2)', 'Cook dinner (+5)']),
-        'todo.sam_chores': items(['Vacuum the stairs (+4)', 'Walk to the post office (+2)']),
-        'todo.riya_chores': items(['Make your bed (+2)', 'Homework (+5)', 'Feed the fish (+1)', 'Tidy your desk (+3)'], [0]),
-        'todo.kabir_chores': items(['Brush teeth (+1)', 'Put toys away (+2)', 'Read for 20 minutes (+3)'])
+        'todo.shopping_list': items(['Milk', 'Bread', 'Paneer', 'Bananas', 'Coriander', 'Washing-up liquid', 'Rice', 'Eggs', 'Butter', 'Apples'], [6, 7, 8, 9]),
+        'todo.tasks': items(['Book the boiler service', 'Return library books', 'Renew car insurance', 'Fix the garden gate'], [3])
       };
       self.todos['todo.tasks'][0].due = d2.toISOString().slice(0, 10);
       Object.keys(self.todos).forEach(function (id) { put(S(id, self._open(id), { friendly_name: id })); });
       self._sun(true);
+    },
+
+    // saved demo data, or a demo family on first visit (?mock&reset starts over)
+    _data: function (key) {
+      if (/[?&]reset/.test(location.search)) localStorage.removeItem('mm.mock.' + key);
+      var v = localStorage.getItem('mm.mock.' + key);
+      if (v) return JSON.parse(v);
+      var demo = MM.demoData();
+      return key === 'marauder_app_config' ? demo.config : demo.activity;
+    },
+    _browse: function (id) {
+      if (/holidays$/.test(id)) return { children: [0, 1, 2, 3].map(function (i) { return { media_content_id: 'demo/holidays/' + i, media_class: 'image', title: ['Beach day', 'Mountain picnic', 'Lantern festival', 'Snowman'][i] + '.jpg' }; }) };
+      return { children: [{ media_content_id: id + 'holidays', media_class: 'directory', can_expand: true, title: 'Holidays' }]
+        .concat([0, 1, 2].map(function (i) { return { media_content_id: 'demo/home/' + i, media_class: 'image', title: ['Birthday cake', 'Garden', 'First day of school'][i] + '.jpg' }; })) };
     },
 
     _open: function (id) { return this.todos[id].filter(function (i) { return i.status !== 'completed'; }).length; },
@@ -118,11 +135,17 @@
 
     subscribe: function (msg, onEvent, onError) {
       var self = this;
+      if (/^frontend\/subscribe_(system|user)_data$/.test(msg.type)) {
+        (self._dataSubs[msg.key] = self._dataSubs[msg.key] || []).push(onEvent);
+        setTimeout(function () { onEvent({ value: self._data(msg.key) }); }, 50);
+        return;
+      }
       if (msg.type === 'todo/item/subscribe') {
         var id = msg.entity_id;
         if (!self.todos[id]) { setTimeout(function () { onError && onError(new Error('Entity not found')); }, 0); return; }
         (self._todoSubs[id] = self._todoSubs[id] || []).push(onEvent);
         if (self.status === 'connected') setTimeout(function () { self._pushTodo(id); }, 0);
+        return { close: function () { var a = self._todoSubs[id]; a.splice(a.indexOf(onEvent), 1); } };
       }
     },
 
@@ -134,6 +157,14 @@
             if (!self.todos[msg.entity_id]) return reject(new Error('Entity not found'));
             return resolve({ items: JSON.parse(JSON.stringify(self.todos[msg.entity_id])) });
           }
+          if (msg.type === 'auth/current_user') return resolve({ name: 'Demo', is_admin: true });
+          if (/^frontend\/set_(system|user)_data$/.test(msg.type)) {
+            try { localStorage.setItem('mm.mock.' + msg.key, JSON.stringify(msg.value)); } catch (e) { console.warn('demo storage full', e); }
+            (self._dataSubs[msg.key] || []).forEach(function (cb) { cb({ value: msg.value }); });
+            return resolve(null);
+          }
+          if (msg.type === 'media_source/browse_media') return resolve(self._browse(msg.media_content_id));
+          if (msg.type === 'media_source/resolve_media') return resolve({ url: MM.demoPhoto(msg.media_content_id), mime_type: 'image/jpeg' });
           if (msg.type === 'input_number/create') {
             var id = U.slug(msg.name);
             self.set('input_number.' + id, 0, { min: 0, max: msg.max, friendly_name: msg.name });
@@ -153,12 +184,18 @@
           if (domain === 'homeassistant' && service === 'toggle') {
             if (!st) return reject(new Error('Entity not found'));
             self.set(id, st.state === 'on' ? 'off' : 'on');
+          } else if (domain === 'calendar' && service === 'create_event') {
+            self._events = self._events || self._makeEvents();
+            var ev = { cal: id, summary: data.summary, location: data.location };
+            if (data.start_date) { ev.start = { date: data.start_date }; ev.end = { date: data.end_date }; }
+            else { ev.start = { dateTime: new Date(data.start_date_time.replace(' ', 'T')).toISOString() }; ev.end = { dateTime: new Date(data.end_date_time.replace(' ', 'T')).toISOString() }; }
+            self._events.push(ev);
           } else if (domain === 'input_number' && service === 'set_value') {
             self.set(id, data.value);
           } else if (domain === 'todo') {
             var list = self.todos[id];
             if (!list) return reject(new Error('Entity not found'));
-            if (service === 'add_item') list.push({ uid: 'n' + Date.now(), summary: data.item, status: 'needs_action' });
+            if (service === 'add_item') list.unshift({ uid: 'n' + Date.now(), summary: data.item, status: 'needs_action', description: data.description });
             if (service === 'update_item') list.forEach(function (i) { if (i.uid === data.item || i.summary === data.item) i.status = data.status; });
             if (service === 'remove_completed_items') self.todos[id] = list.filter(function (i) { return i.status !== 'completed'; });
             self._pushTodo(id);
@@ -168,27 +205,119 @@
       });
     },
 
+    // calendar events spread over a few weeks; "+ Event" adds to them
+    _events: null,
+    _makeEvents: function () {
+      var ev = [];
+      function at(off, h, m, len, title, cal, where) {
+        var d = new Date(); d.setDate(d.getDate() + off); d.setHours(h, m || 0, 0, 0);
+        ev.push({ cal: cal, summary: title, location: where, start: { dateTime: d.toISOString() }, end: { dateTime: new Date(+d + (len || 60) * 60000).toISOString() } });
+      }
+      function allDay(off, title, cal, days) {
+        var d = new Date(); d.setDate(d.getDate() + off); var e = new Date(d); e.setDate(e.getDate() + (days || 1));
+        ev.push({ cal: cal, summary: title, start: { date: MM.data.dayKey(d) }, end: { date: MM.data.dayKey(e) } });
+      }
+      for (var w = -14; w < 35; w += 7) {
+        at(w + 1, 17, 30, 45, 'Riya: swimming', 'calendar.family', 'Leisure centre');
+        at(w + 3, 16, 0, 60, 'Kabir: football', 'calendar.family', 'Park');
+        at(w + 5, 19, 0, 120, 'Family film night', 'calendar.family');
+        at(w + 2, 8, 30, 30, 'Sam: gym', 'calendar.sam');
+      }
+      at(0, 9, 0, 30, 'Alex: standup call', 'calendar.alex');
+      at(0, 12, 30, 60, 'Lunch with Priya', 'calendar.alex', 'Café Rouge');
+      at(0, 15, 40, 30, 'Riya: dentist', 'calendar.family');
+      at(0, 18, 0, 90, 'Diwali prep', 'calendar.family');
+      at(1, 10, 0, 120, 'Farmers market', 'calendar.family');
+      at(2, 18, 0, 90, 'Parents evening', 'calendar.school');
+      at(4, 7, 45, 60, 'Sam: flight to Delhi', 'calendar.sam');
+      allDay(1, 'Non-uniform day', 'calendar.school');
+      allDay(6, 'School trip: Science museum', 'calendar.school');
+      allDay(9, 'Grandma visiting', 'calendar.family', 4);
+      allDay(18, 'Half term', 'calendar.school', 5);
+      return ev;
+    },
     fetchJSON: function (path) {
-      var m = /^\/api\/calendars\/([^?]+)/.exec(path);
+      var m = /^\/api\/calendars\/([^?]+)\?start=([^&]+)&end=(.+)$/.exec(path);
       if (!m) return Promise.reject(new Error('not mocked: ' + path));
-      function at(dayOff, h, min) { var d = new Date(); d.setDate(d.getDate() + dayOff); d.setHours(h, min || 0, 0, 0); return { dateTime: d.toISOString() }; }
-      function allDay(dayOff) { var d = new Date(); d.setDate(d.getDate() + dayOff); return { date: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') }; }
-      var ev = m[1] === 'calendar.family' ? [
-        { summary: 'Swimming lesson', start: at(0, 17, 30), end: at(0, 18, 15), location: 'Leisure centre' },
-        { summary: 'Dinner with grandparents', start: at(0, 19, 30), end: at(0, 21) },
-        { summary: 'Farmers market', start: at(1, 9), end: at(1, 11) },
-        { summary: 'Diwali shopping', start: at(2, 11), end: at(2, 13), location: 'High street' },
-        { summary: 'Dentist: Riya', start: at(3, 15, 40), end: at(3, 16, 10) },
-        { summary: 'Bin day', start: allDay(4), end: allDay(5) }
-      ] : [
-        { summary: 'Non-uniform day', start: allDay(1), end: allDay(2) },
-        { summary: 'Parents evening', start: at(2, 18), end: at(2, 19, 30) },
-        { summary: 'School trip: Science museum', start: allDay(5), end: allDay(6) }
-      ];
-      return new Promise(function (r) { setTimeout(function () { r(ev); }, 200); });
+      this._events = this._events || this._makeEvents();
+      var id = m[1], s = new Date(decodeURIComponent(m[2])), e = new Date(decodeURIComponent(m[3]));
+      function d(x) { return x.dateTime ? new Date(x.dateTime) : new Date(x.date + 'T00:00'); }
+      var out = this._events.filter(function (x) { return x.cal === id && d(x.end) > s && d(x.start) < e; });
+      return new Promise(function (r) { setTimeout(function () { r(JSON.parse(JSON.stringify(out))); }, 150); });
     },
 
     resolveUrl: function (p) { return p; }
+  };
+
+  // ── demo family, tasks and a second floor ──
+  MM.demoData = function () {
+    var D = MM.data, today = D.dayKey();
+    var cfg = MM.seedConfig({});
+    var ids = { alex: 'm_alex', sam: 'm_sam', riya: 'm_riya', kabir: 'm_kabir' };
+    cfg.house.name = 'The Burrow on Elm Street';
+    cfg.members = [
+      { id: ids.alex, name: 'Alex', role: 'admin', person: 'person.alex', pin: D.hashPin('1234'), color: '#8d2a24', calendars: ['calendar.alex'] },
+      { id: ids.sam, name: 'Sam', role: 'parent', person: 'person.sam', pin: D.hashPin('1234'), color: '#1f4a7a', calendars: ['calendar.sam'] },
+      { id: ids.riya, name: 'Riya', role: 'kid', person: 'person.riya', color: '#2f6b2a', emoji: '🦄' },
+      { id: ids.kabir, name: 'Kabir', role: 'kid', person: 'person.kabir', color: '#8a5a12', emoji: '🦖' }
+    ];
+    function t(id, title, icon, pts, who, part, extra) { return Object.assign({ id: id, title: title, icon: icon, points: pts, assignees: who, part: part, repeat: { type: 'daily' } }, extra); }
+    cfg.tasks = [
+      t('t1', 'Make your bed', '🛏', 2, [ids.riya, ids.kabir], 'morning'),
+      t('t2', 'Brush teeth', '🪥', 1, [ids.riya, ids.kabir], 'morning'),
+      t('t3', 'Homework', '📚', 5, [ids.riya], 'afternoon', { repeat: { type: 'weekly', days: [1, 2, 3, 4, 5] } }),
+      t('t4', 'Feed the fish', '🐠', 2, [ids.kabir], 'any'),
+      t('t5', 'Set the table', '🍽', 3, [ids.riya, ids.kabir], 'evening'),
+      t('t6', 'Tidy your room', '🧸', 5, [ids.riya, ids.kabir], 'evening', { approval: true }),
+      t('t7', 'Read for 20 minutes', '📖', 3, [ids.kabir], 'evening'),
+      t('t8', 'Help wash the car', '🚗', 10, [ids.riya], 'any', { repeat: { type: 'once', date: today }, approval: true })
+    ];
+    cfg.floors.push({ id: 'ground', name: 'Ground Floor', image: MM.demoPlan(), width: 1200, height: 900, rooms: [
+      { id: 'living', name: 'Living Room', rect: [6, 8, 50, 46], lights: ['light.living_room'], motion: 'binary_sensor.living_room_motion', temperature: 'sensor.living_room_temperature', humidity: 'sensor.living_room_humidity' },
+      { id: 'kitchen', name: 'Kitchen', rect: [56, 8, 38, 46], lights: ['light.kitchen'], motion: 'binary_sensor.kitchen_motion', temperature: 'sensor.kitchen_temperature', humidity: 'sensor.kitchen_humidity' },
+      { id: 'dining', name: 'Dining', rect: [6, 54, 50, 38], lights: ['light.dining'] },
+      { id: 'entry', name: 'Entry', rect: [56, 54, 38, 38], lights: ['switch.porch_light'] }
+    ] });
+    cfg.settings.photoSource = 'demo/';
+    cfg.settings.familyCalendar = 'calendar.family';
+    var act = D.emptyActivity();
+    act.points[ids.riya] = 34; act.points[ids.kabir] = 12; act.points[ids.alex] = 0;
+    D.setStatus(act, today, 't1', ids.riya, { state: 'done', at: Date.now(), pts: 2 });
+    D.setStatus(act, today, 't2', ids.riya, { state: 'done', at: Date.now(), pts: 1 });
+    D.setStatus(act, today, 't2', ids.kabir, { state: 'done', at: Date.now(), pts: 1 });
+    for (var i = 1; i <= 4; i++) {          // a streak for Riya
+      var d = new Date(); d.setDate(d.getDate() - i); var k = D.dayKey(d);
+      D.tasksFor(cfg, act, ids.riya, k).forEach(function (tk) { D.setStatus(act, k, tk.id, ids.riya, { state: 'done', at: +d, pts: tk.points }); });
+    }
+    act.requests.push({ id: 'r1', member: ids.kabir, reward: cfg.rewards[0].id, name: cfg.rewards[0].name, cost: cfg.rewards[0].cost, at: Date.now() });
+    D.addLog(act, { who: 'Riya', what: 'finished “Make your bed” +2' });
+    D.addLog(act, { who: 'Kabir', what: 'asked for “' + cfg.rewards[0].name + '”' });
+    return { config: cfg, activity: act };
+  };
+
+  // an ink plan for the demo ground floor
+  MM.demoPlan = function () {
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900"><rect width="1200" height="900" fill="#efe0bd"/>' +
+      '<g fill="none" stroke="#2a1709" stroke-width="10"><rect x="72" y="72" width="1056" height="756"/><path d="M672 72V420M72 486H1128M672 486V828"/></g>' +
+      '<g fill="none" stroke="#2a1709" stroke-width="3" opacity=".7"><rect x="140" y="140" width="220" height="90" rx="12"/><rect x="420" y="300" width="160" height="90"/>' +
+      '<rect x="760" y="110" width="320" height="60"/><circle cx="900" cy="320" r="50"/><rect x="200" y="590" width="300" height="140" rx="20"/><path d="M800 700h200v80"/></g>' +
+      '<g fill="#2a1709" opacity=".35"><path d="M600 828a70 70 0 0 1 70-70v70z"/><path d="M672 420a66 66 0 0 1 66 66h-66z"/></g></svg>';
+    return 'data:image/svg+xml,' + encodeURIComponent(svg);
+  };
+
+  // made-up photos for the demo album
+  MM.demoPhoto = function (id) {
+    var n = (id.charCodeAt(id.length - 1) || 0) + id.length;
+    var hues = [[200, 40], [30, 200], [280, 330], [120, 60], [10, 50], [180, 260], [340, 20]];
+    var h = hues[n % hues.length];
+    var c = document.createElement('canvas'); c.width = 960; c.height = 640;
+    var g = c.getContext('2d');
+    var gr = g.createLinearGradient(0, 0, 960, 640);
+    gr.addColorStop(0, 'hsl(' + h[0] + ',60%,55%)'); gr.addColorStop(1, 'hsl(' + h[1] + ',65%,40%)');
+    g.fillStyle = gr; g.fillRect(0, 0, 960, 640);
+    g.fillStyle = 'rgba(255,255,255,.25)';
+    for (var i = 0; i < 9; i++) { g.beginPath(); g.arc((n * 97 + i * 131) % 960, (n * 53 + i * 89) % 640, 40 + (i * 23) % 90, 0, 7); g.fill(); }
+    return c.toDataURL('image/jpeg', 0.8);
   };
 
   // ── the demo control panel ──

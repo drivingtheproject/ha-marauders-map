@@ -20,76 +20,81 @@ layers (night map, sun/moon) are static images that only change every few minute
 
 ## Standalone app (made for the frame)
 
-`www/marauder-app/` is a small web app that talks to Home Assistant directly over its
-WebSocket API. State changes are pushed live, so there's no dashboard, no polling and no HACS.
-It is plain JavaScript and CSS (no framework, no build step) and runs on the frame's Chrome 106 WebView.
+`www/marauder-app/` is a family wall app that talks to Home Assistant directly over its WebSocket
+API. Changes arrive live, so there's no dashboard, no polling and no HACS. It's plain JavaScript and CSS
+with no framework and no build step, and it runs on the frame's Chrome 106 WebView at 1920×1080.
 
-It has pages you swipe between (or tap at the bottom), and returns to the map after 2 idle minutes:
+**Open it:** `http://192.168.68.122:8123/local/marauder-app/index.html` (use this as Fully's Start URL;
+phones and laptops can open the same address). The first time, press **Sign in with Home Assistant**.
+Use an HA **admin** login so every screen shares the same family data (see *Where things are kept*).
 
-| Page | Modules |
+**Try it without HA:** add `?mock` (add `&reset` to start the demo over). The demo PIN is `1234`.
+**Sign out or change server:** `?setup`. **Open the admin pages directly:** `?admin`.
+
+### What's in it
+
+| Page (default) | Modules |
 |---|---|
-| **The Map** | `marauders-map` (everything in the table above), `clock`, `family` (compact), `calendar` |
-| **Family** | `family` (who's home, points), `chores` (one to-do list per person, ticking earns points), `rewards` |
-| **Lists** | `todo` for your to-do list, `todo` for the shopping list, `calendar` (2 weeks) |
+| **The Map** | `marauders-map` (every floor, with tabs to switch), `clock`, `family` (small), `calendar` (small list) |
+| **Family** | `family` (progress ring, points and streak per person), `tasks` (today, by morning/afternoon/evening), `rewards` |
+| **Calendar** | `calendar`: day / week / month / list, a colour per person, filter chips, **+ Event** on the frame |
+| **Lists** | `todo` (to-do), `todo` (shopping, with "buy again" chips), `photos` (album slideshow) |
 
-**Open it:** `http://192.168.68.122:8123/local/marauder-app/index.html` (set this as Fully's Start URL).
-The first time, press **Sign in with Home Assistant** and log in. The app keeps its login in the
-browser and refreshes it by itself. You can paste a long-lived token instead. The token is never written
-to a file: anything in `config/www` can be read by anyone on your network without a password.
+Pages, layouts and which modules sit where are all changed in **🔑 → Pages**. A box can hold any number of modules.
 
-**Try it without HA:** add `?mock` to the address. You get pretend data and a ✦ Demo button
-(bottom left) to switch day/night, heat, cold, fog, motion and smoke.
+- **People and roles.** *Admins* change everything. *Parents* add and change kids, tasks, rewards, and
+  approve things. *Kids* tap their face to see their day and tick tasks. Grown-ups have a PIN; kids can
+  have one too (Settings → "Kids use their PIN"). PINs keep little hands out; the HA login is the real lock.
+- **Tasks** repeat every day, on chosen weekdays, or once (a one-off stays until it's done). Each has
+  points, a part of the day, and optionally "a grown-up must OK it". Ticking adds points straight away
+  (or after the OK); unticking takes them back. Streaks count days where everything was done.
+- **Rewards**: a kid picks one, a grown-up says yes with their PIN now or later from **Approvals**.
+  HA gets a `marauder_reward` event (and `marauder_task_done` for tasks) for your own automations.
+- **Shopping**: anyone can add on the Lists page; kids can also add from their own day sheet
+  (logged under their name). Ticked items come back as one-tap chips.
+- **Log**: every change, tick, approval and reward, with who and when (🔑 → Log).
+- **Floors**: the hand-drawn First Floor ships built in. Add more floors in 🔑 → Floors: upload a plan
+  (kept by HA's image store), drag to draw each room, then pick its lights, motion, temperature,
+  humidity and smoke sensors. Lights glow, fog/heat/frost and footprints work on every floor. The map
+  shows a dot on a floor's tab when someone is moving there, and follows them when nobody is touching the screen.
+- **Calendar and Google**: add HA's **Google Calendar** integration; its calendars appear here and
+  events added on the frame go to Google (and back). Give each person their own calendars on their
+  profile so their events show in their colour; otherwise a name in the title ("Riya: dentist") works.
+- **Photos**: a slideshow from an HA media folder (Media → Local media, or Immich/Google Photos
+  integrations). Settings → "Photo slideshow after N minutes" turns the frame into a photo frame when idle.
 
-**Sign out or change server:** add `?setup` to the address.
+### Where things are kept
 
-### Settings: `www/marauder-app/config.js`
+People, tasks, rewards, pages, floors, points and the log are saved **inside Home Assistant**
+(`frontend/set_system_data`, which ends up in `.storage` and in HA backups). Every screen signed in
+to the same HA sees the same thing. Writing needs an HA admin login; with a non-admin login the app
+falls back to that user's own storage. 🔑 → Settings → Backup shows everything as text you can copy.
 
-The installer creates it once from `config.example.js` and never overwrites it. It holds the pages,
-which modules go where, room → entity mapping for the map, thresholds (25 °C / 18 °C / 65 %), calendars,
-to-do lists and rewards. The HA template helpers in `packages/` are **not** needed by the app.
-After editing, reload the page (Fully: menu → Reload).
-
-### What to create in Home Assistant
-
-| For | Create | Default entity |
-|---|---|---|
-| Family | People (Settings → People). Every `person.*` shows up unless you list members in config | `person.<name>` |
-| Points | Nothing. On the Family page, tap a person with "Set up points" and the app creates the helper | `input_number.<name>_points` |
-| Chores | A **Local To-do** list per person called "<Name> chores". Put points in the name: `Make your bed (+5)` | `todo.<name>_chores` |
-| To-do | A Local To-do list called "Tasks" | `todo.tasks` |
-| Shopping | The Shopping List integration | `todo.shopping_list` |
-| Calendar | Any calendar integration (Google, Local, CalDAV). All `calendar.*` are shown unless you list some | |
-
-Chores are unticked again after midnight (`resetDaily`), and ticking earns points straight into the
-person's `input_number` (unticking takes them back). Rewards spend points. Each redemption fires a
-`marauder_reward` event (`member`, `reward`, `cost`) you can use in an automation, for example to
-send a phone notification. Tap a person on the Family page to give or take points by hand.
+`www/marauder-app/config.js` is only read once, for the HA address and house name before anything
+has been saved. Never put an access token in it: everything in `config/www` is readable without a login.
 
 ### Writing a module
 
-Drop a file in `www/marauder-app/modules/` and add `{ type: 'my-thing', area: 'side' }` to a page
-in `config.js`. The app loads `modules/<type>.js` by itself.
+Drop a file in `www/marauder-app/modules/` and it appears in **🔑 → Pages → Add a module**
+once listed in `MM.KNOWN_MODULES` (or load it by adding `{ type: 'my-thing' }` to a page).
 
 ```js
 MM.register('my-thing', {
-  create: function (el, cfg, ctx) {          // el: your box; cfg: your config entry
-    var t = MM.util.el('div', 'mm-title', cfg.title || 'Outside');
+  label: 'Outside temperature',
+  options: [{ key: 'entity', label: 'Sensor', type: 'entity', domain: 'sensor' }],  // the admin form
+  create: function (el, cfg, ctx) {
+    var t = MM.util.el('div', 'mm-clock-time');
     el.appendChild(t);
     function draw() { t.textContent = MM.util.fmtNum(ctx.state(cfg.entity)); }
     draw();
-    return {
-      update: function (changed) {           // entity IDs that just changed
-        if (changed.indexOf(cfg.entity) >= 0) draw();
-      }
-    };
+    return { update: function (changed) { if (changed.indexOf(cfg.entity) >= 0) draw(); } };
   }
 });
 ```
 
-`ctx` gives you `state(id)`, `states`, `call(domain, service, data, target)`, `conn.send({...})` for any
-WebSocket command, `conn.fetchJSON('/api/...')` for REST, `members()`, `toast(msg)` and
-`ask(title, text, choices)`. `MM.watchTodo(ctx, 'todo.x', cb)` gives live to-do items.
-Set `card: false` in the definition for a module without the parchment frame (like the map).
+`ctx` has `state(id)`, `states`, `call(domain, service, data, target)`, `conn.send({...})` for any WebSocket
+command, `conn.fetchJSON('/api/...')`, `store` (the shared family data; `store.edit(kind, fn, log)`),
+`onData(fn)`, `every(fn, ms)`, `toast`, `ask`. `MM.family` has people, avatars, rings and the PIN pad.
 
 ## Install (one command)
 
