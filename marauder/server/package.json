@@ -1,6 +1,6 @@
 {
   "name": "marauder-server",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "private": true,
   "description": "Serves the Marauder family app and keeps its data. No dependencies.",
   "main": "server.js",

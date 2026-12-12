@@ -1012,6 +1012,46 @@
       btn('Sign this screen in', 'ghost', function () { location.href = location.pathname + '?setup' + (MM.App.mock ? '&mock' : ''); }),
       btn('Sign this screen out', 'ghost small', function () { MM.Auth.clear(); MM.App._hassKey = null; MM.App.startHass(); S.redraw(); })));
     main.appendChild(el('p', 'ad-hint', 'Each screen signs in once (HA’s login page or a long-lived token). The sign-in stays in that browser.'));
+
+    // ── spells: scenes and scripts as buttons beside the map ──
+    main.appendChild(el('h2', null, '🪄 Spells'));
+    main.appendChild(el('p', 'ad-hint', 'Buttons beside the map that run a Home Assistant scene, script or automation. Casting one also tells HA (event “kinstead_spell”) and goes in the log.'));
+    var spells = JSON.parse(JSON.stringify((ctx.store.config.settings || {}).spells || []));
+    var NAMES = [['Lumos', '💡', 'lights on'], ['Nox', '🌑', 'lights off'], ['Muffliato', '🤫', 'quiet the house'], ['Alohomora', '🔓', 'unlock'],
+      ['Colloportus', '🔒', 'lock up'], ['Accio coffee', '☕', 'start the coffee'], ['Expecto Patronum', '🦌', 'security on'], ['Nox Maxima', '🛌', 'bedtime']];
+    var dl = el('datalist'); dl.id = 'ad-spell-names';
+    NAMES.forEach(function (n) { var o = el('option'); o.value = n[0]; o.label = n[1] + ' ' + n[2]; dl.appendChild(o); });
+    main.appendChild(dl);
+    var list = el('div');
+    main.appendChild(list);
+    var DOMAINS = ['scene', 'script', 'automation', 'button', 'input_button', 'input_boolean', 'switch', 'light'];
+    function drawSpells() {
+      list.textContent = '';
+      if (!spells.length) list.appendChild(el('p', 'ad-hint', 'No spells yet.'));
+      spells.forEach(function (sp, i) {
+        var icon = text(sp.icon || '✨', '✨'); icon.className = 'ad-small';
+        icon.oninput = function () { sp.icon = icon.value; };
+        var name = text(sp.name, 'Lumos'); name.setAttribute('list', 'ad-spell-names');
+        name.oninput = function () {
+          sp.name = name.value;
+          var hit = NAMES.filter(function (n) { return n[0].toLowerCase() === name.value.trim().toLowerCase(); })[0];
+          if (hit && (!sp.icon || sp.icon === '✨')) { sp.icon = hit[1]; icon.value = hit[1]; }
+        };
+        var ent = entitySelect(ctx, DOMAINS, sp.entity);
+        ent.onchange = ent.oninput = function () { sp.entity = ent.value.trim() || undefined; };
+        list.appendChild(row(icon, name, ent,
+          btn('↑', 'ghost small', function () { if (i) { spells.splice(i - 1, 0, spells.splice(i, 1)[0]); drawSpells(); } }),
+          btn('✕', 'ghost small danger', function () { spells.splice(i, 1); drawSpells(); })));
+      });
+    }
+    drawSpells();
+    main.appendChild(row(
+      btn('+ Add a spell', 'ghost small', function () { spells.push({ id: D.id(), name: '', icon: '✨' }); drawSpells(); }),
+      btn('Save spells', '', function () {
+        var ok = spells.filter(function (sp) { return String(sp.name || '').trim() && sp.entity; });
+        if (ok.length < spells.length) { MM.toast('Each spell needs a name and something to run'); return; }
+        S.save('changed the spells', function (c) { c.settings = Object.assign({}, c.settings, { spells: ok }); });
+      })));
   };
 
   // ── home: name, place, time zone, units, how dates look ──────────────────

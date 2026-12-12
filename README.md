@@ -54,6 +54,17 @@ Repositories → add this repo's URL → install **Kinstead**), or anywhere with
 | **Lists** | `todo` (to-do), `todo` (shopping, with "buy again" chips), `photos` (album slideshow) |
 | **Draw** | `drawing`: a finger-painting pad with inks, brush sizes, rubber and undo; **Keep it** saves the picture to the photo album under the artist's name |
 
+**The map comes alive.** When the Map page opens, a pen draws the house's walls with a slightly shaky line,
+the drawing seeps in behind it and *"I solemnly swear that I am up to no good"* writes itself along the bottom.
+Then the colours arrive and the candles pop in. Switching floors wipes the old one away with *"Mischief managed"*.
+✒ (top right) draws it again; a tap skips to the end. Turn it off per map with ⚙ "Ink the map in when it opens";
+screens set to "reduce motion" skip it. The ink pictures are made once from the painted plan by
+`marauder/tools/ink-trace.sh` (ImageMagick). Lamps are **candles**: a flickering flame when on, a snuffed wick
+when off, dashed with a ? when Home Assistant can't reach the light.
+**Spells** (🔑 → Home Assistant → 🪄 Spells): buttons beside the map that run a scene, script or automation, for
+example *Lumos* (lights on) or *Nox* (all off). Casting shows the spell's name with a golden ring and rising stars,
+sends HA the event `kinstead_spell` and goes in the log.
+
 Pages are listed in a **side menu** on the left: wide (icons and names) or compact (icons only), switched with « on each screen.
 
 - **Page designer.** Tap **✎ Design pages** in the side menu (grown-ups, PIN). The page you are on gets tools:

@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var MM = window.MM = window.MM || {};
-  var VERSION = MM.VERSION = '3.2.0';
+  var VERSION = MM.VERSION = '3.3.0';
   var modules = MM.modules = {};
 
   MM.register = function (type, def) { modules[type] = def; };
@@ -345,7 +345,9 @@
       App.currentId = App.visible && App.visible[i] ? App.visible[i].id : null;
       App.pages.forEach(function (p, pi) { p.classList.toggle('active', pi === i); });
       document.querySelectorAll('.mm-drawer .mm-navpage').forEach(function (b, bi) { b.classList.toggle('active', bi === i); });
-      App.instances.forEach(function (inst) { if (inst._page === i && inst.onShow) inst.onShow(); });
+      var entered = App._shownId !== App.currentId || App._shownAt !== i;
+      App._shownId = App.currentId; App._shownAt = i;
+      App.instances.forEach(function (inst) { if (inst._page === i && inst.onShow) inst.onShow(entered); });
     },
 
     // side drawer: wide (icon + name) or compact (icons only); each screen remembers its own choice

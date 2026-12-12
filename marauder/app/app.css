@@ -560,3 +560,48 @@ html[data-theme="bluey"] .mm-admin { background: #f3f9ff; }
 .ds-layout-grid { display: grid; gap: 4px; height: 64px; }
 .ds-layout-grid i { background: rgba(var(--ink-rgb), .25); border-radius: 4px; }
 .ds-layout small { font-size: 14px; }
+
+/* ═════════ the map's ink: draw-in, floor wipe, candles, spells ═════════ */
+.mmap-ink { position: absolute; inset: 0; z-index: 20; cursor: pointer; transition: opacity .9s ease; }
+.mmap-ink.done { opacity: 0; pointer-events: none; }
+.mmap-ink.leaving { animation: mmap-fadein .55s ease both; cursor: default; }
+.mmap-ink > img, .mmap-paper.plain, .mmap-pen { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mmap-paper.plain { background: radial-gradient(ellipse at 50% 45%, #f8e6c6, #e6c79c); }
+.mmap-etch { clip-path: inset(0 0 100% 0); animation: mmap-etch 2s ease-in-out .55s forwards; will-change: clip-path; }
+.mmap-pen { animation: mmap-penfade .6s ease 2.3s forwards; }
+.mmap-pen path { fill: none; stroke: #3a2213; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 1 1; stroke-dashoffset: 1; animation-name: mmap-pen; animation-timing-function: ease-out; animation-fill-mode: forwards; }
+.mmap-pen path.outer { stroke-width: 4.6; }
+.mmap-phrase { position: absolute; left: 0; right: 0; bottom: 4%; text-align: center; font-style: italic; font-size: 2.1em; color: #3a2213; pointer-events: none; white-space: nowrap; }
+.mmap-phrase.on-art { bottom: auto; top: 87.2%; }
+.mmap-phrase span { display: inline-block; padding: 0 .35em; clip-path: inset(0 100% 0 0); animation: mmap-write 1.9s linear .25s forwards; }
+.mmap-ink.leaving .mmap-phrase { top: 44%; bottom: auto; font-size: 3em; }
+.mmap-ink.leaving .mmap-phrase span { animation-duration: .9s; animation-delay: .1s; }
+@keyframes mmap-etch { to { clip-path: inset(0 0 0 0); } }
+@keyframes mmap-pen { to { stroke-dashoffset: 0; } }
+@keyframes mmap-penfade { to { opacity: .3; } }
+@keyframes mmap-write { to { clip-path: inset(0 0 0 0); } }
+@keyframes mmap-fadein { from { opacity: 0; } }
+.mmap.inking .mmap-tap { pointer-events: none; }
+.mmap.inked .mmap-tap { animation: mmap-pop .55s cubic-bezier(.3, 1.6, .5, 1) both; animation-delay: calc(var(--i, 0) * 70ms + .15s); }
+@keyframes mmap-pop { from { scale: .2; opacity: 0; } to { scale: 1; opacity: 1; } }
+.mmap-tab.mmap-again { font-style: normal; padding: 7px 13px; }
+
+.mmap-candle { padding: .35em; box-sizing: content-box; }
+
+.mmap-spells { position: absolute; left: 12px; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; max-width: 72%; }
+.mmap-spell { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 18px 6px 10px; border-radius: 26px; border: 1px solid var(--parch-edge);
+  background: rgba(var(--parch-rgb), .94); color: var(--ink); font: inherit; font-style: italic; font-size: 19px; box-shadow: 0 3px 10px rgba(0, 0, 0, .35); cursor: pointer; }
+.mmap-spell:active { transform: scale(.95); }
+.mmap-spell:disabled { opacity: .6; }
+.mmap-spell-icon { font-size: 24px; font-style: normal; }
+.mmap-cast { position: absolute; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; }
+.mmap-cast-ring { position: absolute; left: 50%; top: 50%; width: 40vmin; height: 40vmin; margin: -20vmin 0 0 -20vmin; border-radius: 50%;
+  border: 6px solid var(--gold); box-shadow: 0 0 40px var(--gold), inset 0 0 40px var(--gold); animation: mmap-ring 1.4s ease-out forwards; }
+.mmap-cast-star { position: absolute; bottom: 10%; color: var(--gold); font-style: normal; text-shadow: 0 0 8px #fff3b0; animation: mmap-rise 1.8s ease-out both; }
+.mmap-cast-banner { position: absolute; left: 0; right: 0; top: 40%; text-align: center; animation: mmap-banner 2.6s ease both; }
+.mmap-cast-banner span { display: inline-block; padding: 12px 40px; border-radius: 6px; background: var(--wax); color: var(--on-wax); font-size: 46px; font-style: italic; box-shadow: 0 8px 30px rgba(0, 0, 0, .5); }
+@keyframes mmap-ring { from { transform: scale(.2); opacity: 1; } to { transform: scale(2.2); opacity: 0; } }
+@keyframes mmap-rise { from { transform: translateY(0) scale(.6); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(-60vh) scale(1.2) rotate(40deg); opacity: 0; } }
+@keyframes mmap-banner { 0% { opacity: 0; transform: scale(.6); } 15% { opacity: 1; transform: scale(1.06); } 25% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mmap-cast-star, .mmap-cast-ring { display: none; } }
