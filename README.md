@@ -123,6 +123,10 @@ With the Marauder theme, a home with no name of its own is called **MARAUDEROS**
   its space; switch that off in the page designer to keep its shape. The map opens on the Ground Floor. In the
   page designer (or 🔑 → Pages) each map card can show **all floors** with buttons, **only one floor** (put two
   cards side by side for your own layout), or **every floor at once**, side by side or one above the other. Entities named `replace_me_…` are placeholders: pick the real ones in 🔑 → Floors → Ground Floor.
+  **✎ Edit the map** (beside the floor buttons, grown-ups only): drag any light, motion trail, smoke alarm or
+  temperature reading to where it really is, tap one to change its entity or take it off the map, and **＋ Add**
+  your own lights, switches, motion, smoke, door, temperature, humidity or any other sensor; then 💾 Save. Every
+  entity box (here and in 🔑) is searchable, with a filter by kind.
   Add more floors there too: upload a plan, drag to draw each room, then pick its lights, motion,
   temperature, humidity and smoke sensors.
 - **Bluey theme floors**: with the Bluey theme (🔑 → PIN & theme) both built-in floors switch to their own sunny

@@ -356,6 +356,19 @@
   document.addEventListener('touchstart', function () { touched = Date.now(); }, { passive: true });
   document.addEventListener('mousedown', function () { touched = Date.now(); });
 
+  // things the family can add to a floor themselves (✎ on the map → ＋ Add)
+  var XKINDS = {
+    light: { label: '💡 Light', icon: '💡', domains: ['light', 'switch', 'input_boolean'] },
+    switch: { label: '🔌 Switch or plug', icon: '🔌', domains: ['switch', 'input_boolean', 'fan', 'light'] },
+    motion: { label: '👣 Motion sensor', icon: '👣', domains: ['binary_sensor'] },
+    smoke: { label: '🔥 Smoke or gas alarm', icon: '🔥', domains: ['binary_sensor'] },
+    door: { label: '🚪 Door or window', icon: '🚪', domains: ['binary_sensor', 'cover', 'lock'] },
+    temperature: { label: '🌡 Temperature', icon: '🌡', domains: ['sensor', 'climate'] },
+    humidity: { label: '💧 Humidity', icon: '💧', domains: ['sensor'] },
+    sensor: { label: '📟 Any other sensor', icon: '📟', domains: ['sensor', 'binary_sensor', 'input_number', 'input_select', 'weather', 'media_player', 'climate', 'vacuum', 'person', 'device_tracker'] }
+  };
+  PH.MAP_XKINDS = XKINDS;
+
   PH.register('marauders-map', {
     card: false,
     label: 'Marauder’s Map',
@@ -368,7 +381,8 @@
       { key: 'stretch', label: 'Stretch the map to fill its space (off: keep its shape)', type: 'bool', default: true },
       { key: 'followMotion', label: 'Switch to the floor where someone moves', type: 'bool', default: true },
       { key: 'intro', label: 'Ink the map in when it opens', type: 'bool', default: true },
-      { key: 'spells', label: 'Show the spells (🔑 → Spells)', type: 'bool', default: true }
+      { key: 'spells', label: 'Show the spells (🔑 → Spells)', type: 'bool', default: true },
+      { key: 'editable', label: 'Show the ✎ button (grown-ups move and add sensors on the map)', type: 'bool', default: true }
     ],
     create: function (el, cfg, ctx) {
       var base = cfg.assets || 'map/';
@@ -389,6 +403,7 @@
       // one chosen floor, or all of them with buttons
       var floors = cfg.floor ? allFloors.filter(function (f) { return f.id === cfg.floor; }) : allFloors;
       if (!floors.length) floors = allFloors;
+      var movers = {}, extras = [], editing = false, draft = null, editBar = null, panelEl = null;
       var seq = 0, cur = null, R = {}, map, sky, stars, owl, watch = {}, doors = [], devices = [];
       var intro = cfg.intro !== false && !reducedMotion();
       var inkT = [];
@@ -812,8 +827,269 @@
       window.addEventListener('resize', fit);
 
       // icons follow the theme (candles + footprints, or ceiling lights + paw prints) unless the family chose one
+      // ── places: where a thing sits (the family can drag it), and the things they added themselves ──
+      function pos(key, def) { var p = cur && cur.place && cur.place[key]; return p && p.length === 2 ? p : def; }
+      function mover(key, p, els, info) {
+        movers[key] = { key: key, x: p[0], y: p[1], els: els, info: info || {} };
+        els.forEach(function (e) { e[0].setAttribute('data-mv', key); });
+      }
+      function moveTo(mv, x, y) {
+        mv.x = x; mv.y = y;
+        mv.els.forEach(function (e) { e[0].style.left = (x + e[1]) + '%'; e[0].style.top = (y + e[2]) + '%'; });
+      }
+      function chip(x, y, icon, cls) {
+        var c = U.el('div', 'mmap-xchip mmap-tap' + (cls ? ' ' + cls : ''));
+        c.style.left = x + '%'; c.style.top = y + '%';
+        c.appendChild(U.el('i', null, icon));
+        c._v = U.el('span', null, '');
+        c.appendChild(c._v);
+        map.appendChild(c);
+        return c;
+      }
+      function buildExtras(floor) {
+        (floor.extras || []).forEach(function (x) {
+          var K = XKINDS[x.kind] || XKINDS.sensor, p = pos('x:' + x.id, [x.x, x.y]), o = { x: x, K: K }, e;
+          if (x.kind === 'light') {
+            o.shape = PH.lightShape(x.icon, x.entity);
+            e = img(PH.mapIconFile('light', o.shape, 'unknown'), p[0], p[1], 3.4, 'mmap-tap mmap-candle lamp-' + o.shape);
+          } else if (x.kind === 'motion') {
+            o.pre = PH.mapIconShape('motion', x.icon) === 'paws' ? 'bluey-trail-' : 'trail-';
+            e = img(null, p[0], p[1], 2.6, 'mmap-trail');
+            e.style.transform = 'translate(-50%,-50%) rotate(' + (+x.rotate || 0) + 'deg)';
+          } else if (x.kind === 'smoke') {
+            o.shape = PH.mapIconShape('smoke', x.icon);
+            e = img(PH.mapIconFile('smoke', o.shape, 'unknown'), p[0], p[1], 3.0, 'mmap-tap');
+          } else e = chip(p[0], p[1], K.icon, 'x-' + x.kind);
+          o.el = e;
+          mover('x:' + x.id, p, [[e, 0, 0]], { extra: x, name: x.name || K.label });
+          e.addEventListener('click', function () {
+            if (editing) return;
+            if (x.kind === 'light' || x.kind === 'switch') {
+              if (!ctx.state(x.entity)) { ctx.toast((x.entity || 'This') + ' is not in Home Assistant'); return; }
+              ctx.call('homeassistant', 'toggle', {}, { entity_id: x.entity });
+            } else tellState(x.name || U.name(ctx.state(x.entity), x.entity), x.entity, function (st) { return 'is ' + fmtState(st); });
+          });
+          extras.push(o);
+        });
+      }
+      function fmtState(st) {
+        var u = (st.attributes || {}).unit_of_measurement;
+        return isNaN(parseFloat(st.state)) ? String(st.state).replace(/_/g, ' ') : U.fmtNum(st);
+      }
+      function updateExtra(o) {
+        var x = o.x, st = ctx.state(x.entity), miss = U.missing(st), isOn = !miss && /^(on|open|unlocked|opening|home|playing)$/.test(st.state);
+        if (x.kind === 'light') { set(o.el, PH.mapIconFile('light', o.shape, miss ? 'unknown' : isOn ? 'on' : 'off')); o.el.classList.toggle('lit', isOn); }
+        else if (x.kind === 'smoke') set(o.el, PH.mapIconFile('smoke', o.shape, miss ? 'unknown' : isOn ? 'alarm' : 'ok'));
+        else if (x.kind === 'motion') {
+          if (isOn && !o.walking) { set(o.el, o.pre + 'straight-walk.svg?x' + x.id + '-' + (++seq)); o.walking = true; }
+          else if (!isOn && o.walking) {
+            o.walking = false; set(o.el, o.pre + 'straight-fade.svg?x' + x.id + '-' + (++seq));
+            clearTimeout(o.fadeT); o.fadeT = setTimeout(function () { if (!o.walking && !editing) set(o.el, null); }, 8000);
+          }
+        } else {
+          o.el.classList.toggle('on', isOn); o.el.classList.toggle('unknown', miss);
+          o.el._v.textContent = miss ? '—' : x.kind === 'switch' || x.kind === 'door' ? '' : x.kind === 'temperature' ? U.fmtNum(st, 1) : x.kind === 'humidity' ? U.fmtNum(st, 0) : fmtState(st);
+        }
+        o.el.title = (x.name || U.name(st, x.entity || '')) + (miss ? '' : ': ' + fmtState(st));
+      }
+
+      // ── ✎ editing the map: drag things, tap one to change or delete it, ＋ to add, then Save ──
+      var editBase = null;
+      function adminReady() { return PH.Admin ? Promise.resolve() : PH.loadScript('core/admin.js?v=' + PH.VERSION); }
+      function clone(o) { return JSON.parse(JSON.stringify(o || {})); }
+      function editEnter() {
+        PH.family.grownUp(ctx, 'Grown-ups change the map').then(function (m) {
+          if (!m) return;
+          return adminReady().then(function () {
+            editBase = cur; editing = true;
+            draft = { place: clone(cur.place), extras: clone(cur.extras || []), rooms: {} };
+            if (!Array.isArray(draft.extras)) draft.extras = [];
+            editStart();
+          });
+        });
+      }
+      function preview() {
+        var f = Object.assign({}, editBase, { place: draft.place, extras: draft.extras });
+        if (Object.keys(draft.rooms).length) f.rooms = Object.assign({}, editBase.rooms, draft.rooms);
+        closePanel();
+        build(f);
+      }
+      function editStart() {
+        map.classList.add('editing');
+        map.addEventListener('click', function (e) { if (editing) { e.stopPropagation(); e.preventDefault(); } }, true);
+        // motion trails are invisible until someone moves: show them while editing so they can be moved
+        Object.keys(movers).forEach(function (k) {
+          var mv = movers[k], e = mv.els[0][0];
+          if (e.classList.contains('mmap-trail') && !e.getAttribute('src')) {
+            var rr = mv.info.room ? R[mv.info.room] : null;
+            set(e, (rr ? rr.trailPre + rr.trailKind : (mv.info.extra && PH.mapIconShape('motion', mv.info.extra.icon) === 'paws' ? 'bluey-trail-' : 'trail-') + 'straight') + '-walk.svg?edit-' + k);
+          }
+        });
+        spellBar.style.display = 'none';
+        tabs.style.display = 'none';
+        if (editBar) editBar.remove();
+        editBar = U.el('div', 'mmap-editbar');
+        editBar.appendChild(U.el('span', 'mmap-edithint', '✎ ' + cur.name + ': drag to move · tap to change'));
+        var add = U.el('button', 'mmap-tab', '＋ Add'); add.onclick = addPanel;
+        var save = U.el('button', 'mmap-tab on', '💾 Save'); save.onclick = editSave;
+        var cancel = U.el('button', 'mmap-tab', 'Cancel'); cancel.onclick = editCancel;
+        editBar.appendChild(add); editBar.appendChild(save); editBar.appendChild(cancel);
+        bar.appendChild(editBar);
+      }
+      function editEnd() {
+        editing = false; draft = null; closePanel();
+        if (editBar) { editBar.remove(); editBar = null; }
+        tabs.style.display = '';
+        drawSpells();
+      }
+      function editCancel() { var f = editBase; editEnd(); build(f); }
+      function editSave() {
+        var id = editBase.id, d = draft;
+        editEnd();
+        // the floors are kept in the settings from now on (the built-in ones too), like 🔑 → Floors does
+        ctx.store.edit('config', function (c) {
+          c.floors = clone(PH.mapFloors(c)); c.floorsV = 2;
+          var f = c.floors.filter(function (x) { return x.id === id; })[0];
+          if (!f) return;
+          f.place = d.place; f.extras = d.extras;
+          if (Object.keys(d.rooms).length) f.rooms = Object.assign({}, f.rooms, d.rooms);
+        });
+        ctx.toast('Map saved');
+      }
+      // dragging
+      stage.addEventListener('pointerdown', function (e) {
+        if (!editing || !map) return;
+        var t = e.target.closest ? e.target.closest('[data-mv]') : null;
+        if (!t || !map.contains(t)) { if (!e.target.closest('.mmap-editpanel')) closePanel(); return; }
+        var mv = movers[t.getAttribute('data-mv')];
+        if (!mv) return;
+        e.preventDefault();
+        var rect = map.getBoundingClientRect(), sx = e.clientX, sy = e.clientY, px = mv.x, py = mv.y, moved = false;
+        t.classList.add('dragging');
+        function move(ev) {
+          var dx = ev.clientX - sx, dy = ev.clientY - sy;
+          if (!moved && Math.abs(dx) + Math.abs(dy) < 6) return;
+          moved = true;
+          moveTo(mv, Math.max(0, Math.min(100, px + dx / rect.width * 100)), Math.max(0, Math.min(100, py + dy / rect.height * 100)));
+        }
+        function up() {
+          window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+          t.classList.remove('dragging');
+          if (moved) draft.place[mv.key] = [+mv.x.toFixed(2), +mv.y.toFixed(2)];
+          else openPanel(mv);
+        }
+        window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+      });
+      function closePanel() { if (panelEl) { panelEl.remove(); panelEl = null; } }
+      function editPanel(title) {
+        closePanel();
+        panelEl = U.el('div', 'mmap-editpanel');
+        var h = U.el('div', 'ep-head');
+        h.appendChild(U.el('b', null, title));
+        var x = U.el('button', 'ep-x', '✕'); x.type = 'button'; x.onclick = closePanel;
+        h.appendChild(x);
+        panelEl.appendChild(h);
+        el.appendChild(panelEl);
+        return panelEl;
+      }
+      function pField(p, label, input) { var f = U.el('label', 'ep-field'); f.appendChild(U.el('span', null, label)); f.appendChild(input); p.appendChild(f); return input; }
+      function pButtons(p, list) {
+        var r = U.el('div', 'ep-btns');
+        list.forEach(function (b) { if (!b) return; var e = U.el('button', 'ph-btn ' + (b[2] || ''), b[0]); e.type = 'button'; e.onclick = b[1]; r.appendChild(e); });
+        p.appendChild(r);
+      }
+      function roomCfg(k) { return draft.rooms[k] || (draft.rooms[k] = clone(R[k].cfg)); }
+      function openPanel(mv) {
+        var info = mv.info, p = editPanel(info.name || 'Thing');
+        var reset = draft.place[mv.key] || (editBase.place || {})[mv.key] ? ['↺ Back to its place', function () { delete draft.place[mv.key]; preview(); }, 'ghost'] : null;
+        if (info.extra) {
+          var x = info.extra, K = XKINDS[x.kind] || XKINDS.sensor;
+          p.appendChild(U.el('p', 'ep-kind', K.label));
+          var ent = pField(p, 'Entity', PH.Admin.entityPicker(ctx, K.domains, x.entity));
+          var nm = U.el('input'); nm.type = 'text'; nm.value = x.name || ''; nm.placeholder = 'Name (empty = from Home Assistant)';
+          pField(p, 'Name', nm);
+          var ic = null;
+          if (PH.MAP_ICONS && PH.MAP_ICONS[x.kind]) ic = pField(p, 'Icon', PH.Admin.iconChoice(x.kind, x.icon, function () { return ent.value; }));
+          if (x.kind === 'motion') { var rot = U.el('input'); rot.type = 'number'; rot.step = 15; rot.value = +x.rotate || 0; pField(p, 'Walk direction (degrees)', rot); }
+          pButtons(p, [
+            ['✓ Done', function () {
+              var it = draft.extras.filter(function (q) { return q.id === x.id; })[0];
+              if (it) { it.entity = ent.value.trim() || undefined; it.name = nm.value.trim() || undefined; if (ic) it.icon = ic.value; if (rot) it.rotate = +rot.value || 0; }
+              preview();
+            }],
+            reset,
+            ['🗑 Delete', function () {
+              draft.extras = draft.extras.filter(function (q) { return q.id !== x.id; });
+              delete draft.place['x:' + x.id]; preview();
+            }, 'ghost danger']
+          ]);
+          return;
+        }
+        // something that belongs to a room: its entity can be changed or taken off the map
+        var c = roomCfg(info.room), fields = [];
+        if (info.what === 'light') fields.push(['Light', ['light', 'switch', 'input_boolean'], (c.lights || [])[info.index], function (v) { c.lights[info.index] = v; }]);
+        if (info.what === 'motion') fields.push(['Motion sensor', ['binary_sensor'], c.motion, function (v) { c.motion = v; }]);
+        if (info.what === 'smoke') fields.push(['Smoke alarm', ['binary_sensor'], c.smoke, function (v) { c.smoke = v; }]);
+        if (info.what === 'climate') {
+          fields.push(['Temperature', ['sensor'], c.temperature, function (v) { c.temperature = v; }]);
+          fields.push(['Humidity', ['sensor'], c.humidity, function (v) { c.humidity = v; }]);
+        }
+        var inputs = fields.map(function (f) { return pField(p, f[0], PH.Admin.entityPicker(ctx, f[1], f[2])); });
+        pButtons(p, [
+          ['✓ Done', function () {
+            fields.forEach(function (f, i) { var v = inputs[i].value.trim(); if (v) f[3](v); });
+            preview();
+          }],
+          reset,
+          ['🗑 Take off the map', function () {
+            if (info.what === 'light') {
+              var n = (c.lights || []).length;
+              c.lights.splice(info.index, 1);
+              if (c.icons && c.icons.lights) c.icons.lights.splice(info.index, 1);
+              // the lights after it move up one: so do their places
+              for (var j = info.index; j < n; j++) {
+                var a = 'lamp:' + info.room + ':' + j, b = 'lamp:' + info.room + ':' + (j + 1);
+                if (draft.place[b]) draft.place[a] = draft.place[b]; else delete draft.place[a];
+              }
+              delete draft.place['lamp:' + info.room + ':' + (n - 1)];
+            }
+            if (info.what === 'motion') c.motion = undefined;
+            if (info.what === 'smoke') c.smoke = undefined;
+            if (info.what === 'climate') { c.temperature = undefined; c.humidity = undefined; }
+            preview();
+          }, 'ghost danger']
+        ]);
+      }
+      function addPanel() {
+        var p = editPanel('＋ Add to ' + cur.name);
+        var kind = U.el('select');
+        Object.keys(XKINDS).forEach(function (k) { var o = U.el('option', null, XKINDS[k].label); o.value = k; kind.appendChild(o); });
+        pField(p, 'What', kind);
+        var holder = U.el('div');
+        p.appendChild(holder);
+        var ent, nm = U.el('input'); nm.type = 'text'; nm.placeholder = 'Name (empty = from Home Assistant)';
+        function picker() {
+          holder.textContent = '';
+          ent = pField(holder, 'Entity', PH.Admin.entityPicker(ctx, XKINDS[kind.value].domains, ''));
+        }
+        kind.onchange = picker; picker();
+        pField(p, 'Name', nm);
+        pButtons(p, [['＋ Put it on the map', function () {
+          if (!ent.value.trim()) { ctx.toast('Pick the entity first'); return; }
+          // it lands in the middle of what is showing; drag it to its place
+          var mr = map.getBoundingClientRect(), sr = stage.getBoundingClientRect();
+          var cx = ((sr.left + sr.width / 2) - mr.left) / mr.width * 100, cy = ((sr.top + sr.height / 2) - mr.top) / mr.height * 100;
+          draft.extras.push({ id: Date.now().toString(36), kind: kind.value, entity: ent.value.trim(), name: nm.value.trim() || undefined,
+            x: +cx.toFixed(2), y: +cy.toFixed(2) });
+          preview();
+          ctx.toast('Added: drag it to its place, then Save');
+        }]]);
+      }
+
       function build(floor) {
         cur = floor;
+        if (!cfg.floor) PH._mapFloorNow = floor.id;    // a re-draw (after saving the map) comes back to this floor
+        movers = {}; extras = [];
         var art = artOf(floor);
         stage.textContent = '';
         map = U.el('div', 'mmap' + (art ? ' is-art art-' + floor.builtin + (art.theme ? ' theme-' + art.theme : '') : ' is-plain'));
@@ -868,17 +1144,20 @@
           var ms = PH.mapIconShape('motion', (r.cfg.icons || {}).motion);
           if (ms === 'none') return;
           r.trailPre = ms === 'paws' ? 'bluey-trail-' : 'trail-';
-          r.trail = img(null, t.at[0], t.at[1], t.width || 3.2, 'mmap-trail');
+          var tp = pos('trail:' + k, t.at);
+          r.trail = img(null, tp[0], tp[1], t.width || 3.2, 'mmap-trail');
+          mover('trail:' + k, tp, [[r.trail, 0, 0]], { room: k, what: 'motion', name: (r.name || k) + ' motion' });
           r.trail.style.transform = 'translate(-50%,-50%) rotate(' + (t.rotate || 0) + 'deg)';
         });
         keys.forEach(function (k) {
           var r = R[k];
           if (r.name && r.g.label) { var nm = label(r.g.label[0], r.g.label[1]); nm.className = 'mmap-room'; nm.textContent = r.name; }
           r.lamps = (r.cfg.lights || []).map(function (id, i) {
-            var p = r.g.lamps[i] || r.g.lamps[0];
+            var p = pos('lamp:' + k + ':' + i, r.g.lamps[i] || r.g.lamps[0]);
             var shape = PH.lightShape(((r.cfg.icons || {}).lights || [])[i], id, (r.g.lampIcons || {})[i]);
             var l = img(PH.mapIconFile('light', shape, 'unknown'), p[0], p[1], shape === 'candle' || shape === 'bulb' ? 3.2 : 3.6, 'mmap-tap mmap-candle lamp-' + shape);
             l._shape = shape;
+            mover('lamp:' + k + ':' + i, p, [[l, 0, 0]], { room: k, what: 'light', index: i, name: (r.name || k) + ' light ' + (i + 1) });
             l.onclick = function () {
               if (!ctx.state(id)) { ctx.toast(id + ' is not in Home Assistant'); return; }
               l.classList.add('pressed'); setTimeout(function () { l.classList.remove('pressed'); }, 300);
@@ -887,22 +1166,28 @@
             return l;
           });
           if (r.cfg.smoke && r.g.smoke) {
-            r.smoke = img('smoke-unknown.svg', r.g.smoke[0], r.g.smoke[1], 3.0);
+            var sp = pos('smoke:' + k, r.g.smoke);
+            r.smoke = img('smoke-unknown.svg', sp[0], sp[1], 3.0);
+            mover('smoke:' + k, sp, [[r.smoke, 0, 0]], { room: k, what: 'smoke', name: (r.name || k) + ' smoke alarm' });
             r.smokeShape = PH.mapIconShape('smoke', (r.cfg.icons || {}).smoke);
           }
           var rd = r.g.readings;
           if (rd && (r.cfg.temperature || r.cfg.humidity)) {
-            img('thermo.svg', rd[0], rd[1], 1.2);
+            rd = pos('read:' + k, rd);
+            var th1 = img('thermo.svg', rd[0], rd[1], 1.2);
             r.tLabel = label(rd[0] + 0.9, rd[1]);
-            img('drop.svg', rd[0], rd[1] + 3.8, 1.2);
+            var dr1 = img('drop.svg', rd[0], rd[1] + 3.8, 1.2);
             r.hLabel = label(rd[0] + 0.9, rd[1] + 3.8);
+            mover('read:' + k, rd, [[th1, 0, 0], [r.tLabel, 0.9, 0], [dr1, 0, 3.8], [r.hLabel, 0.9, 3.8]], { room: k, what: 'climate', name: (r.name || k) + ' temperature & humidity' });
           }
         });
         buildDoors(floor, art);
         buildDevices(floor, art);
         buildShutters(floor, art);
+        buildExtras(floor);
         owl = full(null, 'mmap-owl');
         watch = { 'sun.sun': ['_sky'] };
+        extras.forEach(function (o) { if (o.x.entity) (watch[o.x.entity] = watch[o.x.entity] || []).push('_x:' + o.x.id); });
         doors.concat(devices).concat(sunlit ? sunlit.wins : []).forEach(function (d) { if (d.id) (watch[d.id] = watch[d.id] || []).push('_things'); });
         devices.forEach(function (d) {
           if (d.power) (watch[d.power] = watch[d.power] || []).push('_things');
@@ -917,8 +1202,10 @@
         updateSky();
         keys.forEach(updateRoom);
         updateThings();
+        extras.forEach(updateExtra);
         paintTabs();
         fit();
+        if (editing) editStart();
       }
 
       // ── the ink: a pen draws the walls, the drawing seeps in behind it, then the colours ──
@@ -1148,7 +1435,13 @@
           b.onclick = function () { if (f !== cur) goFloor(f); };
           tabs.appendChild(b);
         });
-        if (intro) {
+        if (!editing && cfg.editable !== false) {
+          var ed = U.el('button', 'mmap-tab mmap-editbtn', '✎');
+          ed.title = 'Move, add or change the sensors on this floor (grown-ups)';
+          ed.onclick = editEnter;
+          tabs.appendChild(ed);
+        }
+        if (intro && !editing) {
           var again = U.el('button', 'mmap-tab mmap-again', '✒');
           again.title = 'Draw it again';
           again.onclick = play;
@@ -1157,7 +1450,7 @@
       }
 
       // the map opens on the Ground Floor (the family's choice), or the only floor it shows
-      build(floors.filter(function (f) { return f.builtin === 'ground-floor'; })[0] || floors[0]);
+      build(floors.filter(function (f) { return f.id === PH._mapFloorNow; })[0] || floors.filter(function (f) { return f.builtin === 'ground-floor'; })[0] || floors[0]);
       // once a minute: the sky, and every room again (a safety net, so nothing stays drawn after its sensor changed)
       ctx.every(function () { if (map) { updateSky(); Object.keys(R).forEach(updateRoom); } }, 60000);
 
@@ -1182,11 +1475,15 @@
             (watch[id] || []).forEach(function (k) { todo[k] = 1; });
             if (!watch[id] && /^binary_sensor\./.test(id)) other = true;
           });
-          Object.keys(todo).forEach(function (k) { if (k === '_sky') updateSky(); else if (k === '_things') updateThings(); else updateRoom(k); });
+          Object.keys(todo).forEach(function (k) {
+            if (k === '_sky') updateSky(); else if (k === '_things') updateThings();
+            else if (k.indexOf('_x:') === 0) extras.forEach(function (o) { if ('_x:' + o.x.id === k) updateExtra(o); });
+            else updateRoom(k);
+          });
           if (floors.length > 1 && (other || Object.keys(todo).length)) {
             paintTabs();
             // someone started moving on another floor: go there if nobody is using the screen
-            if (cfg.followMotion !== false && Date.now() - touched > 60000) {
+            if (cfg.followMotion !== false && !editing && Date.now() - touched > 60000) {
               // (not when the same sensor is also on this floor: then the movement is already shown here)
               var started = function (fl) { return floorEntities(fl, 'motion').some(function (id) { return changed.indexOf(id) >= 0 && on(id); }); };
               var f = started(cur) ? null : floors.filter(function (fl) { return fl !== cur && started(fl); })[0];
@@ -1197,7 +1494,7 @@
         // entered = the page was just opened (not just re-drawn): ink the map in
         onShow: function (entered) {
           fit();
-          if (entered && Date.now() - lastInk > 4000) play();
+          if (entered && !editing && Date.now() - lastInk > 4000) play();
         },
         destroy: function () { if (panel) panel.close(); devices.forEach(function (o) { if (o.anim) o.anim.cancel(); }); clearInk(); if (ro) ro.disconnect(); window.removeEventListener('resize', fit); }
       };
