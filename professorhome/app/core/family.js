@@ -10,7 +10,7 @@
   // people from the store, with presence and picture from their HA person (if linked)
   F.members = function (ctx, filter) {
     var cfg = ctx.store.config, act = ctx.store.activity;
-    return (cfg.members || []).filter(function (m) {
+    return D.members(cfg).filter(function (m) {
       if (!filter || filter === 'all') return true;
       if (filter === 'kids') return m.role === 'kid';
       if (filter === 'grown-ups') return m.role !== 'kid';
@@ -123,10 +123,10 @@
   F.session = null;
   F.grownUp = function (ctx, title, needAdmin) {
     var s = F.session;
-    if (s && s.until > Date.now() && (!needAdmin || s.member.role === 'admin')) { s.until = Date.now() + 5 * 60000; return Promise.resolve(s.member); }
-    var who = F.members(ctx).filter(function (m) { return needAdmin ? m.role === 'admin' : D.canManage(m); });
+    if (s && s.until > Date.now() && (!needAdmin || D.canManage(s.member))) { s.until = Date.now() + 5 * 60000; return Promise.resolve(s.member); }
+    var who = F.members(ctx).filter(function (m) { return D.canManage(m); });
     // nobody yet (a house set up before there was a first admin): the default admin PIN 1234 opens it
-    if (!who.length) who = [{ id: null, name: 'Admin', role: 'admin', setup: true, pin: D.hashPin('1234') }];
+    if (!who.length) who = [{ id: null, name: 'Admin', role: 'parent', setup: true, pin: D.hashPin('1234') }];
     return F.pin(ctx, title || 'Grown-ups only', who).then(function (m) {
       if (m) F.session = { member: m, until: Date.now() + 5 * 60000 };
       return m;

@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.7.0';
+  var VERSION = PH.VERSION = '3.7.1';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -151,7 +151,7 @@
     return {
       v: 2,
       house: { name: '' },   // empty = the theme's own name (Marauder: MARAUDEROS)
-      // one admin to start with, PIN 1234: change it in 🔑 → PIN & theme
+      // a starter admin, PIN 1234: it steps aside once a parent with their own PIN is added in 🔑 → People
       members: PH.data ? [{ id: 'admin', name: 'Admin', role: 'admin', color: '#8d2a24', pin: PH.data.hashPin('1234') }] : [],
       tasks: [], rewards: PH.defaultRewards(),
       // the map module may not be loaded yet: the built-in floors fill in their own entities when they are drawn
@@ -483,11 +483,11 @@
     },
 
     // ── profiles: each screen remembers who is using it ──
-    ROLE_NAMES: { admin: 'Admin', parent: 'Parent', kid: 'Kid' },
+    ROLE_NAMES: { admin: 'Parent', parent: 'Parent', kid: 'Kid' },
     profile: function () {
       var cfg = App.store && App.store.config;
       if (!cfg) return null;
-      var ms = cfg.members || [];
+      var ms = PH.data.members(cfg);
       function find(id) { return id ? ms.filter(function (m) { return m.id === id; })[0] || null : null; }
       var saved = null;
       try { saved = JSON.parse(localStorage.getItem('ph.profile') || 'null'); } catch (e) { saved = null; }
@@ -495,20 +495,17 @@
     },
     // the grown-up the frame rests on (after a kid's time runs out)
     homeProfile: function () {
-      var ms = (App.store.config.members || []), id = (App.store.config.settings || {}).homeProfile;
+      var ms = PH.data.members(App.store.config), id = (App.store.config.settings || {}).homeProfile;
       return ms.filter(function (m) { return m.id === id && m.role !== 'kid'; })[0] || null;
     },
-    // which pages a person can see: page.who is roles and/or member ids; empty = everyone; admins see all, parents see kids' pages too
+    // which pages a person can see: page.who is roles and/or member ids; empty = everyone; parents see every page
     canSee: function (page, me) {
       var who = page.who;
       if (!who || !who.length) return true;
       if (!(App.store.config.members || []).length) return true;
       if (!me) return false;
-      if (me.role === 'admin') return true;
-      if (who.indexOf(me.role) >= 0 || who.indexOf(me.id) >= 0) return true;
-      // parents also see the kids' pages
-      if (me.role === 'parent') return who.indexOf('kid') >= 0 || (App.store.config.members || []).some(function (m) { return m.role === 'kid' && who.indexOf(m.id) >= 0; });
-      return false;
+      if (PH.data.canManage(me)) return true;
+      return who.indexOf(me.role) >= 0 || who.indexOf(me.id) >= 0;
     },
     setProfile: function (m, quiet) {
       var was = App.profile();
