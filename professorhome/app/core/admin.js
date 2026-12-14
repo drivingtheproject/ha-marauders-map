@@ -508,7 +508,7 @@
       emoji.onchange = paintFace;
       paintFace();
       main.appendChild(field('Home Assistant person (optional)', person, 'With the Home Assistant module: shows home or away, and their HA picture.'));
-      main.appendChild(field('Their calendars', cals, 'Events in these show in their colour, and \u201C+ Event\u201D for them goes there.'));
+      main.appendChild(field('Their calendars', cals, 'Events in these show in their colour, and \u201C+ Event\u201D for them goes there. A kid sees every calendar but adds, changes and deletes events only in these.'));
       main.appendChild(field('PIN', pin, 'Grown-ups need a PIN to open these pages. A kid’s PIN is asked only if “kids use PINs” is on in Settings.'));
       if (m.pin) main.appendChild(clearPin);
       if (!isNew) {

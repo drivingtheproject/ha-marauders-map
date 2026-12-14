@@ -53,6 +53,13 @@
         return all;
       }
       function calendars() { return sources().map(function (s) { return s.id; }); }
+      // everyone sees every calendar; a kid adds, changes and deletes only in the calendars linked to them (👪 People)
+      function kidNow() { var me = PH.App && PH.App.profile ? PH.App.profile() : null; return me && me.role === 'kid' ? me : null; }
+      function canWrite(s) {
+        if (!s || !s.writable) return false;
+        var kid = kidNow();
+        return !kid || (kid.calendars || []).indexOf(s.id) >= 0;
+      }
       function members() { return ctx.store ? F.members(ctx) : []; }
 
       // who an event belongs to (for its colour)
@@ -286,7 +293,7 @@
       function details(e) {
         var when = e.allDay ? U.dayLabel(e.start, ctx.locale) + ' · all day'
           : U.dayLabel(e.start, ctx.locale) + ' · ' + U.time(e.start, ctx.locale, ctx.hour12) + ' – ' + U.time(e.end, ctx.locale, ctx.hour12);
-        var can = e.src && e.src.writable && !e.recurring;
+        var can = canWrite(e.src) && !e.recurring;
         var choices = can ? [{ label: 'Change', value: 'edit' }, { label: 'Delete', value: 'delete', cls: 'danger' }] : [];
         choices.push({ label: 'Close', value: 1, cls: 'ghost' });
         ctx.ask(e.title || '(no title)', [when, e.where, e.src && e.src.name, e.about, e.recurring ? 'Repeating event: change it in the calendar app.' : ''].filter(Boolean).join('\n'), choices).then(function (v) {
@@ -300,10 +307,16 @@
       // ── + Event ──
       function addEvent() { eventForm(null); }
       function eventForm(ex) {
-        var writable = sources().filter(function (s) { return s.writable; });
+        var writable = sources().filter(canWrite);
         if (ex) writable = [ex.src];
         var ids = writable.map(function (s) { return s.id; });
-        if (!ids.length) { ctx.toast('None of these calendars can be changed from here.'); return; }
+        if (!ids.length) {
+          var kid = kidNow();
+          ctx.toast(kid && sources().some(function (s) { return s.writable; })
+            ? kid.name + ' has no calendar of their own yet: a grown-up can link one in 🔑 → 👪 People.'
+            : 'None of these calendars can be changed from here.');
+          return;
+        }
         var back = U.el('div', 'ph-modal-back');
         var box = U.el('form', 'ph-modal parchment cal-form');
         box.appendChild(U.el('h2', null, ex ? 'Change event' : 'New event'));
