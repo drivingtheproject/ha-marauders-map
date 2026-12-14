@@ -125,7 +125,8 @@
     var s = F.session;
     if (s && s.until > Date.now() && (!needAdmin || s.member.role === 'admin')) { s.until = Date.now() + 5 * 60000; return Promise.resolve(s.member); }
     var who = F.members(ctx).filter(function (m) { return needAdmin ? m.role === 'admin' : D.canManage(m); });
-    if (!who.length) return Promise.resolve({ id: null, name: 'Setup', role: 'admin', setup: true });   // nobody yet: first run
+    // nobody yet (a house set up before there was a first admin): the default admin PIN 1234 opens it
+    if (!who.length) who = [{ id: null, name: 'Admin', role: 'admin', setup: true, pin: D.hashPin('1234') }];
     return F.pin(ctx, title || 'Grown-ups only', who).then(function (m) {
       if (m) F.session = { member: m, until: Date.now() + 5 * 60000 };
       return m;

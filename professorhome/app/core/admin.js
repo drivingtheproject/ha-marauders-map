@@ -143,6 +143,7 @@
       ['approvals', '✅ Approvals'], ['people', '👪 People'], ['tasks', '🧹 Tasks'],
       ['rewards', '🎁 Rewards'], ['lists', '🛒 Lists'], ['photos', '🖼 Photos'], ['log', '📜 Log']
     ];
+    tabs = tabs.concat([['me', isAdmin ? '🔐 PIN & theme' : '🔐 My PIN']]);
     if (isAdmin) tabs = [['home', '🏡 Home'], ['connections', '🔌 Connections']].concat(tabs).concat([['pages', '🗂 Pages'], ['calendars', '📅 Calendars'], ['floors', '🏠 Floors'], ['spells', '🪄 Spells'], ['settings', '⚙️ Settings']]);
     if (tab === 'hass') tab = 'connections';      // the old Home Assistant tab
     if (me.setup) tab = 'people';
@@ -172,7 +173,11 @@
       side.appendChild(b);
     });
     var off = ctx.onData(function () { if (current === 'approvals' || current === 'log') draw(); });
-    function close() { if (off) off(); root.remove(); PH.family.session = null; PH.App.applyTheme(); }
+    function close() {
+      if (off) off(); root.remove(); PH.family.session = null; PH.App.applyTheme();
+      // opened from /admin: back to the app itself
+      if (/\/admin$/.test(location.pathname)) history.replaceState(null, '', location.pathname.replace(/admin$/, '') + location.search);
+    }
     A.close = close;
 
     var S = { ctx: ctx, me: me, isAdmin: isAdmin, redraw: draw,
@@ -631,6 +636,9 @@
         function () { return ['binary_sensor']; });
       things('🪟 Shutters', 'Sunlight comes in through a window when the sun faces it and its shutter is open. No shutter chosen: the window counts as open.', art.windows, art.shutters, 'shutters',
         function () { return ['cover']; });
+      if (art.power) things('⚡ Washer & dryer power', 'Switches that turn them on and off: tap the washer or dryer on the map.',
+        Object.keys(art.power).reduce(function (o, k) { o[k] = { name: (art.devices[k] ? art.devices[k].name : k) + ' power switch' }; return o; }, {}),
+        art.power, 'power', function () { return ['switch', 'input_boolean']; });
       things('🔌 Appliances', 'They glow, shake or wander about the house while they are working.', art.devices, art.deviceEntities, 'devices',
         function (d) { return { tv: ['media_player', 'switch', 'binary_sensor'], vacuum: ['vacuum'], heater: ['climate', 'switch', 'binary_sensor', 'water_heater'] }[d.kind] || ['binary_sensor', 'sensor', 'switch']; });
     }
@@ -890,6 +898,37 @@
     main.appendChild(row(btn('Save calendars', '', function () { S.save('changed the calendars', function (c) { c.calendars = cals; }); })));
 
     main.appendChild(el('p', 'ad-hint', 'Google Calendar and Outlook are connected in 🔌 Connections; their calendars then show up here to name and colour.'));
+  };
+
+  // ── me: change my own PIN; admins also pick the theme ──
+  A.tabs.me = function (main, S) {
+    var ctx = S.ctx, me = S.me;
+    main.appendChild(el('h2', null, '🔐 Your PIN'));
+    if (me.setup || !me.id) {
+      main.appendChild(el('p', 'ad-hint', 'You opened this with the starting PIN 1234. Add yourself in 👪 People with your own PIN, then sign in as you.'));
+    } else {
+      var p1 = text('', 'New PIN (4 to 8 digits)'), p2 = text('', 'The same again');
+      [p1, p2].forEach(function (t) { t.type = 'password'; t.inputMode = 'numeric'; t.autocomplete = 'off'; });
+      main.appendChild(el('p', 'ad-hint', 'Signed in as ' + me.name + '. The PIN opens the Grown-ups’ Room and switches this screen to you.'));
+      main.appendChild(row(field('New PIN', p1), field('Repeat it', p2)));
+      main.appendChild(row(btn('Change my PIN', '', function () {
+        var v = p1.value.trim();
+        if (!/^\d{4,8}$/.test(v)) { PH.toast('A PIN is 4 to 8 digits'); return; }
+        if (v !== p2.value.trim()) { PH.toast('The two PINs are not the same'); return; }
+        S.save('changed their PIN', function (c) {
+          (c.members || []).forEach(function (m) { if (m.id === me.id) m.pin = D.hashPin(v); });
+        });
+      })));
+    }
+    if (!S.isAdmin) return;
+    var st = ctx.store.config.settings || {};
+    main.appendChild(el('h2', null, '🎨 Theme'));
+    var theme = select(PH.App.THEMES, st.theme === 'bluey' ? 'bluey' : 'marauder');
+    theme.onchange = function () { document.documentElement.dataset.theme = theme.value; };
+    main.appendChild(field('Look of every screen', theme, 'Changes here straight away; Save to use it everywhere.'));
+    main.appendChild(row(btn('Save theme', '', function () {
+      S.save('changed the theme', function (c) { c.settings = Object.assign({}, c.settings, { theme: theme.value }); });
+    })));
   };
 
   // ── connections: Home Assistant, Immich, Google and Outlook, all in one place ──

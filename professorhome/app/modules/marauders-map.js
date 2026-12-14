@@ -143,21 +143,37 @@
     washer:  { name: 'Washer', kind: 'washer', box: [1050, 798, 48, 62], drum: [1074, 832] },
     dryer:   { name: 'Dryer', kind: 'dryer', box: [1100, 798, 50, 62], drum: [1125, 832] }
   };
+  // switches that turn the washer and dryer on and off (tap them on the map)
+  var GROUND_POWER = { washer: 'switch.replace_me_washer_power', dryer: 'switch.replace_me_dryer_power' };
   var GROUND_DEVICE_ENTITIES = { tv: 'media_player.replace_me_tv', vacuum: 'vacuum.replace_me_robot_vacuum',
     heating: 'climate.replace_me_heating', washer: 'binary_sensor.replace_me_washer_running', dryer: 'binary_sensor.replace_me_dryer_running' };
   var GROUND_HOUSE = [250, 258, 1170, 617];
 
+  // the First Floor's windows (pixels of floorplan.jpg) and their shutters
+  var FIRST_WINDOWS = {
+    guest_bedroom:  { name: 'Guest bedroom window', from: [306, 362], to: [436, 362], inward: [0, 1] },
+    kid_bedroom:    { name: 'Kid bedroom window', from: [657, 362], to: [786, 362], inward: [0, 1] },
+    master_bedroom: { name: 'Master bedroom window', from: [976, 362], to: [1101, 362], inward: [0, 1] },
+    guest_bathroom: { name: 'Guest bathroom window (east)', from: [196, 724], to: [196, 762], inward: [1, 0] }
+  };
+  var FIRST_SHUTTERS = { guest_bedroom: 'cover.replace_me_guest_bedroom_shutter', kid_bedroom: 'cover.replace_me_kid_bedroom_shutter',
+    master_bedroom: 'cover.replace_me_master_bedroom_shutter', guest_bathroom: 'cover.replace_me_guest_bathroom_shutter' };
+
   // the built-in floors: their art, where things sit, and the entities they start with
   var ART = {
     'first-floor': { id: 'first', name: 'First Floor', w: W, h: H, base: 'floorplan.jpg', night: 'floorplan-night.jpg',
-      paper: 'floorplan-paper.jpg', ink: 'floorplan-ink.webp', sky: 'sky-', geometry: GEOMETRY, rooms: ROOMS, names: PH.MAP_NAMES },
+      paper: 'floorplan-paper.jpg', ink: 'floorplan-ink.webp', sky: 'sky-',
+      windows: FIRST_WINDOWS, shutters: FIRST_SHUTTERS, inside: [196, 362, 1007, 548],
+      sunPath: { x0: 230, x1: 1170, y: 309, lift: 8, aim: [700, 1150] }, geometry: GEOMETRY, rooms: ROOMS, names: PH.MAP_NAMES },
     'ground-floor': { id: 'ground', name: 'Ground Floor', w: GW, h: GH, base: 'ground.jpg', night: 'ground-night.jpg',
       paper: 'ground-paper.jpg', ink: 'ground-ink.webp', sky: 'ground-sky-',
       sunPath: { x0: 300, x1: 1340, y: 224, lift: 26, aim: [836, 900] }, geometry: GROUND_GEOMETRY, rooms: GROUND_ROOMS, names: GROUND_NAMES,
-      doors: GROUND_DOORS, doorSensors: GROUND_DOOR_SENSORS, windows: GROUND_WINDOWS, shutters: GROUND_SHUTTERS, inside: [266, 273, 1140, 587], devices: GROUND_DEVICES, deviceEntities: GROUND_DEVICE_ENTITIES }
+      doors: GROUND_DOORS, doorSensors: GROUND_DOOR_SENSORS, windows: GROUND_WINDOWS, shutters: GROUND_SHUTTERS, inside: [266, 273, 1140, 587], power: GROUND_POWER, devices: GROUND_DEVICES, deviceEntities: GROUND_DEVICE_ENTITIES }
   };
   PH.MAP_ART = ART;
-  PH.MAP_GROUND = { rooms: GROUND_ROOMS, doors: GROUND_DOOR_SENSORS, devices: GROUND_DEVICE_ENTITIES, shutters: GROUND_SHUTTERS };
+  PH.MAP_GROUND = { rooms: GROUND_ROOMS, doors: GROUND_DOOR_SENSORS, devices: GROUND_DEVICE_ENTITIES, shutters: GROUND_SHUTTERS,
+    power: GROUND_POWER };
+  PH.MAP_FIRST_SHUTTERS = FIRST_SHUTTERS;
 
   // a built-in floor as stored data (entities only; positions live in the tables above)
   PH.builtinFloor = function (overrides, which) {
@@ -167,11 +183,14 @@
     if (a.doorSensors) f.doors = Object.assign({}, a.doorSensors);
     if (a.deviceEntities) f.devices = Object.assign({}, a.deviceEntities);
     if (a.shutters) f.shutters = Object.assign({}, a.shutters);
+    if (a.power) f.power = Object.assign({}, a.power);
     return f;
   };
   // the floors to show: what the grown-ups saved, plus the Ground Floor for houses set up before it existed
   PH.mapFloors = function (config) {
     var list = (config.floors && config.floors.length) ? config.floors.slice() : [PH.builtinFloor()];
+    // the demo used to bring its own sketched ground floor: the real one replaces it
+    list = list.filter(function (f) { return !(f.id === 'ground' && !f.builtin && /^data:image\/svg/.test(f.image || '')); });
     if (!(config.floorsV >= 2) && !list.some(function (f) { return f.builtin === 'ground-floor'; })) {
       list.unshift(PH.builtinFloor(null, 'ground-floor'));
     }
@@ -247,6 +266,7 @@
     label: 'Marauder’s Map',
     options: [
       { key: 'thresholds', label: 'Hot above / cold below (°C), humid above (%)', type: 'thresholds' },
+      { key: 'stretch', label: 'Stretch the map to fill its space (off: keep its shape)', type: 'bool', default: true },
       { key: 'followMotion', label: 'Switch to the floor where someone moves', type: 'bool', default: true },
       { key: 'intro', label: 'Ink the map in when it opens', type: 'bool', default: true },
       { key: 'spells', label: 'Show the spells (🔑 → Spells)', type: 'bool', default: true }
@@ -353,7 +373,8 @@
         if (!art || !art.devices) return;
         Object.keys(art.devices).forEach(function (k) {
           var d = art.devices[k], id = pick(floor.devices, art.deviceEntities, k), o = { id: id, d: d };
-          if (!id) return;
+          o.power = art.power ? pick(floor.power, art.power, k) : null;
+          if (!id && !o.power) return;
           var X = function (x) { return x / art.w * 100; }, Y = function (y) { return y / art.h * 100; };
           if (d.kind === 'vacuum') {
             o.el = img('vacuum.svg', X(d.dock[0]), Y(d.dock[1]), 2.3, 'mmap-tap mmap-vacuum');
@@ -375,6 +396,7 @@
           }
           o.el.classList.add('mmap-tap');
           o.el.addEventListener('click', function () {
+            if (o.power) { switchPower(o); return; }
             tellState(d.name, id, function (st) {
               var s = String(st.state).replace(/_/g, ' '), a = st.attributes || {};
               if (d.kind === 'heater' && a.current_temperature != null) s += ', ' + a.current_temperature + '° now' + (a.temperature != null ? ', set to ' + a.temperature + '°' : '');
@@ -449,6 +471,20 @@
         });
       }
 
+      // washer and dryer: a tap asks, then turns the power switch on or off
+      function switchPower(o) {
+        var st = ctx.state(o.power);
+        if (U.missing(st)) { ctx.toast(o.d.name + ': ' + o.power + ' is not in Home Assistant yet'); return; }
+        var isOn = st.state === 'on';
+        PH.ask(o.d.name + (isOn ? ' is on' : ' is off'), isOn ? 'Turn it off?' : 'Turn it on?',
+          [{ label: isOn ? 'Turn off' : 'Turn on', value: true, cls: isOn ? 'danger' : '' }]).then(function (yes) {
+          if (!yes) return;
+          ctx.call('homeassistant', 'toggle', {}, { entity_id: o.power }).then(function () {
+            var me = ctx.me;
+            ctx.store.edit('activity', function () {}, { who: me ? me.name : 'Someone', what: 'turned the ' + o.d.name.toLowerCase() + (isOn ? ' off' : ' on') });
+          }, function () {});
+        });
+      }
       var BUSY = { on: 1, running: 1, run: 1, washing: 1, wash: 1, drying: 1, dry: 1, rinse: 1, rinsing: 1, spin: 1, spinning: 1 };
       function working(kind, st) {
         if (U.missing(st)) return false;
@@ -469,6 +505,9 @@
         });
         devices.forEach(function (o) {
           var st = ctx.state(o.id), miss = U.missing(st), on = working(o.d.kind, st);
+          // no running sensor (yet): the power switch says whether it is working
+          var pw = o.power ? ctx.state(o.power) : null;
+          if (miss && pw && !U.missing(pw)) { miss = false; on = pw.state === 'on'; st = pw; }
           o.el.classList.toggle('on', on);
           o.el.classList.toggle('unknown', miss);
           o.el.title = o.d.name + (miss ? ' (' + o.id + ')' : ': ' + st.state);
@@ -488,8 +527,9 @@
         var w = stage.clientWidth, h = stage.clientHeight;
         if (!w || !h) return;
         var mw = Math.min(w, h * ratio), mh = mw / ratio;
+        if (cfg.stretch !== false) { mw = w; mh = h; }      // fill the space; everything on the map is placed in percent
         map.style.width = mw + 'px'; map.style.height = mh + 'px';
-        map.style.fontSize = Math.max(12, mw * 0.0135) + 'px';
+        map.style.fontSize = Math.max(12, Math.min(mw, mh * ratio) * 0.0135) + 'px';
       }
       var ro = window.ResizeObserver ? new ResizeObserver(fit) : null;
       if (ro) ro.observe(stage);
@@ -575,6 +615,7 @@
         owl = full(null, 'mmap-owl');
         watch = { 'sun.sun': ['_sky'] };
         doors.concat(devices).concat(sunlit ? sunlit.wins : []).forEach(function (d) { if (d.id) (watch[d.id] = watch[d.id] || []).push('_things'); });
+        devices.forEach(function (d) { if (d.power) (watch[d.power] = watch[d.power] || []).push('_things'); });
         keys.forEach(function (k) {
           var c = R[k].cfg;
           [c.motion, c.temperature, c.humidity, c.smoke].concat(c.lights || []).forEach(function (id) {
@@ -628,6 +669,7 @@
         var svg = document.createElementNS(NS, 'svg');
         svg.setAttribute('viewBox', '0 0 ' + vbW + ' ' + vbH.toFixed(1));
         svg.setAttribute('class', 'mmap-pen');
+        svg.setAttribute('preserveAspectRatio', 'none');
         rects.forEach(function (o, i) {
           var r = o.r, path = document.createElementNS(NS, 'path');
           path.setAttribute('d', wobblyRect(r[0] * sx, r[1] * sy, r[2] * sx, r[3] * sy, i + 1));

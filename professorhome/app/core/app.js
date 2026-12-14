@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.6.0';
+  var VERSION = PH.VERSION = '3.7.0';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -151,7 +151,9 @@
     return {
       v: 2,
       house: { name: '' },   // empty = the theme's own name (Marauder: MARAUDEROS)
-      members: [], tasks: [], rewards: PH.defaultRewards(),
+      // one admin to start with, PIN 1234: change it in 🔑 → PIN & theme
+      members: PH.data ? [{ id: 'admin', name: 'Admin', role: 'admin', color: '#8d2a24', pin: PH.data.hashPin('1234') }] : [],
+      tasks: [], rewards: PH.defaultRewards(),
       // the map module may not be loaded yet: the built-in floors fill in their own entities when they are drawn
       floors: PH.seedFloors ? PH.seedFloors() : [{ id: 'ground', name: 'Ground Floor', builtin: 'ground-floor' }, { id: 'first', name: 'First Floor', builtin: 'first-floor' }],
       floorsV: 2,
@@ -167,7 +169,7 @@
     boot: function () {
       var params = new URLSearchParams(location.search);
       App.mock = params.has('mock');
-      App.wantAdmin = params.has('admin');
+      App.wantAdmin = params.has('admin') || /\/admin$/.test(location.pathname);
       App.dataListeners = []; App.instances = [];
       var root = document.getElementById('app');
       root.innerHTML = '<div class="ph-loading">Opening the map…</div>';

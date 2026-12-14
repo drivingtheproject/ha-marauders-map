@@ -59,6 +59,11 @@
         put(S(G.devices.heating, 'heat', { friendly_name: 'Heating', hvac_action: 'heating', current_temperature: 19.5, temperature: 21 }));
         put(S(G.devices.washer, 'on', { friendly_name: 'Washer' }));
         put(S(G.devices.dryer, 'off', { friendly_name: 'Dryer' }));
+        Object.keys(G.power || {}).forEach(function (k) {
+          put(S(G.power[k], k === 'washer' ? 'on' : 'off', { friendly_name: k + ' power' }));
+        });
+        var FS = PH.MAP_FIRST_SHUTTERS || {};
+        Object.keys(FS).forEach(function (k) { put(S(FS[k], 'open', { friendly_name: k.replace(/_/g, ' ') + ' shutter', current_position: 100 })); });
         Object.keys(G.shutters).forEach(function (k) {
           put(S(G.shutters[k], 'open', { friendly_name: k.replace(/_/g, ' ') + ' shutter', current_position: 100 }));
         });
@@ -94,6 +99,15 @@
       this.states['sun.sun'] = S('sun.sun', day ? 'above_horizon' : 'below_horizon',
         { azimuth: az, elevation: Math.round(elev * 10) / 10, next_rising: rise.toISOString(), next_setting: set.toISOString() });
       if (!quiet) this._emit(['sun.sun']);
+    },
+
+    // the washer or dryer runs while its power switch is on
+    _power: function (id) {
+      var G = PH.MAP_GROUND, self = this;
+      if (!G || !G.power) return;
+      Object.keys(G.power).forEach(function (k) {
+        if (G.power[k] === id && G.devices[k]) self.set(G.devices[k], self.states[id].state === 'on' ? 'on' : 'off');
+      });
     },
 
     onStates: function (fn) { this._stateL.push(fn); },
@@ -161,6 +175,7 @@
           if (domain === 'homeassistant' && service === 'toggle') {
             if (!st) return reject(new Error('Entity not found'));
             self.set(id, st.state === 'on' ? 'off' : 'on');
+            self._power(id);
           } else if (domain === 'scene' && (id === 'scene.lumos' || id === 'scene.nox')) {
             var lit = id === 'scene.lumos', ch = [];
             Object.keys(self.states).forEach(function (k) {
@@ -398,8 +413,15 @@
     if (G) {
       btn('Doors open', function () { Object.keys(G.doors).forEach(function (k) { conn.set(G.doors[k], 'on'); }); });
       btn('Doors shut', function () { Object.keys(G.doors).forEach(function (k) { conn.set(G.doors[k], 'off'); }); });
+      ['washer', 'dryer'].forEach(function (k) {
+        btn(k === 'washer' ? 'Washer on/off' : 'Dryer on/off', function () {
+          var id = G.power[k];
+          conn.set(id, conn.states[id].state === 'on' ? 'off' : 'on'); conn._power(id);
+        });
+      });
       btn('Shutters', function () {
-        var ids = Object.keys(G.shutters).map(function (k) { return G.shutters[k]; });
+        var FS = PH.MAP_FIRST_SHUTTERS || {};
+        var ids = Object.keys(G.shutters).map(function (k) { return G.shutters[k]; }).concat(Object.keys(FS).map(function (k) { return FS[k]; }));
         var shut = conn.states[ids[0]].state !== 'closed';
         ids.forEach(function (id) { conn.set(id, shut ? 'closed' : 'open', { current_position: shut ? 0 : 100 }); });
       });

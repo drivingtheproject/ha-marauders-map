@@ -416,7 +416,9 @@ async function route(req, res) {
   if (m !== 'GET' && m !== 'HEAD') return fail(res, 405, 'no');
   if (p.startsWith('/photos/')) return serveFile(req, res, PHOTOS, p.slice(8), 'public, max-age=86400');
   if (p.startsWith('/uploads/')) return serveFile(req, res, UPLOADS, p.slice(9), 'public, max-age=86400');
-  return serveFile(req, res, APP_DIR, p === '/' ? 'index.html' : p.slice(1));
+  // /admin is the app opening straight into the Grown-ups' Room
+  if (p === '/admin/') { res.writeHead(302, { Location: '/admin' + (u.search || '') }); return res.end(); }
+  return serveFile(req, res, APP_DIR, p === '/' || p === '/admin' ? 'index.html' : p.slice(1));
 }
 
 const server = http.createServer((req, res) => {
