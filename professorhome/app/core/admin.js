@@ -16,6 +16,46 @@
     return f;
   }
   function text(value, ph) { var i = el('input'); i.type = 'text'; i.value = value == null ? '' : value; if (ph) i.placeholder = ph; return i; }
+  // pick an emoji from a grid (grouped), or type/paste any other one
+  var EMOJI = [
+    ['Animals', '🦄 🦖 🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐔 🐧 🐦 🦉 🦋 🐝 🐞 🐢 🐍 🦕 🐙 🦈 🐬 🐳 🦀 🐠 🦒 🦘 🦔 🐲'],
+    ['Faces', '😀 😃 😄 😁 😆 😊 😇 🙂 😉 😍 🥰 😎 🤓 🥳 🤩 😜 🤪 🤠 😺 👻 🤖 👽 🎃 🧙 🧚 🧜 🦸 🦹 👸 🤴 🥷 🧑‍🚀'],
+    ['Things', '⭐ 🌟 ✨ ⚡ 🔥 🌈 ☀️ 🌙 ❄️ 🌸 🌻 🍀 🌵 🍄 🎈 🎨 🎸 🎹 🥁 ⚽ 🏀 🏈 🎾 🏓 🛹 🚲 🚀 ✈️ 🚂 🏎️ 🧸 🪁 🎮 📚 🔭 🧪 👑 💎'],
+    ['Food', '🍎 🍓 🍒 🍉 🍌 🍍 🥑 🥕 🌽 🍕 🍔 🍟 🌮 🍩 🍪 🧁 🍰 🍦 🍫 🍿 🥨 🧃']
+  ];
+  function emojiPicker(value) {
+    var o = { value: value || '', onchange: null };
+    var box = o.box = el('div', 'ad-emoji');
+    var cur = el('button', 'ad-emoji-cur'); cur.type = 'button';
+    var grid = el('div', 'ad-emoji-grid');
+    var other = text('', 'or paste any emoji');
+    other.className = 'ad-emoji-other';
+    function set(v) {
+      o.value = v || '';
+      cur.textContent = o.value || '— none —';
+      [].forEach.call(grid.querySelectorAll('.ad-emoji-pick'), function (b) { b.classList.toggle('on', b.textContent === o.value); });
+      if (o.onchange) o.onchange(o.value);
+    }
+    cur.onclick = function () { box.classList.toggle('open'); };
+    EMOJI.forEach(function (g) {
+      grid.appendChild(el('div', 'ad-emoji-group', g[0]));
+      g[1].split(' ').forEach(function (e) {
+        var b = el('button', 'ad-emoji-pick', e); b.type = 'button';
+        b.onclick = function () { set(e); box.classList.remove('open'); };
+        grid.appendChild(b);
+      });
+    });
+    var none = el('button', 'ph-btn ghost small', 'No emoji'); none.type = 'button';
+    none.onclick = function () { set(''); box.classList.remove('open'); };
+    other.oninput = function () { var v = other.value.trim(); if (v) set(Array.from(v).slice(0, 3).join('')); };
+    var foot = el('div', 'ad-emoji-foot'); foot.appendChild(other); foot.appendChild(none);
+    grid.appendChild(foot);
+    // inside a <label>: a click on the grid's gaps must not 'click' the first button again
+    grid.addEventListener('click', function (e) { if (e.target.tagName !== 'BUTTON' && e.target.tagName !== 'INPUT') e.preventDefault(); });
+    box.appendChild(cur); box.appendChild(grid);
+    set(o.value);
+    return o;
+  }
   function num(value, min) { var i = el('input'); i.type = 'number'; i.inputMode = 'numeric'; i.value = value == null ? '' : value; if (min != null) i.min = min; return i; }
   function check(value, label) {
     var w = el('label', 'ad-check');
@@ -266,22 +306,41 @@
       main.appendChild(el('h2', null, isNew ? 'Add a person' : m.name));
       var name = text(m.name, 'Name');
       var role = select([['kid', 'Kid'], ['parent', 'Parent']], m.role === 'kid' ? 'kid' : 'parent');
-      var emoji = text(m.emoji || '', 'e.g. 🦄 (optional)');
+      var nick = text(m.nick || '', 'What the family calls them (optional)');
+      var emoji = emojiPicker(m.emoji || '');
+      var photo = m.picture || '', face = el('div', 'ad-photo');
+      function paintFace() {
+        face.textContent = '';
+        face.appendChild(F.avatar(ctx, { name: name.value || m.name || '?', color: color, emoji: emoji.value, picture: photo }, 72));
+      }
+      var up = el('input'); up.type = 'file'; up.accept = 'image/*'; up.style.display = 'none';
+      up.onchange = function () {
+        if (!up.files[0]) return;
+        PH.toast('Uploading…');
+        A.upload(ctx, up.files[0], { max: 480, square: true }).then(function (r) { photo = r.url; paintFace(); PH.toast('Picture ready'); },
+          function (e) { PH.toast('Upload failed: ' + e.message); });
+      };
+      var photoRow = row(face, up, btn('📷 Upload a picture', 'ghost small', function () { up.click(); }),
+        btn('Remove picture', 'ghost small', function () { photo = ''; paintFace(); }));
       var person = select([['', '— not linked —']].concat(entities(ctx, ['person'])), m.person || '');
       var cals = picks(calChoices(ctx), m.calendars || []);
       var colors = el('div', 'ad-swatches'), color = m.color;
       F.COLORS.forEach(function (c) {
         var s = el('button', 'ad-swatch' + (c === color ? ' on' : '')); s.type = 'button'; s.style.background = c;
-        s.onclick = function () { color = c; [].forEach.call(colors.children, function (x) { x.classList.toggle('on', x === s); }); };
+        s.onclick = function () { color = c; paintFace(); [].forEach.call(colors.children, function (x) { x.classList.toggle('on', x === s); }); };
         colors.appendChild(s);
       });
       var pin = text('', m.pin ? 'PIN is set · type a new one to change' : '4 to 8 digits');
       pin.inputMode = 'numeric';
       var clearPin = check(false, 'Remove the PIN');
       main.appendChild(field('Name', name));
+      main.appendChild(field('Nickname', nick, 'Shown on their face on the wall, instead of their name.'));
       main.appendChild(field('Role', role));
+      main.appendChild(field('Picture', photoRow, 'A photo of them. Without one: their emoji, or their initials.'));
       main.appendChild(field('Colour', colors));
-      main.appendChild(field('Emoji instead of initials', emoji));
+      main.appendChild(field('Emoji instead of initials', emoji.box));
+      emoji.onchange = paintFace;
+      paintFace();
       main.appendChild(field('Home Assistant person (optional)', person, 'With the Home Assistant module: shows home or away, and their HA picture.'));
       main.appendChild(field('Their calendars', cals, 'Events in these show in their colour, and \u201C+ Event\u201D for them goes there.'));
       main.appendChild(field('PIN', pin, 'Grown-ups need a PIN to open these pages. A kid’s PIN is asked only if “kids use PINs” is on in Settings.'));
@@ -313,7 +372,8 @@
           if ((role.value !== 'kid') && !p && !m.pin) { PH.toast('Grown-ups need a PIN'); return; }
           S.save((isNew ? 'added ' : 'changed ') + nm + ' (' + role.value + ')', function (c) {
             c.members = c.members || [];
-            var rec = { id: m.id, name: nm, role: role.value, color: color, emoji: emoji.value.trim() || undefined, person: person.value || undefined,
+            var rec = { id: m.id, name: nm, nick: nick.value.trim() || undefined, role: role.value, color: color, emoji: emoji.value || undefined,
+              picture: photo || undefined, person: person.value || undefined,
               calendars: cals.value().length ? cals.value() : undefined,
               pin: clearPin.input.checked ? undefined : (p ? D.hashPin(p) : m.pin) };
             var i = c.members.map(function (x) { return x.id; }).indexOf(m.id);
@@ -542,7 +602,7 @@
   };
   // modules that ship with the app, so they can be added before they are loaded
   PH.KNOWN_MODULES = [['marauders-map', 'Marauder’s Map'], ['clock', 'Clock'], ['calendar', 'Calendar'], ['family', 'Family board'],
-    ['tasks', 'Tasks for today'], ['rewards', 'Rewards shop'], ['todo', 'To-do / shopping list'], ['photos', 'Photo album'], ['drawing', 'Drawing pad']];
+    ['tasks', 'Tasks for today'], ['rewards', 'Rewards shop'], ['todo', 'To-do / shopping list'], ['photos', 'Photo album'], ['drawing', 'Drawing pad'], ['reminders', 'Reminders & timers']];
 
   // ── floors ───────────────────────────────────────────────────────────────
   A.tabs.floors = function (main, S) {
@@ -810,22 +870,26 @@
   };
 
   // upload a picture to HA's image store (image_upload, part of default HA) and return its URL
-  A.upload = function (ctx, file) {
-    return shrink(file).then(function (blob) {
+  A.upload = function (ctx, file, opt) {
+    return shrink(file, opt).then(function (blob) {
       if (PH.App.mock) return { url: blob.dataUrl, width: blob.w, height: blob.h };          // demo mode
       return ctx.server.api('POST', '/api/uploads?name=' + encodeURIComponent(file.name), undefined, { blob: blob.blob, type: 'image/jpeg' })
         .then(function (r) { return { url: r.url, width: blob.w, height: blob.h }; });
     });
   };
   // big phone photos are shrunk to 2400px so the frame stays quick
-  function shrink(file) {
+  // opt.square: cut the middle square out (for faces); opt.max: the longest side
+  function shrink(file, opt) {
+    opt = opt || {};
     return new Promise(function (resolve, reject) {
       var img = new Image();
       img.onload = function () {
-        var k = Math.min(1, 2400 / Math.max(img.width, img.height));
+        var sx = 0, sy = 0, sw = img.width, sh = img.height;
+        if (opt.square) { var side = Math.min(sw, sh); sx = (sw - side) / 2; sy = (sh - side) / 2; sw = sh = side; }
+        var k = Math.min(1, (opt.max || 2400) / Math.max(sw, sh));
         var c = document.createElement('canvas');
-        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+        c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
         var dataUrl = c.toDataURL('image/jpeg', 0.85);
         c.toBlob(function (b) { resolve({ blob: b, dataUrl: dataUrl, w: c.width, h: c.height }); }, 'image/jpeg', 0.85);
       };

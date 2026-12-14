@@ -678,3 +678,51 @@ html[data-theme="bluey"] .ph-admin { background: #f3f9ff; }
 .ad-pickmap { position: relative; max-width: 80vw; cursor: crosshair; }
 .ad-pickmap img { display: block; width: 100%; user-select: none; }
 .ad-pickmap .pin { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 3px solid #8d2a24; background: rgba(255, 220, 120, .7); pointer-events: none; }
+
+/* v3.9: person form: picture, emoji picker */
+.ad-photo { flex: 0 0 72px; height: 72px; }
+.ad-photo .ph-avatar { position: relative; overflow: hidden; flex: none; }
+.ad-emoji { position: relative; }
+.ad-emoji-cur { font-size: 28px; min-width: 120px; padding: 6px 14px; border-radius: 10px; border: 1px solid rgba(58, 34, 19, .35); background: rgba(255, 255, 255, .55); cursor: pointer; font-family: inherit; }
+.ad-emoji-grid { display: none; grid-template-columns: repeat(12, 44px); gap: 4px; padding: 10px; margin-top: 6px; border-radius: 12px;
+  background: #fbf3df; border: 1px solid rgba(58, 34, 19, .3); box-shadow: 0 8px 24px rgba(0, 0, 0, .2); max-height: 340px; overflow-y: auto; }
+.ad-emoji.open .ad-emoji-grid { display: grid; }
+.ad-emoji-group { grid-column: 1 / -1; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; opacity: .6; margin-top: 4px; }
+.ad-emoji-pick { font-size: 26px; width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; cursor: pointer; padding: 0; }
+.ad-emoji-pick:hover, .ad-emoji-pick.on { background: rgba(141, 42, 36, .18); }
+.ad-emoji-foot { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 8px; }
+.ad-emoji-foot input { flex: 1; }
+
+/* v3.9: reminders & timers */
+.ph-reminders { display: flex; flex-direction: column; min-height: 0; }
+.rm-presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.rm-preset { min-width: 64px; }
+.rm-timers { display: flex; flex-direction: column; gap: 8px; }
+.rm-timer { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, .35); border: 1px solid rgba(58, 34, 19, .18); }
+.rm-dial { --p: 0; flex: none; width: 46px; height: 46px; border-radius: 50%;
+  background: conic-gradient(var(--ph-accent, #8d2a24) calc(var(--p) * 360deg), rgba(58, 34, 19, .14) 0); position: relative; }
+.rm-dial::after { content: ''; position: absolute; inset: 7px; border-radius: 50%; background: #f6ecd4; }
+.rm-text { flex: 1; min-width: 0; }
+.rm-time { font-size: 30px; font-variant-numeric: tabular-nums; line-height: 1.05; }
+.rm-label { font-size: 15px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rm-btns { display: flex; gap: 4px; }
+.rm-btns .ph-btn { min-width: 40px; padding-left: 8px; padding-right: 8px; }
+.rm-timer.paused .rm-time { opacity: .55; }
+.rm-timer.done { background: rgba(255, 214, 120, .55); animation: rm-pulse 1s ease-in-out infinite alternate; }
+@keyframes rm-pulse { to { background: rgba(255, 190, 90, .75); } }
+.rm-list { flex: 1; min-height: 0; margin-top: 10px; }
+.rm-item { display: flex; align-items: baseline; gap: 10px; padding: 6px 2px; border-bottom: 1px dashed rgba(58, 34, 19, .2); font-size: 18px; }
+.rm-item .rm-when { flex: none; font-variant-numeric: tabular-nums; opacity: .75; min-width: 76px; }
+.rm-item .rm-what { flex: 1; }
+.rm-item.due .rm-what { font-weight: bold; }
+.rm-add { align-self: flex-start; margin-top: 8px; }
+.rm-form .rm-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; font-size: 16px; }
+.rm-form input { font: inherit; font-size: 20px; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(58, 34, 19, .35); background: rgba(255, 255, 255, .6); }
+.ph-alarm-back { position: fixed; inset: 0; z-index: 60; background: rgba(20, 10, 2, .55); display: flex; align-items: center; justify-content: center; }
+.ph-alarm { text-align: center; padding: 28px 48px 34px; min-width: 520px; }
+.ph-alarm.quiet .ph-alarm-bell { animation: none; }
+.ph-alarm h2 { font-size: 44px; margin: 4px 0; }
+.ph-alarm p { font-size: 22px; margin: 0 0 20px; }
+.ph-alarm-bell { font-size: 72px; line-height: 1; animation: rm-bell .5s ease-in-out infinite alternate; transform-origin: 50% 10%; }
+.ph-alarm-stop { font-size: 28px; padding: 14px 56px; }
+@keyframes rm-bell { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
