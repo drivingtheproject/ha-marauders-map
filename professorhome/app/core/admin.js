@@ -422,7 +422,7 @@
           bonus.title = 'Bonus points on top'; take.title = 'Points to take away';
           main.appendChild(row(
             el('span', 'ad-grow', (t.icon || '') + ' ' + m.name + ' finished “' + t.title + '”' + (day !== D.dayKey() ? ' (' + day + ')' : '') + (t.points ? ' · +' + t.points : '')),
-            el('span', 'ad-ptslabel', '🌟 bonus +'), bonus,
+            el('span', 'ad-ptslabel', PH.App.bonusIcon() + ' bonus +'), bonus,
             btn('OK', 'small', function () { F.approveTask(ctx, day, tid, mid, true, S.me, +bonus.value); }),
             el('span', 'ad-ptslabel', 'take −'), take,
             btn('Not done', 'ghost small', function () { F.approveTask(ctx, day, tid, mid, false, S.me, +take.value); })
@@ -435,7 +435,7 @@
       any = true;
       var have = D.points(act, m.id);
       main.appendChild(row(
-        el('span', 'ad-grow', '🎁 ' + m.name + ' wants “' + r.name + '” · ⭐ ' + r.cost + ' (has ' + have + ')'),
+        el('span', 'ad-grow', '🎁 ' + m.name + ' wants “' + r.name + '” · ' + PH.App.pointIcon() + ' ' + r.cost + ' (has ' + have + ')'),
         btn('Give it', 'small', function () {
           var rw = (cfg.rewards || []).filter(function (x) { return x.id === r.reward; })[0] || { id: r.reward, name: r.name, cost: r.cost };
           F.redeem(ctx, Object.assign({}, m), rw, S.me);
@@ -483,7 +483,7 @@
       c.appendChild(F.avatar(ctx, m, 64));
       var t = el('div');
       t.appendChild(el('b', null, m.name));
-      t.appendChild(el('div', 'ad-hint', (PH.App.ROLE_NAMES[m.role] || m.role) + ' · ⭐ ' + m.points + (m.pin ? ' · PIN' : '') + (m.person ? ' · ' + m.person : '')));
+      t.appendChild(el('div', 'ad-hint', (PH.App.ROLE_NAMES[m.role] || m.role) + ' · ' + PH.App.pointIcon() + ' ' + m.points + (m.pin ? ' · PIN' : '') + (m.person ? ' · ' + m.person : '')));
       c.appendChild(t);
       c.onclick = function () { edit(m); };
       grid.appendChild(c);

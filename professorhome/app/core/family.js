@@ -165,7 +165,7 @@
       if (yes) {
         D.setStatus(a, day, taskId, memberId, { state: 'done', at: Date.now(), pts: (+task.points || 0) + x });
         if (task.points) D.addPoints(a, memberId, +task.points, task.title);
-        if (x) D.addPoints(a, memberId, x, '🌟 Bonus for ' + task.title + ' (' + grown + ')');
+        if (x) D.addPoints(a, memberId, x, PH.App.bonusIcon() + ' Bonus for ' + task.title + ' (' + grown + ')');
       } else {
         D.setStatus(a, day, taskId, memberId, null);
         if (x) D.addPoints(a, memberId, -x, '✗ Not done: ' + task.title + ' (' + grown + ')');
@@ -186,7 +186,7 @@
   };
   // the points pill: red with a minus when below zero
   F.coin = function (pts, cls, extra) {
-    var c = U.el('div', 'ph-coin' + (cls ? ' ' + cls : '') + (pts < 0 ? ' neg' : ''), (pts < 0 ? '⚠️ ' : '⭐ ') + (pts < 0 ? '\u2212' + Math.abs(pts) : pts) + (extra || ''));
+    var c = U.el('div', 'ph-coin' + (cls ? ' ' + cls : '') + (pts < 0 ? ' neg' : ''), (pts < 0 ? '⚠️ ' : PH.App.pointIcon() + ' ') + (pts < 0 ? '\u2212' + Math.abs(pts) : pts) + (extra || ''));
     if (pts < 0) c.title = 'Below zero: points were taken for tasks not done';
     return c;
   };
@@ -226,7 +226,7 @@
       var t = U.el('div');
       t.appendChild(U.el('h2', null, m.name + '’s day'));
       var streak = D.streak(ctx.store.config, ctx.store.activity, m.id);
-      t.appendChild(U.el('div', 'ph-sheet-sub', p.done + ' of ' + p.total + ' done · ' + (m.points < 0 ? '⚠️ \u2212' + Math.abs(m.points) : '⭐ ' + m.points) + (streak > 1 ? ' · 🔥 ' + streak + ' days' : '')));
+      t.appendChild(U.el('div', 'ph-sheet-sub', p.done + ' of ' + p.total + ' done · ' + (m.points < 0 ? '⚠️ \u2212' + Math.abs(m.points) : PH.App.pointIcon() + ' ' + m.points) + (streak > 1 ? ' · 🔥 ' + streak + ' days' : '')));
       head.appendChild(t);
       var x = U.el('button', 'ph-btn ghost small ph-close', '✕');
       x.onclick = close;
@@ -270,13 +270,13 @@
         if (st && st.state === 'missed') name.appendChild(U.el('small', 'late', 'not done · \u2212' + Math.abs(st.pts || 0) + ' points'));
         if ((t.repeat || {}).type === 'once' && t.repeat.date < day && !st) name.appendChild(U.el('small', 'late', 'overdue'));
         row.appendChild(name);
-        if (st && st.state === 'done' && st.pts > (+t.points || 0)) row.appendChild(U.el('span', 'ph-task-pts bonus', '+' + st.pts + ' 🌟'));
+        if (st && st.state === 'done' && st.pts > (+t.points || 0)) row.appendChild(U.el('span', 'ph-task-pts bonus', '+' + st.pts + ' ' + PH.App.bonusIcon()));
         else if (+t.points) row.appendChild(U.el('span', 'ph-task-pts', '+' + t.points));
         var box = U.el('span', 'ph-tick');
         row.appendChild(box);
         row.onclick = function () {
           var r = F.toggleTask(ctx, t, m, day);
-          if (r === 'done') F.burst(row, '+' + (t.points || 0) + ' ⭐');
+          if (r === 'done') F.burst(row, '+' + (t.points || 0) + ' ' + PH.App.pointIcon());
           if (r === 'pending') ctx.toast('Sent to a grown-up to check');
         };
         list.appendChild(row);
