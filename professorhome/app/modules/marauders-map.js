@@ -1167,9 +1167,9 @@
             paintTabs();
             // someone started moving on another floor: go there if nobody is using the screen
             if (cfg.followMotion !== false && Date.now() - touched > 60000) {
-              var f = floors.filter(function (f) {
-                return f !== cur && floorEntities(f, 'motion').some(function (id) { return changed.indexOf(id) >= 0 && on(id); });
-              })[0];
+              // (not when the same sensor is also on this floor: then the movement is already shown here)
+              var started = function (fl) { return floorEntities(fl, 'motion').some(function (id) { return changed.indexOf(id) >= 0 && on(id); }); };
+              var f = started(cur) ? null : floors.filter(function (fl) { return fl !== cur && started(fl); })[0];
               if (f) goFloor(f);
             }
           }
