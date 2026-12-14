@@ -573,7 +573,8 @@ html[data-theme="bluey"] .ph-admin { background: #f3f9ff; }
   stroke-dasharray: 1 1; stroke-dashoffset: 1; animation-name: mmap-pen; animation-timing-function: ease-out; animation-fill-mode: forwards; }
 .mmap-pen path.outer { stroke-width: 4.6; }
 .mmap-phrase { position: absolute; left: 0; right: 0; bottom: 4%; text-align: center; font-style: italic; font-size: 2.1em; color: #3a2213; pointer-events: none; white-space: nowrap; }
-.mmap-phrase.on-art { bottom: auto; top: 87.2%; }
+.mmap-phrase.on-first-floor { bottom: auto; top: 87.2%; }
+.mmap-phrase.on-ground-floor { bottom: 1.6%; font-size: 1.8em; }
 .mmap-phrase span { display: inline-block; padding: 0 .35em; clip-path: inset(0 100% 0 0); animation: mmap-write 1.9s linear .25s forwards; }
 .mmap-ink.leaving .mmap-phrase { top: 44%; bottom: auto; font-size: 3em; }
 .mmap-ink.leaving .mmap-phrase span { animation-duration: .9s; animation-delay: .1s; }
@@ -605,3 +606,43 @@ html[data-theme="bluey"] .ph-admin { background: #f3f9ff; }
 @keyframes mmap-rise { from { transform: translateY(0) scale(.6); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(-60vh) scale(1.2) rotate(40deg); opacity: 0; } }
 @keyframes mmap-banner { 0% { opacity: 0; transform: scale(.6); } 15% { opacity: 1; transform: scale(1.06); } 25% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .mmap-cast-star, .mmap-cast-ring { display: none; } }
+
+/* ═════════ the Ground Floor: doors that open and shut, appliances at work ═════════ */
+.mmap-doors { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.mmap-door .d-leaf, .mmap-door .d-panel { fill: #3a2213; stroke: #f3dcb4; stroke-width: 1; transition: transform 1.1s cubic-bezier(.45, 0, .2, 1), fill .6s; }
+.mmap-door .d-hinge { fill: #3a2213; }
+.mmap-door .d-arc { fill: none; stroke: #3a2213; stroke-width: 1.6; stroke-dasharray: 5 4; opacity: 0; transition: opacity .8s .3s; }
+.mmap-door .d-wedge, .mmap-door .d-gap { fill: rgba(255, 196, 70, .0); transition: fill .8s; }
+.mmap-door .d-hit { fill: transparent; pointer-events: all; cursor: pointer; }
+.mmap-door.open .d-leaf, .mmap-door.open .d-move { fill: #8d2a24; }
+.mmap-door.open .d-arc { opacity: .85; }
+.mmap-door.open .d-wedge, .mmap-door.open .d-gap { fill: rgba(255, 196, 70, .38); animation: mmap-doorglow 2.4s ease-in-out infinite alternate; }
+.mmap-door.unknown .d-leaf, .mmap-door.unknown .d-panel { fill: rgba(58, 34, 19, .45); stroke-dasharray: 3 3; }
+@keyframes mmap-doorglow { from { opacity: .55; } to { opacity: 1; } }
+.mmap.is-night .mmap-door .d-leaf, .mmap.is-night .mmap-door .d-panel { stroke: #8ea0c0; }
+
+.mmap-dev { position: absolute; border-radius: 6px; }
+.mmap-dev .dev-glow { position: absolute; inset: -12%; border-radius: 10px; opacity: 0; transition: opacity 1.2s; pointer-events: none; }
+.mmap-dev.on .dev-glow { opacity: 1; }
+.mmap-dev .dev-q { position: absolute; right: -.5em; top: -.5em; width: 1.25em; height: 1.25em; line-height: 1.25em; text-align: center; border-radius: 50%;
+  font-size: .8em; font-style: normal; background: rgba(var(--parch-rgb), .95); border: 1px dashed #3a2213; color: #3a2213; display: none; pointer-events: none; }
+.mmap-dev.unknown .dev-q { display: block; opacity: .75; }
+.dev-tv .dev-glow { background: rgba(170, 205, 255, .45); box-shadow: 0 0 1.2em .4em rgba(140, 185, 255, .8); animation: mmap-tv 2.8s steps(6) infinite; }
+@keyframes mmap-tv { 0% { filter: brightness(1); } 30% { filter: brightness(1.35) hue-rotate(-20deg); } 55% { filter: brightness(.85); } 80% { filter: brightness(1.2) hue-rotate(25deg); } }
+.dev-heater .dev-glow { background: radial-gradient(ellipse at 50% 60%, rgba(255, 140, 40, .55), rgba(255, 110, 30, .15) 65%, transparent 80%); animation: heatpulse 2.2s ease-in-out infinite alternate; }
+.dev-heater .dev-wave { position: absolute; bottom: 70%; width: 14%; height: 40%; border-left: 3px solid rgba(200, 80, 20, .75); border-radius: 50%; opacity: 0; pointer-events: none; }
+.dev-heater .dev-wave.w0 { left: 22%; } .dev-heater .dev-wave.w1 { left: 45%; animation-delay: .7s !important; } .dev-heater .dev-wave.w2 { left: 68%; animation-delay: 1.4s !important; }
+.dev-heater.on .dev-wave { animation: mmap-rise 2.1s ease-out infinite; }
+@keyframes mmap-rise { from { transform: translateY(30%) scaleY(.6); opacity: 0; } 30% { opacity: .9; } to { transform: translateY(-60%) scaleY(1.1); opacity: 0; } }
+.dev-washer .dev-glow, .dev-dryer .dev-glow { background: rgba(120, 190, 255, .18); box-shadow: 0 0 .9em .2em rgba(110, 170, 240, .65); }
+.dev-washer.on, .dev-dryer.on { animation: mmap-shake .35s linear infinite; }
+@keyframes mmap-shake { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(.6px, -.4px); } 75% { transform: translate(-.6px, .4px); } }
+.mmap-drum { position: absolute; width: 1.6%; padding-bottom: 1.6%; transform: translate(-50%, -50%); border-radius: 50%; border: 2px dashed transparent; pointer-events: none; transition: border-color .8s; }
+.mmap-drum.on { border-color: rgba(40, 90, 160, .85); animation: mmap-spin 1.1s linear infinite; }
+@keyframes mmap-spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+.mmap-vacuum { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45)); z-index: 2; }
+.mmap-vacuum.on { filter: drop-shadow(0 0 6px rgba(255, 200, 80, .95)); }
+.mmap-vacuum.unknown { opacity: .5; }
+.mmap-vacuum.error { filter: drop-shadow(0 0 7px #c62828) drop-shadow(0 0 3px #c62828); }
+.mmap.art-ground-floor .mmap-room { font-size: 1.05em; opacity: .7; }
+.mmap.art-ground-floor .mmap-owl { transform: translate(-41%, -27%) scale(.85); }

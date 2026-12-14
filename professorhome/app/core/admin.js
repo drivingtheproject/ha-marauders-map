@@ -540,23 +540,30 @@
   // ── floors ───────────────────────────────────────────────────────────────
   A.tabs.floors = function (main, S) {
     var ctx = S.ctx;
-    var floors = JSON.parse(JSON.stringify(ctx.store.config.floors && ctx.store.config.floors.length ? ctx.store.config.floors : [PH.builtinFloor()]));
+    var floors = JSON.parse(JSON.stringify(PH.mapFloors(ctx.store.config)));
     main.appendChild(el('h2', null, 'Floors'));
     main.appendChild(el('p', 'ad-hint', 'With two or more floors, the map shows tabs to switch, and dots where someone is moving.'));
     floors.forEach(function (f, fi) {
       var b = el('button', 'ad-item');
       b.appendChild(el('span', 'ad-icon', f.builtin ? '📜' : '🗺'));
       var t = el('span', 'ad-grow'); t.appendChild(el('b', null, f.name));
-      t.appendChild(el('div', 'ad-hint', f.builtin ? 'Hand-drawn parchment art · ' + Object.keys(f.rooms || {}).length + ' rooms' : (f.rooms || []).length + ' rooms'));
+      t.appendChild(el('div', 'ad-hint', f.builtin ? 'Hand-drawn parchment art · ' + Object.keys((PH.MAP_ART[f.builtin] || PH.MAP_ART['first-floor']).geometry).length + ' rooms' : (f.rooms || []).length + ' rooms'));
       b.appendChild(t);
       b.onclick = function () { edit(fi); };
       main.appendChild(b);
     });
-    main.appendChild(row(btn('+ Add a floor', 'small', function () {
-      floors.push({ id: D.id(), name: 'Ground Floor', image: '', rooms: [] }); edit(floors.length - 1);
-    })));
+    var adds = row(btn('+ Add a floor', 'small', function () {
+      floors.push({ id: D.id(), name: 'New floor', image: '', rooms: [] }); edit(floors.length - 1);
+    }));
+    Object.keys(PH.MAP_ART).forEach(function (b) {
+      if (floors.some(function (f) { return f.builtin === b; })) return;
+      adds.appendChild(btn('+ Bring back the ' + PH.MAP_ART[b].name, 'ghost small', function () {
+        floors.push(PH.builtinFloor(null, b)); saveAll('added the ' + PH.MAP_ART[b].name);
+      }));
+    });
+    main.appendChild(adds);
 
-    function saveAll(what) { return S.save(what, function (c) { c.floors = floors; }); }
+    function saveAll(what) { return S.save(what, function (c) { c.floors = floors; c.floorsV = 2; }); }
 
     function edit(fi) {
       var f = floors[fi];
@@ -596,14 +603,33 @@
 
     function builtinRooms(f) {
       collectors = [];
+      var art = PH.MAP_ART[f.builtin] || PH.MAP_ART['first-floor'];
       f.rooms = f.rooms || {};
-      Object.keys(PH.MAP_GEOMETRY).forEach(function (k) {
+      main.appendChild(el('p', 'ad-hint', 'Anything named replace_me_… is a placeholder: pick the real entity once it is in Home Assistant.'));
+      Object.keys(art.geometry).forEach(function (k) {
         f.rooms[k] = f.rooms[k] || {};
         var d = el('details', 'ad-details');
-        d.appendChild(el('summary', null, PH.MAP_NAMES[k] || k));
+        d.appendChild(el('summary', null, art.names[k] || k));
         d.appendChild(roomFields(f.rooms[k]));
         main.appendChild(d);
       });
+      function things(title, hint, table, defaults, key, domains) {
+        if (!table) return;
+        f[key] = Object.assign({}, defaults, f[key]);
+        var d = el('details', 'ad-details');
+        d.appendChild(el('summary', null, title));
+        d.appendChild(el('p', 'ad-hint', hint));
+        Object.keys(table).forEach(function (k) {
+          var s = entitySelect(ctx, domains(table[k]), f[key][k]);
+          d.appendChild(field(table[k].name, s));
+          collectors.push(function () { f[key][k] = s.value || ''; });
+        });
+        main.appendChild(d);
+      }
+      things('🚪 Doors', 'Door sensors: the door is drawn open while its sensor is on.', art.doors, art.doorSensors, 'doors',
+        function () { return ['binary_sensor']; });
+      things('🔌 Appliances', 'They glow, shake or wander about the house while they are working.', art.devices, art.deviceEntities, 'devices',
+        function (d) { return { tv: ['media_player', 'switch', 'binary_sensor'], vacuum: ['vacuum'], heater: ['climate', 'switch', 'binary_sensor', 'water_heater'] }[d.kind] || ['binary_sensor', 'sensor', 'switch']; });
     }
 
     function customFloor(f) {

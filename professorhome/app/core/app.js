@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.3.0';
+  var VERSION = PH.VERSION = '3.4.0';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -152,7 +152,9 @@
       v: 2,
       house: { name: '' },   // empty = the theme's own name (Marauder: MARAUDEROS)
       members: [], tasks: [], rewards: PH.defaultRewards(),
-      floors: [PH.builtinFloor ? PH.builtinFloor() : { id: 'first', name: 'First Floor', builtin: 'first-floor' }],
+      // the map module may not be loaded yet: the built-in floors fill in their own entities when they are drawn
+      floors: PH.seedFloors ? PH.seedFloors() : [{ id: 'ground', name: 'Ground Floor', builtin: 'ground-floor' }, { id: 'first', name: 'First Floor', builtin: 'first-floor' }],
+      floorsV: 2,
       pages: PH.defaultPages(),
       calendars: [{ id: 'local', type: 'local', name: 'Family' }],
       settings: { idleReturnSeconds: 120, kidPins: false, thresholds: { hot: 25, cold: 18, humid: 65 },
