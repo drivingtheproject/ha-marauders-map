@@ -842,8 +842,10 @@
           r.glows = !r.rects ? (r.g.glows || []).map(function () { return img(null, b[0], b[1], b[2], 'mmap-wash'); }) : [];
         });
         keys.forEach(function (k) {
-          var r = R[k], t = r.g.trail;
+          // every room with a motion sensor gets footprints: the drawn path, or a short walk across its middle
+          var r = R[k], b = r.g.box, t = r.g.trail || (b && { kind: 'straight', at: [b[0], b[1]], rotate: 0, width: 2.6 });
           if (!t || !r.cfg.motion) return;
+          r.trailKind = t.kind;
           var ms = PH.mapIconShape('motion', (r.cfg.icons || {}).motion);
           if (ms === 'none') return;
           r.trailPre = ms === 'paws' ? 'bluey-trail-' : 'trail-';
@@ -1091,7 +1093,7 @@
           r.lamps[i].title = U.name(st, id);
         });
         if (r.trail) {
-          var m = on(c.motion), kind = r.g.trail.kind;
+          var m = on(c.motion), kind = r.trailKind;
           // a fresh ?n restarts the animation (one URL = one animation clock in the browser)
           if (m && !r.walking) { set(r.trail, r.trailPre + kind + '-walk.svg?' + k + '-' + (++seq)); r.walking = true; }
           else if (!m && r.walking) {
