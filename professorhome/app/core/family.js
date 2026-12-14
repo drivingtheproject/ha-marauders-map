@@ -35,7 +35,8 @@
     a.style.background = m.color;
     a.style.borderColor = m.color;
     if (size) { a.style.width = a.style.height = size + 'px'; a.style.fontSize = Math.round(size * 0.38) + 'px'; }
-    a.textContent = m.emoji || F.initials(m.name);
+    a.textContent = m.icon ? '' : (m.emoji || F.initials(m.name));
+    if (m.icon && !m.picture) { var ic = U.el('img', 'ph-avatar-icon'); ic.alt = ''; ic.src = m.icon; a.appendChild(ic); }
     if (m.picture) {
       var im = U.el('img'); im.alt = '';
       im.onerror = function () { im.remove(); };

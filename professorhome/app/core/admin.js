@@ -17,25 +17,40 @@
   }
   function text(value, ph) { var i = el('input'); i.type = 'text'; i.value = value == null ? '' : value; if (ph) i.placeholder = ph; return i; }
   // pick an emoji from a grid (grouped), or type/paste any other one
+  var AVATARS = ['pup-blue', 'pup-orange', 'pup-cream', 'pup-brown', 'pup-grey', 'pup-red', 'pup-navy', 'pup-mint', 'bone', 'ball', 'kite', 'sun', 'paw', 'icecream'];
   var EMOJI = [
+    ['Pups & play', '🐶 🐕 🐩 🦮 🐾 🦴 🎾 ⚽ 🪁 🛝 🏖️ 🌈 ☀️ 🌻 🍦 🧁 🎈 🎉 🧸 🪀 🎨 🛼 🏊 🚲'],
     ['Animals', '🦄 🦖 🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐔 🐧 🐦 🦉 🦋 🐝 🐞 🐢 🐍 🦕 🐙 🦈 🐬 🐳 🦀 🐠 🦒 🦘 🦔 🐲'],
     ['Faces', '😀 😃 😄 😁 😆 😊 😇 🙂 😉 😍 🥰 😎 🤓 🥳 🤩 😜 🤪 🤠 😺 👻 🤖 👽 🎃 🧙 🧚 🧜 🦸 🦹 👸 🤴 🥷 🧑‍🚀'],
     ['Things', '⭐ 🌟 ✨ ⚡ 🔥 🌈 ☀️ 🌙 ❄️ 🌸 🌻 🍀 🌵 🍄 🎈 🎨 🎸 🎹 🥁 ⚽ 🏀 🏈 🎾 🏓 🛹 🚲 🚀 ✈️ 🚂 🏎️ 🧸 🪁 🎮 📚 🔭 🧪 👑 💎'],
     ['Food', '🍎 🍓 🍒 🍉 🍌 🍍 🥑 🥕 🌽 🍕 🍔 🍟 🌮 🍩 🍪 🧁 🍰 🍦 🍫 🍿 🥨 🧃']
   ];
-  function emojiPicker(value) {
-    var o = { value: value || '', onchange: null };
+  function emojiPicker(value, icon) {
+    var o = { value: value || '', icon: icon || '', onchange: null };
     var box = o.box = el('div', 'ad-emoji');
     var cur = el('button', 'ad-emoji-cur'); cur.type = 'button';
     var grid = el('div', 'ad-emoji-grid');
     var other = text('', 'or paste any emoji');
     other.className = 'ad-emoji-other';
-    function set(v) {
-      o.value = v || '';
-      cur.textContent = o.value || '— none —';
-      [].forEach.call(grid.querySelectorAll('.ad-emoji-pick'), function (b) { b.classList.toggle('on', b.textContent === o.value); });
+    function set(v, ic) {
+      o.value = ic ? '' : (v || ''); o.icon = ic || '';
+      cur.textContent = o.value || (o.icon ? '' : '— none —');
+      if (o.icon) { var im = el('img'); im.src = o.icon; im.alt = ''; cur.appendChild(im); }
+      [].forEach.call(grid.querySelectorAll('.ad-emoji-pick'), function (b) { b.classList.toggle('on', b.dataset.icon ? b.dataset.icon === o.icon : b.textContent === o.value); });
       if (o.onchange) o.onchange(o.value);
     }
+    // cartoon pups and playthings (our own drawings), first in the Bluey theme
+    function avatars() {
+      grid.appendChild(el('div', 'ad-emoji-group', 'Cartoon pups & things'));
+      AVATARS.forEach(function (n) {
+        var b = el('button', 'ad-emoji-pick ad-avatar-pick'); b.type = 'button'; b.dataset.icon = 'avatars/' + n + '.svg';
+        var im = el('img'); im.src = b.dataset.icon; im.alt = n; b.appendChild(im);
+        b.onclick = function () { set('', b.dataset.icon); box.classList.remove('open'); };
+        grid.appendChild(b);
+      });
+    }
+    var bluey = document.documentElement.dataset.theme === 'bluey';
+    if (bluey) avatars();
     cur.onclick = function () { box.classList.toggle('open'); };
     EMOJI.forEach(function (g) {
       grid.appendChild(el('div', 'ad-emoji-group', g[0]));
@@ -45,6 +60,7 @@
         grid.appendChild(b);
       });
     });
+    if (!bluey) avatars();
     var none = el('button', 'ph-btn ghost small', 'No emoji'); none.type = 'button';
     none.onclick = function () { set(''); box.classList.remove('open'); };
     other.oninput = function () { var v = other.value.trim(); if (v) set(Array.from(v).slice(0, 3).join('')); };
@@ -53,7 +69,7 @@
     // inside a <label>: a click on the grid's gaps must not 'click' the first button again
     grid.addEventListener('click', function (e) { if (e.target.tagName !== 'BUTTON' && e.target.tagName !== 'INPUT') e.preventDefault(); });
     box.appendChild(cur); box.appendChild(grid);
-    set(o.value);
+    set(o.value, o.icon);
     return o;
   }
   function num(value, min) { var i = el('input'); i.type = 'number'; i.inputMode = 'numeric'; i.value = value == null ? '' : value; if (min != null) i.min = min; return i; }
@@ -307,11 +323,11 @@
       var name = text(m.name, 'Name');
       var role = select([['kid', 'Kid'], ['parent', 'Parent']], m.role === 'kid' ? 'kid' : 'parent');
       var nick = text(m.nick || '', 'What the family calls them (optional)');
-      var emoji = emojiPicker(m.emoji || '');
+      var emoji = emojiPicker(m.emoji || '', m.icon || '');
       var photo = m.picture || '', face = el('div', 'ad-mepic');
       function paintFace() {
         face.textContent = '';
-        face.appendChild(F.avatar(ctx, { name: name.value || m.name || '?', color: color, emoji: emoji.value, picture: photo }, 72));
+        face.appendChild(F.avatar(ctx, { name: name.value || m.name || '?', color: color, emoji: emoji.value, icon: emoji.icon, picture: photo }, 72));
       }
       var up = el('input'); up.type = 'file'; up.accept = 'image/*'; up.style.display = 'none';
       up.onchange = function () {
@@ -338,7 +354,7 @@
       main.appendChild(field('Role', role));
       main.appendChild(field('Picture', photoRow, 'A photo of them. Without one: their emoji, or their initials.'));
       main.appendChild(field('Colour', colors));
-      main.appendChild(field('Emoji instead of initials', emoji.box));
+      main.appendChild(field('Emoji or cartoon instead of initials', emoji.box));
       emoji.onchange = paintFace;
       paintFace();
       main.appendChild(field('Home Assistant person (optional)', person, 'With the Home Assistant module: shows home or away, and their HA picture.'));
@@ -372,7 +388,7 @@
           if ((role.value !== 'kid') && !p && !m.pin) { PH.toast('Grown-ups need a PIN'); return; }
           S.save((isNew ? 'added ' : 'changed ') + nm + ' (' + role.value + ')', function (c) {
             c.members = c.members || [];
-            var rec = { id: m.id, name: nm, nick: nick.value.trim() || undefined, role: role.value, color: color, emoji: emoji.value || undefined,
+            var rec = { id: m.id, name: nm, nick: nick.value.trim() || undefined, role: role.value, color: color, emoji: emoji.value || undefined, icon: emoji.icon || undefined,
               picture: photo || undefined, person: person.value || undefined,
               calendars: cals.value().length ? cals.value() : undefined,
               pin: clearPin.input.checked ? undefined : (p ? D.hashPin(p) : m.pin) };
@@ -1290,7 +1306,8 @@
   A.tabs.spells = function (main, S) {
     var ctx = S.ctx;
     main.appendChild(el('h2', null, '🪄 Spells'));
-    main.appendChild(el('p', 'ad-hint', 'Buttons beside the map that run a Home Assistant scene, script or automation. Casting one also tells HA (event “professorhome_spell”) and goes in the log.'));
+    main.appendChild(el('p', 'ad-hint', 'Buttons beside the map that run a Home Assistant scene, script or automation. Casting one also tells HA (event “professorhome_spell”) and goes in the log. ' +
+      'In the Bluey theme they get playful game names (Lumos is the Feather Wand, Nox the Magic Xylophone, Muffliato Asparagus…): type your own in the second box.'));
     var spells = JSON.parse(JSON.stringify((ctx.store.config.settings || {}).spells || []));
     var NAMES = [['Lumos', '💡', 'lights on'], ['Nox', '🌑', 'lights off'], ['Muffliato', '🤫', 'quiet the house'], ['Alohomora', '🔓', 'unlock'],
       ['Colloportus', '🔒', 'lock up'], ['Accio coffee', '☕', 'start the coffee'], ['Expecto Patronum', '🦌', 'security on'], ['Nox Maxima', '🛌', 'bedtime']];
@@ -1314,7 +1331,10 @@
         };
         var ent = entitySelect(ctx, DOMAINS, sp.entity);
         ent.onchange = ent.oninput = function () { sp.entity = ent.value.trim() || undefined; };
-        list.appendChild(row(icon, name, ent,
+        var bd = (PH.BLUEY_SPELLS || {})[String(sp.name || '').trim().toLowerCase()];
+        var bn = text(sp.blueyName || '', bd ? bd[0] + ' (Bluey)' : 'Name in the Bluey theme');
+        bn.oninput = function () { sp.blueyName = bn.value.trim() || undefined; };
+        list.appendChild(row(icon, name, bn, ent,
           btn('↑', 'ghost small', function () { if (i) { spells.splice(i - 1, 0, spells.splice(i, 1)[0]); drawSpells(); } }),
           btn('✕', 'ghost small danger', function () { spells.splice(i, 1); drawSpells(); })));
       });
