@@ -130,11 +130,10 @@
   var GROUND_WINDOWS = {
     kitchen_south: { name: 'Kitchen window (terrace side)', from: [322, 274], to: [604, 274], inward: [0, 1] },
     terrace_door:  { name: 'Terrace sliding door', from: [706, 274], to: [958, 274], inward: [0, 1] },
-    living_south:  { name: 'Living room window', from: [1063, 274], to: [1349, 274], inward: [0, 1] },
-    kitchen_east:  { name: 'Kitchen window (east)', from: [266, 345], to: [266, 456], inward: [1, 0] }
+    living_south:  { name: 'Living room window', from: [1063, 274], to: [1349, 274], inward: [0, 1] }
   };
   var GROUND_SHUTTERS = { kitchen_south: 'cover.replace_me_kitchen_shutter', terrace_door: 'cover.replace_me_terrace_shutter',
-    living_south: 'cover.replace_me_living_room_shutter', kitchen_east: 'cover.replace_me_kitchen_east_shutter' };
+    living_south: 'cover.replace_me_living_room_shutter' };
   // appliances: drawn in the art already, they glow or spin while they are working; the robot has no drawing, so it gets one
   var GROUND_DEVICES = {
     tv:      { name: 'TV', kind: 'tv', box: [1378, 350, 32, 134] },
@@ -153,7 +152,8 @@
     'first-floor': { id: 'first', name: 'First Floor', w: W, h: H, base: 'floorplan.jpg', night: 'floorplan-night.jpg',
       paper: 'floorplan-paper.jpg', ink: 'floorplan-ink.webp', sky: 'sky-', geometry: GEOMETRY, rooms: ROOMS, names: PH.MAP_NAMES },
     'ground-floor': { id: 'ground', name: 'Ground Floor', w: GW, h: GH, base: 'ground.jpg', night: 'ground-night.jpg',
-      paper: 'ground-paper.jpg', ink: 'ground-ink.webp', sky: 'ground-sky-', geometry: GROUND_GEOMETRY, rooms: GROUND_ROOMS, names: GROUND_NAMES,
+      paper: 'ground-paper.jpg', ink: 'ground-ink.webp', sky: 'ground-sky-',
+      sunPath: { x0: 300, x1: 1340, y: 224, lift: 26, aim: [836, 900] }, geometry: GROUND_GEOMETRY, rooms: GROUND_ROOMS, names: GROUND_NAMES,
       doors: GROUND_DOORS, doorSensors: GROUND_DOOR_SENSORS, windows: GROUND_WINDOWS, shutters: GROUND_SHUTTERS, inside: [266, 273, 1140, 587], devices: GROUND_DEVICES, deviceEntities: GROUND_DEVICE_ENTITIES }
   };
   PH.MAP_ART = ART;
@@ -398,8 +398,8 @@
         Object.keys(art.windows).forEach(function (k, i) {
           var w = art.windows[k], id = pick(floor.shutters, art.shutters, k);
           var grad = svgEl('linearGradient', { id: uid + i, gradientUnits: 'userSpaceOnUse' }, defs);
-          svgEl('stop', { offset: '0', 'stop-color': '#ffc93c', 'stop-opacity': '.72' }, grad);
-          svgEl('stop', { offset: '.5', 'stop-color': '#ffd25a', 'stop-opacity': '.38' }, grad);
+          svgEl('stop', { offset: '0', 'stop-color': '#ffd04d', 'stop-opacity': '.42' }, grad);
+          svgEl('stop', { offset: '.5', 'stop-color': '#ffd86a', 'stop-opacity': '.2' }, grad);
           svgEl('stop', { offset: '1', 'stop-color': '#ffd25a', 'stop-opacity': '0' }, grad);
           var beam = svgEl('polygon', { 'class': 'sun-beam', fill: 'url(#' + uid + i + ')' }, g);
           // a closed shutter: slats over the window
@@ -422,14 +422,23 @@
         var s = ctx.state('sun.sun'), up = !!s && s.state === 'above_horizon';
         var az = s ? parseFloat(s.attributes.azimuth) : NaN, el = s ? parseFloat(s.attributes.elevation) : NaN;
         if (isNaN(el)) el = 35;
-        var rad = Math.PI / 180, dx = Math.sin(az * rad), dy = -Math.cos(az * rad);   // the way the light travels (south is up)
+        var rad = Math.PI / 180, gdx = Math.sin(az * rad), gdy = -Math.cos(az * rad);   // the way the light travels (south is up)
+        // the rays come from the sun drawn above the house: the same place as the sky picture puts it
+        var art = artOf(cur), b = skyBucket(), dx = gdx, dy = gdy;
+        if (art && art.sunPath && b && b.indexOf('day_') === 0) {
+          var t = +b.slice(4) / 8, sp = art.sunPath;
+          var sx = sp.x0 + t * (sp.x1 - sp.x0), sy = sp.y - Math.sin(Math.PI * t) * sp.lift;
+          var vx = sp.aim[0] - sx, vy = sp.aim[1] - sy, vl = Math.hypot(vx, vy);
+          dx = vx / vl; dy = vy / vl;
+        }
         // low sun reaches deep into the room, high sun only a little
-        var reach = Math.max(70, Math.min(360, 60 / Math.tan(Math.max(4, el) * rad)));
+        var reach = Math.max(120, Math.min(380, 80 / Math.tan(Math.max(4, el) * rad)));
         sunlit.wins.forEach(function (o) {
           var w = o.w, open = shutterOpen(o.id);
-          var face = up && !isNaN(az) ? dx * w.inward[0] + dy * w.inward[1] : 0;
+          // only windows on the sun's side of the house get any (by the real compass)
+          var face = up && !isNaN(az) ? gdx * w.inward[0] + gdy * w.inward[1] : 0;
           o.shutter.style.opacity = (1 - open).toFixed(2);
-          var strength = face > 0.12 ? Math.min(1, 0.35 + face) * open * Math.min(1, Math.max(0.3, el / 10)) : 0;
+          var strength = face > 0.12 ? Math.min(1, 0.45 + face) * open * Math.min(1, Math.max(0.3, el / 10)) : 0;
           o.beam.style.opacity = strength.toFixed(2);
           if (!strength) return;
           var ex = dx * reach, ey = dy * reach, a = w.from, b = w.to;

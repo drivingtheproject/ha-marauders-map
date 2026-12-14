@@ -60,7 +60,7 @@
         put(S(G.devices.washer, 'on', { friendly_name: 'Washer' }));
         put(S(G.devices.dryer, 'off', { friendly_name: 'Dryer' }));
         Object.keys(G.shutters).forEach(function (k) {
-          put(S(G.shutters[k], k === 'kitchen_east' ? 'closed' : 'open', { friendly_name: k.replace(/_/g, ' ') + ' shutter', current_position: k === 'kitchen_east' ? 0 : 100 }));
+          put(S(G.shutters[k], 'open', { friendly_name: k.replace(/_/g, ' ') + ' shutter', current_position: 100 }));
         });
       }
       [['alex', 'Alex', 'home', 42], ['sam', 'Sam', 'not_home', 18], ['riya', 'Riya', 'home', 65], ['kabir', 'Kabir', 'School', 9]].forEach(function (p) {
