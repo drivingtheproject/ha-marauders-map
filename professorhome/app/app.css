@@ -830,3 +830,9 @@ html[data-theme="bluey"] .rm-preset:nth-child(3n+3) { background: #5bb04a; }
 .ad-iconopt.on { border-color: var(--accent, #c0392b); }
 .ad-lightline { flex-wrap: wrap; }
 #ph-debug { position: fixed; left: 8px; bottom: 8px; z-index: 9999; max-width: 46vw; margin: 0; padding: 8px 10px; background: rgba(0, 0, 0, .78); color: #b9f6ca; font: 12px/1.4 monospace; border-radius: 8px; pointer-events: none; white-space: pre-wrap; }
+/* the map with every floor at once */
+.ph-marauders-map.mmap-split { flex-direction: row; align-items: stretch; gap: 14px; }
+.ph-marauders-map.mmap-split.split-stack { flex-direction: column; }
+.mmap-split > .mmap-pane { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.mmap-split > .mmap-pane + .mmap-pane .mmap-offline { display: none; }
+.mmap-tab.mmap-only { cursor: default; }

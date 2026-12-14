@@ -222,7 +222,7 @@
     var input, get;
     if (o.type === 'bool') { var c = check(v, o.label); c.input.onchange = function () { m[o.key] = c.input.checked; }; return c; }
     if (o.type === 'number') { input = num(v); get = function () { return input.value === '' ? undefined : +input.value; }; }
-    else if (o.type === 'select') { input = select(o.choices, v); get = function () { return input.value; }; }
+    else if (o.type === 'select') { input = select(typeof o.choices === 'function' ? o.choices(ctx) : o.choices, v); get = function () { return input.value; }; }
     else if (o.type === 'entity') { input = entitySelect(ctx, [o.domain], v); get = function () { return input.value || undefined; }; }
     else if (o.type === 'list') { input = select(listChoices(ctx), v || 'todo'); get = function () { return input.value; }; }
     else if (o.type === 'calendar') { input = select([['', 'The house default']].concat(calChoices(ctx, true)), v || ''); get = function () { return input.value || undefined; }; }
