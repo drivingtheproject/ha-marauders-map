@@ -380,6 +380,44 @@ async function route(req, res) {
     if (r.conflict) return send(res, 409, { rev: r.doc.rev, value: r.doc.value });
     return send(res, 200, { rev: r.doc.rev });
   }
+  // ── backup and restore (🔑 → 💾 Backup). Secrets (tokens) and photo files are not in it. ──
+  if (p === '/api/backup' && m === 'GET') {
+    const docs = {};
+    Object.keys(store.docs).forEach(k => { docs[k] = store.docs[k].value; });
+    const day = new Date().toISOString().slice(0, 10);
+    return send(res, 200, Buffer.from(JSON.stringify({ app: 'professorhome', version: require('./package.json').version, at: Date.now(), docs }, null, 1)),
+      { 'Content-Type': 'application/json', 'Content-Disposition': 'attachment; filename="professorhome-backup-' + day + '.json"' });
+  }
+  if (p === '/api/backups' && m === 'GET') {
+    const dir = path.join(DATA_DIR, 'backups');
+    let list = [];
+    try { list = fs.readdirSync(dir).filter(n => /^store-[\w-]+\.json$/.test(n)).map(n => { const st = fs.statSync(path.join(dir, n)); return { name: n, at: st.mtimeMs, size: st.size }; }); } catch (e) {}
+    return send(res, 200, list.sort((a, b) => b.name.localeCompare(a.name)));
+  }
+  if (p === '/api/restore' && m === 'POST') {
+    const b = await readJSONBody(req);
+    let docs = null;
+    if (b.from) {
+      if (!/^store-[\w-]+\.json$/.test(b.from)) return fail(res, 400, 'bad name');
+      const old = readJSON(path.join(DATA_DIR, 'backups', b.from), null);
+      if (!old || !old.docs) return fail(res, 404, 'That copy is gone');
+      docs = {}; Object.keys(old.docs).forEach(k => { docs[k] = old.docs[k] && old.docs[k].value; });
+    } else if (b.docs && typeof b.docs === 'object') docs = b.docs;
+    if (!docs || !docs.config || typeof docs.config !== 'object') return fail(res, 400, 'That is not a ProfessorHome backup');
+    // keep what there is now, in case
+    const dir = path.join(DATA_DIR, 'backups');
+    fs.mkdirSync(dir, { recursive: true });
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-');
+    fs.writeFileSync(path.join(dir, 'store-' + stamp + '-before-restore.json'), JSON.stringify(store));
+    Object.keys(docs).forEach(k => {
+      if (!KEY_RE.test(k)) return;
+      const cur = store.docs[k];
+      store.docs[k] = { rev: (cur ? cur.rev : 0) + 1, value: docs[k], at: Date.now() };
+      broadcast('doc', { key: k, rev: store.docs[k].rev, value: docs[k], by: 'restore' });
+    });
+    writeJSON(STORE_FILE, store);
+    return send(res, 200, { ok: true, docs: Object.keys(docs).length });
+  }
   if (p === '/api/stream' && m === 'GET') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.write('retry: 3000\n\n');

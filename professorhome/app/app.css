@@ -1211,3 +1211,35 @@ html.ph-dim .ph-admin { filter: none; }
 .sb-item.on span:last-child { text-decoration: line-through; opacity: .7; }
 .ad-baggrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
 .ad-bag { width: 100%; font: inherit; }
+
+/* ── guest card ── */
+.gu-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.gu-wifi { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.gu-qrwrap { flex: 0 0 auto; }
+.gu-qr { width: 190px; height: 190px; padding: 6px; background: #fff; border-radius: 10px; }
+.gu-qr svg { width: 100%; height: 100%; display: block; }
+.gu-full .gu-qr { width: min(46vmin, 340px); height: min(46vmin, 340px); }
+.gu-wtext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gu-label { margin-top: 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; opacity: .75; }
+.gu-ssid, .gu-pass { font-size: 22px; word-break: break-all; }
+.gu-rules { margin: 4px 0 8px 1.2em; padding: 0; }
+.gu-rules li { margin: 3px 0; }
+.gu-note { font-style: italic; }
+.gu-code.on { font-size: 20px; font-weight: 700; }
+.gu-full { max-width: 760px; }
+.ad-qrprev .gu-qr { width: 140px; height: 140px; margin-top: 8px; }
+/* ── our week ── */
+.rc-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.rc-range { flex: 1; text-align: center; font-weight: 700; }
+.rc-star { margin: 4px 0 10px; padding: 8px 12px; border-radius: var(--radius); background: rgba(var(--wax-rgb), .1); font-weight: 700; }
+.rc-kids { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.rc-kid { padding: 10px; border-radius: var(--radius); background: rgba(var(--hi-rgb), .35); }
+.rc-khead { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.rc-line { display: flex; align-items: baseline; gap: 6px; padding: 2px 0; }
+.rc-ic { width: 1.5em; text-align: center; }
+.rc-total { margin-top: 10px; font-style: italic; }
+.rc-photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.rc-photos .gu-label { flex-basis: 100%; }
+.rc-pic { width: 150px; height: 100px; border-radius: 8px; background-size: cover; background-position: center; box-shadow: 0 2px 6px rgba(0, 0, 0, .3); }
+.rc-full { max-width: 900px; max-height: 90vh; overflow: auto; }
+.gu-full > .ph-btn { margin-top: 12px; }

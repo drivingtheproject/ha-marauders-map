@@ -34,7 +34,9 @@
     photoday: ['📅', 'Photo of the day, with “on this day” memories'],
     goals: ['🫙', 'Savings goals: a jar that fills up from pocket money or points'],
     rota: ['🔄', 'Chore rota: jobs that take turns, scoreboard and star of the week'],
-    schoolbag: ['🎒', 'School bag: what to pack for each school day']
+    schoolbag: ['🎒', 'School bag: what to pack for each school day'],
+    guest: ['🛎', 'Guest card: Wi-Fi QR code, house rules, door code'],
+    recap: ['📊', 'Our week: chores, points, reading and photos, per kid']
   };
   var ICONS = ['🏠', '⭐', '📅', '📜', '🗺', '🎨', '🍳', '🧹', '🎁', '🖼', '🎮', '📚', '🌙', '☀️', '🦄', '🦖', '⚽', '🎵', '🌱', '✨'];
 
@@ -141,7 +143,7 @@
           p.modules = p.modules || [];
           var m = { type: t, area: area };
           if (t === 'todo') m.list = 'todo';
-          if (['calendar', 'todo', 'photos', 'drawing', 'tasks', 'rewards', 'reminders', 'marauders-map', 'reading', 'allowance', 'games', 'meals', 'routine', 'messages', 'photoday', 'goals', 'rota', 'schoolbag'].indexOf(t) >= 0) m.grow = true;
+          if (['calendar', 'todo', 'photos', 'drawing', 'tasks', 'rewards', 'reminders', 'marauders-map', 'reading', 'allowance', 'games', 'meals', 'routine', 'messages', 'photoday', 'goals', 'rota', 'schoolbag', 'recap'].indexOf(t) >= 0) m.grow = true;
           p.modules.push(m);
           changed();
         });
