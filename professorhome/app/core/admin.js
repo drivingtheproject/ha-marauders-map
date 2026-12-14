@@ -121,6 +121,80 @@
     w.value = function () { return [].slice.call(w.querySelectorAll('select,input')).map(function (s) { return s.value.trim(); }).filter(Boolean); };
     return w;
   }
+  // pick a map icon from a grid of pictures (PH.MAP_ICONS[kind]); idFn gives the entity, for the 'auto' look
+  function iconChoice(kind, value, idFn, hint) {
+    var w = el('div', 'ad-iconpick'), grid = el('div', 'ad-icongrid');
+    var cur = el('button', 'ad-iconcur'); cur.type = 'button'; cur.title = 'Map icon';
+    w.value = value || 'auto';
+    function file(v) {
+      var id = idFn ? idFn() : '';
+      if (kind === 'light') return 'map/' + PH.mapIconFile('light', PH.lightShape(v, id, hint), 'on');
+      if (kind === 'motion') return null;          // shown as an emoji
+      return 'map/' + PH.mapIconFile(kind, PH.mapIconShape(kind, v), kind === 'smoke' ? 'ok' : null);
+    }
+    function pic(v) {
+      var f = file(v), b = el('span', 'ad-iconimg');
+      if (kind === 'motion') b.textContent = { none: '🚫', paws: '🐾', footprints: '👣' }[PH.mapIconShape('motion', v)] || '👣';
+      else if (f) { var i = el('img'); i.src = f; i.alt = ''; b.appendChild(i); }
+      return b;
+    }
+    function label(v) { var o = PH.MAP_ICONS[kind].filter(function (c) { return c[0] === v; })[0]; return o ? o[1] : v; }
+    function paint() {
+      cur.textContent = ''; cur.appendChild(pic(w.value)); cur.appendChild(el('span', 'ad-iconname', label(w.value)));
+      cur.appendChild(el('span', 'ad-iconcaret', '▾'));
+    }
+    cur.onclick = function () {
+      if (!grid.hidden && grid.childNodes.length) { grid.hidden = true; return; }
+      grid.textContent = '';
+      PH.MAP_ICONS[kind].forEach(function (c) {
+        var b = el('button', 'ad-iconopt' + (c[0] === w.value ? ' on' : '')); b.type = 'button'; b.dataset.v = c[0];
+        b.appendChild(pic(c[0])); b.appendChild(el('span', null, c[1]));
+        b.onclick = function () { w.value = c[0]; grid.hidden = true; paint(); w.dispatchEvent(new Event('change')); };
+        grid.appendChild(b);
+      });
+      grid.hidden = false;
+      // keep the grid inside its box (lights sit at the right edge)
+      grid.style.left = '0px';
+      var box = (w.closest('details') || document.body).getBoundingClientRect(), g = grid.getBoundingClientRect();
+      if (g.right > box.right - 8) grid.style.left = Math.min(0, box.right - 8 - g.right) + 'px';
+      setTimeout(function () {
+        document.addEventListener('click', function off(e) {
+          if (!w.contains(e.target)) grid.hidden = true;
+          if (grid.hidden) document.removeEventListener('click', off, true);
+        }, true);
+      }, 0);
+    };
+    grid.hidden = true;
+    w.refresh = paint;
+    paint();
+    w.appendChild(cur); w.appendChild(grid);
+    return w;
+  }
+  // lights, each with its own map icon
+  function lightList(ctx, values, icons, hints) {
+    var w = el('div', 'ad-multi');
+    function add(v, ic, hint) {
+      var line = el('div', 'ad-row ad-lightline');
+      var s = entitySelect(ctx, ['light', 'switch'], v);
+      var pick = iconChoice('light', ic, function () { return s.value; }, hint);
+      s.addEventListener('change', pick.refresh); s.addEventListener('input', pick.refresh);
+      line.appendChild(s); line.appendChild(pick);
+      line.appendChild(btn('✕', 'ghost small', function () { line.remove(); }));
+      line._get = function () { return { id: s.value.trim(), icon: pick.value }; };
+      w.insertBefore(line, more);
+    }
+    var more = btn('+ add a light', 'ghost small', function () { add('', 'auto'); });
+    w.appendChild(more);
+    (values || []).forEach(function (v, i) { add(v, (icons || [])[i], (hints || {})[i]); });
+    w.value = function () {
+      var out = { lights: [], icons: [] };
+      [].slice.call(w.querySelectorAll('.ad-lightline')).forEach(function (l) {
+        var g = l._get(); if (!g.id) return; out.lights.push(g.id); out.icons.push(g.icon || 'auto');
+      });
+      return out;
+    };
+    return w;
+  }
   // tick several of [[value, label]]
   function picks(choices, values) {
     var w = el('div', 'ad-picks');
@@ -667,19 +741,24 @@
     var collectors = [];
     function collect() { collectors.forEach(function (c) { c(); }); }
 
-    function roomFields(r) {
-      var lights = multiEntity(ctx, ['light', 'switch'], r.lights);
+    function roomFields(r, g) {
+      var ic = r.icons || {};
+      var lights = lightList(ctx, r.lights, ic.lights, g && g.lampIcons);
       var motion = entitySelect(ctx, ['binary_sensor'], r.motion);
+      var mIcon = iconChoice('motion', ic.motion);
       var temp = entitySelect(ctx, ['sensor'], r.temperature);
       var hum = entitySelect(ctx, ['sensor'], r.humidity);
       var smoke = entitySelect(ctx, ['binary_sensor'], r.smoke);
+      var sIcon = iconChoice('smoke', ic.smoke);
       var box = el('div', 'ad-room');
-      box.appendChild(field('Lights (tap a lamp to toggle)', lights));
-      box.appendChild(row(field('Motion (footprints)', motion), field('Smoke', smoke)));
+      box.appendChild(field('Lights (tap one on the map to toggle) · pick each light’s map icon', lights));
+      box.appendChild(row(field('Motion', row(motion, mIcon)), field('Smoke', row(smoke, sIcon))));
       box.appendChild(row(field('Temperature', temp), field('Humidity', hum)));
       collectors.push(function () {
-        r.lights = lights.value(); r.motion = motion.value || undefined; r.temperature = temp.value || undefined;
+        var l = lights.value();
+        r.lights = l.lights; r.motion = motion.value || undefined; r.temperature = temp.value || undefined;
         r.humidity = hum.value || undefined; r.smoke = smoke.value || undefined;
+        r.icons = { lights: l.icons, motion: mIcon.value, smoke: sIcon.value };
       });
       return box;
     }
@@ -690,10 +769,10 @@
       f.rooms = f.rooms || {};
       main.appendChild(el('p', 'ad-hint', 'Anything named replace_me_… is a placeholder: pick the real entity once it is in Home Assistant.'));
       Object.keys(art.geometry).forEach(function (k) {
-        f.rooms[k] = f.rooms[k] || {};
+        f.rooms[k] = f.rooms[k] || JSON.parse(JSON.stringify(art.rooms[k] || {}));   // start from the built-in entities
         var d = el('details', 'ad-details');
         d.appendChild(el('summary', null, art.names[k] || k));
-        d.appendChild(roomFields(f.rooms[k]));
+        d.appendChild(roomFields(f.rooms[k], art.geometry[k]));
         main.appendChild(d);
       });
       function things(title, hint, table, defaults, key, domains) {
@@ -718,6 +797,15 @@
         art.power, 'power', function () { return ['switch', 'input_boolean']; });
       things('🔌 Appliances', 'They glow, shake or wander about the house while they are working.', art.devices, art.deviceEntities, 'devices',
         function (d) { return { tv: ['media_player', 'switch', 'binary_sensor'], vacuum: ['vacuum'], heater: ['climate', 'switch', 'binary_sensor', 'water_heater'] }[d.kind] || ['binary_sensor', 'sensor', 'switch']; });
+      if (art.devices && art.devices.vacuum) {
+        f.icons = f.icons || {};
+        var vIcon = iconChoice('vacuum', f.icons.vacuum);
+        var vd = el('details', 'ad-details');
+        vd.appendChild(el('summary', null, '🎨 Robot vacuum icon'));
+        vd.appendChild(field('How the robot looks on the map', vIcon));
+        main.appendChild(vd);
+        collectors.push(function () { f.icons.vacuum = vIcon.value; });
+      }
       if (art.devices && art.devices.vacuum) vacuumCalibration(f, art);
     }
 

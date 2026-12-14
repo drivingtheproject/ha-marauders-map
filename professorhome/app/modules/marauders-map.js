@@ -77,7 +77,7 @@
                 readings: [880, 520] },
     // lampGlow: a light that lights only part of the house (by its index in lamps); the others light the room
     living:   { zones: [[920, 273, 488, 282]], label: [1180, 292], lamps: [[1205, 395], [1378, 300]],
-                lampGlow: { 1: [[1250, 273, 158, 150]] },
+                lampGlow: { 1: [[1250, 273, 158, 150]] }, lampIcons: { 1: 'floorlamp' },
                 trail: { kind: 'straight', at: [1110, 360], rotate: 90 }, readings: [940, 300] },
     wc:       { zones: [[265, 567, 138, 145]], label: [334, 700], lamps: [[345, 645]],
                 trail: { kind: 'turn', at: [372, 615], rotate: 0, width: 2.4 }, readings: [282, 585] },
@@ -99,6 +99,7 @@
       lamps: (q.lamps || [[z[0] + z[2] / 2, z[1] + z[3] / 2]]).map(gp),
       smoke: q.smoke && gp(q.smoke), readings: q.readings && gp(q.readings),
       trail: q.trail && Object.assign({}, q.trail, { at: gp(q.trail.at) }),
+      lampIcons: q.lampIcons,
       lampGlow: q.lampGlow && Object.keys(q.lampGlow).reduce(function (o, i) { o[i] = q.lampGlow[i].map(gr); return o; }, {})
     };
   });
@@ -290,6 +291,41 @@
     var d = PH.BLUEY_SPELLS[String(sp.name || '').trim().toLowerCase()];
     return { name: sp.blueyName || (d && d[0]) || sp.name, icon: sp.blueyIcon || (d && d[1]) || sp.icon || '✨' };
   };
+  // ── map icons a family can choose per light / sensor (🔑 → Floors). 'auto' = the theme's own look:
+  // Marauder candles and footprints; Bluey ceiling lights (lamps get a lamp) and paw prints.
+  PH.MAP_ICONS = {
+    light: [['auto', 'Theme default'], ['ceiling', 'Ceiling light'], ['pendant', 'Pendant'], ['spot', 'Spotlight'],
+      ['floorlamp', 'Floor lamp'], ['tablelamp', 'Table lamp'], ['wall', 'Wall light'], ['strip', 'LED strip'],
+      ['bulb', 'Bulb'], ['candle', 'Candle']],
+    motion: [['auto', 'Theme default'], ['footprints', 'Footprints'], ['paws', 'Paw prints'], ['none', 'Nothing']],
+    smoke: [['auto', 'Theme default'], ['puff', 'Smoke puff'], ['detector', 'Ceiling detector']],
+    vacuum: [['auto', 'Theme default'], ['round', 'Round robot'], ['dshape', 'D-shaped robot']]
+  };
+  function blueyNow() { return document.documentElement.dataset.theme === 'bluey'; }
+  // the light shape for a light: the family's choice, else the theme's (a lamp entity or an art hint gets a lamp)
+  PH.lightShape = function (choice, id, hint) {
+    if (choice && choice !== 'auto') return choice;
+    if (!blueyNow()) return 'candle';
+    if (hint) return hint;
+    id = String(id || '').toLowerCase();
+    return /lamp/.test(id) ? 'floorlamp' : /spot/.test(id) ? 'spot' : /strip|led_?band/.test(id) ? 'strip' :
+      /pendant/.test(id) ? 'pendant' : /sconce|wall_?light/.test(id) ? 'wall' : 'ceiling';
+  };
+  // file for a choosable icon in a state: light on/off/unknown, smoke ok/alarm/unknown, vacuum
+  PH.mapIconFile = function (kind, shape, st) {
+    if (kind === 'light') return (shape === 'candle' ? 'candle-' : shape === 'bulb' ? 'bulb-' : 'light-' + shape + '-') + (st || 'on') + '.svg';
+    if (kind === 'smoke') return (shape === 'detector' ? 'smoke-det-' : 'smoke-') + (st || 'ok') + '.svg';
+    if (kind === 'vacuum') return shape === 'dshape' ? 'vacuum-d.svg' : 'vacuum.svg';
+    if (kind === 'motion') return shape === 'none' ? null : (shape === 'paws' ? 'bluey-trail-' : 'trail-') + 'straight-walk.svg';
+    return null;
+  };
+  PH.mapIconShape = function (kind, choice) {
+    if (choice && choice !== 'auto') return choice;
+    if (kind === 'motion') return blueyNow() ? 'paws' : 'footprints';
+    if (kind === 'smoke') return 'puff';
+    if (kind === 'vacuum') return 'round';
+    return choice;
+  };
   function artOf(floor) {
     var a = floor && floor.builtin ? (ART[floor.builtin] || ART['first-floor']) : null;
     if (a && a.bluey && document.documentElement.dataset.theme === 'bluey') return a._bluey || (a._bluey = Object.assign({}, a, a.bluey, { theme: 'bluey' }));
@@ -438,7 +474,7 @@
           if (!id && !o.power) return;
           var X = function (x) { return x / art.w * 100; }, Y = function (y) { return y / art.h * 100; };
           if (d.kind === 'vacuum') {
-            o.el = img('vacuum.svg', X(d.dock[0]), Y(d.dock[1]), 2.3, 'mmap-tap mmap-vacuum');
+            o.el = img(PH.mapIconFile('vacuum', PH.mapIconShape('vacuum', (floor.icons || {})[k])), X(d.dock[0]), Y(d.dock[1]), 2.3, 'mmap-tap mmap-vacuum');
             o.path = d.path.map(function (p) { return { left: X(p[0]) + '%', top: Y(p[1]) + '%' }; });
             o.live = vacuumLive(floor, art, o);
           } else {
@@ -752,11 +788,8 @@
       if (ro) ro.observe(stage);
       window.addEventListener('resize', fit);
 
-      // the Bluey theme: light bulbs instead of candles, paw prints instead of footprints
-      var LAMP = 'candle-', TRAIL = 'trail-';
+      // icons follow the theme (candles + footprints, or ceiling lights + paw prints) unless the family chose one
       function build(floor) {
-        var isBluey = document.documentElement.dataset.theme === 'bluey';
-        LAMP = isBluey ? 'bulb-' : 'candle-'; TRAIL = isBluey ? 'bluey-trail-' : 'trail-';
         cur = floor;
         var art = artOf(floor);
         stage.textContent = '';
@@ -807,6 +840,9 @@
         keys.forEach(function (k) {
           var r = R[k], t = r.g.trail;
           if (!t || !r.cfg.motion) return;
+          var ms = PH.mapIconShape('motion', (r.cfg.icons || {}).motion);
+          if (ms === 'none') return;
+          r.trailPre = ms === 'paws' ? 'bluey-trail-' : 'trail-';
           r.trail = img(null, t.at[0], t.at[1], t.width || 3.2, 'mmap-trail');
           r.trail.style.transform = 'translate(-50%,-50%) rotate(' + (t.rotate || 0) + 'deg)';
         });
@@ -815,7 +851,9 @@
           if (r.name && r.g.label) { var nm = label(r.g.label[0], r.g.label[1]); nm.className = 'mmap-room'; nm.textContent = r.name; }
           r.lamps = (r.cfg.lights || []).map(function (id, i) {
             var p = r.g.lamps[i] || r.g.lamps[0];
-            var l = img(LAMP + 'unknown.svg', p[0], p[1], 3.2, 'mmap-tap mmap-candle');
+            var shape = PH.lightShape(((r.cfg.icons || {}).lights || [])[i], id, (r.g.lampIcons || {})[i]);
+            var l = img(PH.mapIconFile('light', shape, 'unknown'), p[0], p[1], shape === 'candle' || shape === 'bulb' ? 3.2 : 3.6, 'mmap-tap mmap-candle lamp-' + shape);
+            l._shape = shape;
             l.onclick = function () {
               if (!ctx.state(id)) { ctx.toast(id + ' is not in Home Assistant'); return; }
               l.classList.add('pressed'); setTimeout(function () { l.classList.remove('pressed'); }, 300);
@@ -823,7 +861,10 @@
             };
             return l;
           });
-          if (r.cfg.smoke && r.g.smoke) r.smoke = img('smoke-unknown.svg', r.g.smoke[0], r.g.smoke[1], 3.0);
+          if (r.cfg.smoke && r.g.smoke) {
+            r.smoke = img('smoke-unknown.svg', r.g.smoke[0], r.g.smoke[1], 3.0);
+            r.smokeShape = PH.mapIconShape('smoke', (r.cfg.icons || {}).smoke);
+          }
           var rd = r.g.readings;
           if (rd && (r.cfg.temperature || r.cfg.humidity)) {
             img('thermo.svg', rd[0], rd[1], 1.2);
@@ -1040,24 +1081,24 @@
         (c.lights || []).forEach(function (id, i) {
           var st = ctx.state(id);
           if (r.glows[i]) set(r.glows[i], on(id) ? r.g.glows[i] : null);
-          set(r.lamps[i], LAMP + (U.missing(st) ? 'unknown.svg' : on(id) ? 'on.svg' : 'off.svg'));
+          set(r.lamps[i], PH.mapIconFile('light', r.lamps[i]._shape, U.missing(st) ? 'unknown' : on(id) ? 'on' : 'off'));
           r.lamps[i].classList.toggle('lit', on(id));
           r.lamps[i].title = U.name(st, id);
         });
         if (r.trail) {
           var m = on(c.motion), kind = r.g.trail.kind;
           // a fresh ?n restarts the animation (one URL = one animation clock in the browser)
-          if (m && !r.walking) { set(r.trail, TRAIL + kind + '-walk.svg?' + k + '-' + (++seq)); r.walking = true; }
+          if (m && !r.walking) { set(r.trail, r.trailPre + kind + '-walk.svg?' + k + '-' + (++seq)); r.walking = true; }
           else if (!m && r.walking) {
             r.walking = false;
-            set(r.trail, TRAIL + kind + '-fade.svg?' + k + '-' + (++seq));
+            set(r.trail, r.trailPre + kind + '-fade.svg?' + k + '-' + (++seq));
             clearTimeout(r.fadeT);
             r.fadeT = setTimeout(function () { if (!r.walking) set(r.trail, null); }, 8000);
           }
         }
         if (r.smoke) {
           var ss = ctx.state(c.smoke);
-          set(r.smoke, U.missing(ss) ? 'smoke-unknown.svg' : ss.state === 'on' ? 'smoke-alarm.svg' : 'smoke-ok.svg');
+          set(r.smoke, PH.mapIconFile('smoke', r.smokeShape, U.missing(ss) ? 'unknown' : ss.state === 'on' ? 'alarm' : 'ok'));
         }
         if (r.tLabel) {
           r.tLabel.textContent = U.fmtNum(ctx.state(c.temperature), 1);
