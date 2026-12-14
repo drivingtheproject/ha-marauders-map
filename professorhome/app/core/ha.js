@@ -94,9 +94,14 @@
     }
   };
 
+  // every screen through the app server, which adds the long-lived token it keeps (🔑 → Connections)
+  PH.RelayAuth = { getAccessToken: function () { return Promise.resolve('kept-on-the-server'); } };
+  PH.relayUrl = function () { return (location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + '/api/hass/websocket'; };
+
   // ── connection ───────────────────────────────────────────────────────────
-  function Connection(hassUrl, auth) {
+  function Connection(hassUrl, auth, wsUrl) {
     this.url = trimUrl(hassUrl);
+    this.wsUrl = wsUrl || this.url.replace(/^http/, 'ws') + '/api/websocket';
     this.auth = auth;
     this.states = {};
     this.status = 'connecting';
@@ -127,7 +132,7 @@
       clearTimeout(self._retry);
       self._setStatus('connecting');
       self.auth.getAccessToken().then(function (token) {
-        var ws = new WebSocket(self.url.replace(/^http/, 'ws') + '/api/websocket');
+        var ws = new WebSocket(self.wsUrl);
         self.ws = ws;
         ws.onmessage = function (e) { self._onMessage(JSON.parse(e.data), token); };
         ws.onclose = function () { if (self.ws === ws) self._onClose(); };

@@ -103,6 +103,13 @@
       return this.api('GET', '/api/immich/' + what);       // status, albums, photos
     },
 
+    // ── Home Assistant through this server, with the token kept there ──
+    hass: function (what, a) {
+      if (what === 'setup') return this.api('POST', '/api/hass/setup', a);
+      if (what === 'forget') return this.api('POST', '/api/hass/forget', {});
+      return this.api('GET', '/api/hass/status');
+    },
+
     geocode: function (q) { return this.api('GET', '/api/geocode?q=' + encodeURIComponent(q)); },
 
     // Home Assistant sign-in (HA does not answer a browser's token request from another site)

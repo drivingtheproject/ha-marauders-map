@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.4.0';
+  var VERSION = PH.VERSION = '3.5.0';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -204,14 +204,17 @@
     startHass: function () {
       var url = App.hassUrl();
       var signed = PH.Auth.load() && PH.Auth.hassUrl() === url;
-      var key = App.mock ? 'mock' : (url && signed ? url : '');
+      // this screen's own sign-in if it has one, otherwise the token kept on the app server
+      var relay = !signed && !!(((App.store.config.settings || {}).hass) || {}).shared;
+      var key = App.mock ? 'mock' : (url && (signed || relay) ? url + (relay ? '|relay' : '') : '');
       if (key === App._hassKey) return;
       App._hassKey = key;
       if (App.hass) App.hass.close();
       App.hass = null;
       App.hassStatus = !url && !App.mock ? 'off' : key ? 'connecting' : 'signed_out';
       if (!key) return;
-      var conn = App.hass = App.mock ? new PH.MockConnection(App.store.config) : new PH.Connection(url, PH.Auth);
+      var conn = App.hass = App.mock ? new PH.MockConnection(App.store.config)
+        : relay ? new PH.Connection(url, PH.RelayAuth, PH.relayUrl()) : new PH.Connection(url, PH.Auth);
       if (!conn.close) conn.close = function () {};
       conn.onStates(function (changed) {
         if (App.hass !== conn) return;
@@ -221,7 +224,7 @@
         if (App.hass !== conn) return;
         var was = App.hassStatus;
         App.hassStatus = st;
-        if (st === 'auth_invalid') PH.toast('Home Assistant refused the sign-in' + (detail ? ' (' + detail + ')' : '') + '. Sign in again from 🔑 → Home Assistant.');
+        if (st === 'auth_invalid') PH.toast('Home Assistant refused the sign-in' + (detail ? ' (' + detail + ')' : '') + '. Check it in 🔑 → Connections.');
         if (was !== st) App.dataListeners.forEach(function (fn) { try { fn('hass'); } catch (e) { console.error(e); } });
       });
       conn.connect();
@@ -624,7 +627,7 @@
       root.appendChild(box);
       var err = box.querySelector('.ph-error');
       if (message) { err.textContent = message; err.style.display = ''; }
-      box.querySelector('#ph-url').value = url || 'Not set yet: 🔑 → Home Assistant';
+      box.querySelector('#ph-url').value = url || 'Not set yet: 🔑 → Connections';
       box.querySelector('.ph-state').textContent = !url ? '' : signed ? 'This screen is signed in.' : 'This screen is not signed in yet.';
       box.querySelector('#ph-login').disabled = !url;
       box.querySelector('#ph-save').disabled = !url;

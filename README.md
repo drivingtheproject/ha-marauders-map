@@ -65,7 +65,7 @@ Then the colours arrive and the candles pop in. Switching floors wipes the old o
 screens set to "reduce motion" skip it. The ink pictures are made once from the painted plan by
 `professorhome/tools/ink-trace.sh` (ImageMagick). Lamps are **candles**: a flickering flame when on, a snuffed wick
 when off, dashed with a ? when Home Assistant can't reach the light.
-**Spells** (🔑 → Home Assistant → 🪄 Spells): buttons beside the map that run a scene, script or automation, for
+**Spells** (🔑 → 🪄 Spells): buttons beside the map that run a scene, script or automation, for
 example *Lumos* (lights on) or *Nox* (all off). Casting shows the spell's name with a golden ring and rising stars,
 sends HA the event `professorhome_spell` and goes in the log.
 
@@ -100,10 +100,10 @@ With the Marauder theme, a home with no name of its own is called **MARAUDEROS**
 - **Lists** (🔑 → Lists): to-do and shopping to start with, add as many as you like. Kids can add to the
   shopping list from their own day sheet (logged under their name). Ticked items come back as one-tap chips.
 - **Log**: every change, tick, approval, reward and event, with who and when (🔑 → Log).
-- **Calendars** (🔑 → Calendars): the frame's own calendar, plus **Google** and **Outlook** calendars,
+- **Calendars** (🔑 → Calendars to name and colour them; connect accounts in 🔑 → Connections): the frame's own calendar, plus **Google** and **Outlook** calendars,
   read and write, straight from the server (no HA). Link a calendar to a person in 👪 People so its
   events show in their colour; otherwise a name in the title ("Riya: dentist") works.
-- **Photos** (🔑 → Photos): upload from any phone or computer, and/or pick **Immich** albums. Settings →
+- **Photos** (🔑 → Photos): upload from any phone or computer, and/or pick **Immich** albums (🔑 → Connections). Settings →
   "Photo slideshow after N minutes" turns the frame into a photo frame when nobody's using it.
 - **Floors**: two hand-drawn floors ship built in, the **Ground Floor** and the **First Floor**, each with day and
   night, the sun or moon crossing the sky and the house's shadow. The Ground Floor also draws its **doors** open
@@ -112,9 +112,13 @@ With the Marauder theme, a home with no name of its own is called **MARAUDEROS**
   it cleans. Entities named `replace_me_…` are placeholders: pick the real ones in 🔑 → Floors → Ground Floor.
   Add more floors there too: upload a plan, drag to draw each room, then pick its lights, motion,
   temperature, humidity and smoke sensors.
-- **Home Assistant** (🔑 → Home Assistant): set the address, then sign each screen in once (HA's login
-  page or a long-lived token; kept only in that browser). Without it the map shows a "Connect Home
-  Assistant" note and everything else carries on.
+- **🔌 Connections** (🔑 → Connections) is the one page for everything the frame talks to:
+  - **Home Assistant**: the address (e.g. `http://192.168.68.122:8123`) and a **long-lived access token**
+    (HA → your profile → Security → Long-lived access tokens → Create token). The token is kept on the
+    ProfessorHome server (`data/secrets.json`), and every screen reaches HA through the server, so no screen
+    needs to sign in and no browser ever sees the token. (A screen can still sign in on its own instead.)
+    Without HA the map shows a "Connect Home Assistant" note and everything else carries on.
+  - **Immich** photos, **Google Calendar** and **Outlook**: steps below.
 
 ### Google Calendar (about 10 minutes, once)
 
@@ -128,7 +132,7 @@ Google only allows calendar access from a server with your own key, so the app u
    `github.com` as an authorized domain. On **Audience** press **Publish app** (otherwise Google signs
    you out after 7 days).
 3. **Clients** → Create client → type **Desktop app**. Copy the **Client ID** and **Client secret**.
-4. On the frame or a phone: 🔑 → Calendars → paste both → **Get the Google sign-in** → sign in. Google
+4. On the frame or a phone: 🔑 → Connections → Google Calendar → paste both → **Get the Google sign-in** → sign in. Google
    warns "hasn't verified this app" (it's yours): Advanced → Go to Marauder, allow both permissions.
 5. The browser ends on a page that can't load, starting `http://127.0.0.1:53682/`. Copy that whole
    address, paste it in step 3 on the Calendars page, and press **Finish sign-in**. Pick the calendars
@@ -143,12 +147,12 @@ change and delete events, nothing else.
    supported accounts **"Any organizational directory and personal Microsoft accounts"**, no redirect URI.
 2. In the new app: **Authentication** → *Allow public client flows* → **Yes** → Save.
    Copy the **Application (client) ID** from Overview.
-3. 🔑 → Calendars → Outlook → paste the ID → **Get a sign-in code**. Open
+3. 🔑 → Connections → Outlook → paste the ID → **Get a sign-in code**. Open
    `microsoft.com/devicelogin` on any phone, type the code and sign in. The page carries on by itself.
 
 ### Immich
 
-Immich → Account settings → **API keys** → New key. Then 🔑 → Photos → Immich: address (e.g.
+Immich → Account settings → **API keys** → New key. Then 🔑 → Connections → Immich: address (e.g.
 `http://192.168.68.10:2283`) and the key → **Connect**, tick albums, **Save albums**. The key stays on the
 server; the frame gets the pictures through the app server.
 
