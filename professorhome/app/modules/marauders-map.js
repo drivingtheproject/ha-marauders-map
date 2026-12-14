@@ -164,12 +164,12 @@
   var ART = {
     'first-floor': { id: 'first', name: 'First Floor', w: W, h: H, base: 'floorplan.jpg', night: 'floorplan-night.jpg',
       paper: 'floorplan-paper.jpg', ink: 'floorplan-ink.webp', sky: 'sky-',
-      bluey: { view: [128, 80, 1405, 980], base: 'bluey-first.jpg', night: 'bluey-first-night.jpg', paper: 'bluey-first-paper.jpg', ink: 'bluey-first-ink.webp' },
+      bluey: { view: [128, 250, 1405, 980], base: 'bluey-first.jpg', night: 'bluey-first-night.jpg', paper: 'bluey-first-paper.jpg', ink: 'bluey-first-ink.webp' },
       windows: FIRST_WINDOWS, shutters: FIRST_SHUTTERS, inside: [196, 362, 1007, 548],
       sunPath: { x0: 230, x1: 1170, y: 309, lift: 8, aim: [700, 1150] }, geometry: GEOMETRY, rooms: ROOMS, names: PH.MAP_NAMES },
     'ground-floor': { id: 'ground', name: 'Ground Floor', w: GW, h: GH, base: 'ground.jpg', night: 'ground-night.jpg',
       paper: 'ground-paper.jpg', ink: 'ground-ink.webp', sky: 'ground-sky-',
-      bluey: { view: [205, 28, 1625, 918], base: 'bluey-ground.jpg', night: 'bluey-ground-night.jpg', paper: 'bluey-ground-paper.jpg', ink: 'bluey-ground-ink.webp' },
+      bluey: { view: [205, 120, 1625, 918], base: 'bluey-ground.jpg', night: 'bluey-ground-night.jpg', paper: 'bluey-ground-paper.jpg', ink: 'bluey-ground-ink.webp' },
       sunPath: { x0: 300, x1: 1340, y: 224, lift: 26, aim: [836, 900] }, geometry: GROUND_GEOMETRY, rooms: GROUND_ROOMS, names: GROUND_NAMES,
       doors: GROUND_DOORS, doorSensors: GROUND_DOOR_SENSORS, windows: GROUND_WINDOWS, shutters: GROUND_SHUTTERS, inside: [266, 273, 1140, 587], power: GROUND_POWER, devices: GROUND_DEVICES, deviceEntities: GROUND_DEVICE_ENTITIES }
   };
@@ -374,10 +374,12 @@
       var intro = cfg.intro !== false && !reducedMotion();
       var inkT = [];
 
+      // a bar above the map (spells on the left, floor buttons on the right), so nothing covers walls or doors
+      var bar = U.el('div', 'mmap-bar');
       var tabs = U.el('div', 'mmap-floors');
       var stage = U.el('div', 'mmap-stage');
+      el.appendChild(bar);
       el.appendChild(stage);
-      el.appendChild(tabs);
 
       function A(f) { return /^(https?:|data:|blob:)/.test(f) ? f : f.charAt(0) === '/' ? f : base + f; }
       function img(src, x, y, w, cls) {
@@ -990,7 +992,8 @@
 
       // ── spells: Home Assistant scenes and scripts, cast from beside the map ──
       var spellBar = U.el('div', 'mmap-spells');
-      el.appendChild(spellBar);
+      bar.appendChild(spellBar);
+      bar.appendChild(tabs);
       function drawSpells() {
         spellBar.textContent = '';
         spellBar.classList.toggle('bluey', document.documentElement.dataset.theme === 'bluey');

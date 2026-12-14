@@ -1013,8 +1013,7 @@
     var saver = num(st.screensaverMinutes, 0);
     var theme = select(PH.App.THEMES, st.theme === 'bluey' ? 'bluey' : 'marauder');
     theme.onchange = function () { document.documentElement.dataset.theme = theme.value; };
-    var drawer = select([['wide', 'Wide: icons and names'], ['compact', 'Compact: icons only']], st.drawer || 'wide');
-    main.appendChild(row(field('Theme', theme, 'Changes straight away here; Save settings to use it on every screen.'), field('Side menu to start with', drawer, 'Each screen can still switch with the « button.')));
+    main.appendChild(field('Theme', theme, 'Changes straight away here; Save settings to use it on every screen.'));
     main.appendChild(field('Back to the first page after (seconds, 0 = never)', idle));
     var grown = F.members(ctx).filter(function (m) { return m.role !== 'kid'; });
     var home = select([['', 'Nobody (only pages for everyone)']].concat(grown.map(function (m) { return [m.id, m.name]; })), st.homeProfile || '');
@@ -1030,7 +1029,7 @@
           c.settings = Object.assign({}, c.settings, {
             idleReturnSeconds: +idle.value || 0, kidPins: kidPins.input.checked, shoppingList: shop.value || undefined, familyCalendar: famCal.value || undefined,
             screensaverMinutes: +saver.value || 0,
-            theme: theme.value, drawer: drawer.value,
+            theme: theme.value,
             homeProfile: home.value || undefined, kidTimeoutMinutes: kidT.value === '' ? 10 : +kidT.value
           });
         });
