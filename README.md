@@ -126,6 +126,9 @@ With the Marauder theme, a home with no name of its own is called **MARAUDEROS**
 - **Bluey theme floors**: with the Bluey theme (🔑 → PIN & theme) both built-in floors switch to their own sunny
   cartoon drawings (cream walls, wooden floors, teal tiles, a garden all round), drawn from the same plans so every
   light, door, shutter and sunbeam stays in place. `professorhome/tools/bluey-art.py` re-makes them.
+  In Bluey the whole app goes round and bright (Fredoka font, coloured icon tiles), lamps are light bulbs, motion
+  leaves paw prints, rooms have no name labels, floors get warm wood and patterned rugs, and spells get game names
+  (Lumos → Feather Wand, Nox → Magic Xylophone, Muffliato → Asparagus; set your own in 🔑 → Spells).
 - **Reminders & timers** card (on the Family page; add it anywhere in the page designer): tap 1, 3, 5, 10, 15 or 30 min
   (or ＋ Other) to start a timer, or ＋ Reminder for a time. Every screen shows them; when one is due every screen
   with the card rings "Time's up!" with a chime until someone taps Stop. (Browsers only play sound after the screen

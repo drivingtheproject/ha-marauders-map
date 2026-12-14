@@ -1290,7 +1290,8 @@
   A.tabs.spells = function (main, S) {
     var ctx = S.ctx;
     main.appendChild(el('h2', null, '🪄 Spells'));
-    main.appendChild(el('p', 'ad-hint', 'Buttons beside the map that run a Home Assistant scene, script or automation. Casting one also tells HA (event “professorhome_spell”) and goes in the log.'));
+    main.appendChild(el('p', 'ad-hint', 'Buttons beside the map that run a Home Assistant scene, script or automation. Casting one also tells HA (event “professorhome_spell”) and goes in the log. ' +
+      'In the Bluey theme they get playful game names (Lumos is the Feather Wand, Nox the Magic Xylophone, Muffliato Asparagus…): type your own in the second box.'));
     var spells = JSON.parse(JSON.stringify((ctx.store.config.settings || {}).spells || []));
     var NAMES = [['Lumos', '💡', 'lights on'], ['Nox', '🌑', 'lights off'], ['Muffliato', '🤫', 'quiet the house'], ['Alohomora', '🔓', 'unlock'],
       ['Colloportus', '🔒', 'lock up'], ['Accio coffee', '☕', 'start the coffee'], ['Expecto Patronum', '🦌', 'security on'], ['Nox Maxima', '🛌', 'bedtime']];
@@ -1314,7 +1315,10 @@
         };
         var ent = entitySelect(ctx, DOMAINS, sp.entity);
         ent.onchange = ent.oninput = function () { sp.entity = ent.value.trim() || undefined; };
-        list.appendChild(row(icon, name, ent,
+        var bd = (PH.BLUEY_SPELLS || {})[String(sp.name || '').trim().toLowerCase()];
+        var bn = text(sp.blueyName || '', bd ? bd[0] + ' (Bluey)' : 'Name in the Bluey theme');
+        bn.oninput = function () { sp.blueyName = bn.value.trim() || undefined; };
+        list.appendChild(row(icon, name, bn, ent,
           btn('↑', 'ghost small', function () { if (i) { spells.splice(i - 1, 0, spells.splice(i, 1)[0]); drawSpells(); } }),
           btn('✕', 'ghost small danger', function () { spells.splice(i, 1); drawSpells(); })));
       });

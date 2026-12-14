@@ -467,7 +467,7 @@ button { font-family: inherit; }
 html[data-theme="bluey"] {
   --ink: #1d3557; --ink-soft: #4a6585; --wax: #f2862b; --gold: #f6c945;
   --parch: #fff8ea; --parch-hi: #ffffff; --parch-edge: #9cc9ec; --bg: #3d8fd6; --radius: 22px;
-  --serif: 'Nunito', 'Varela Round', 'Trebuchet MS', 'Segoe UI', sans-serif;
+  --serif: 'Fredoka', 'Nunito', 'Varela Round', 'Trebuchet MS', 'Segoe UI', sans-serif; --radius: 26px;
   --ink-rgb: 29, 53, 87; --hi-rgb: 255, 255, 255; --wax-rgb: 242, 134, 43; --edge-rgb: 90, 150, 205; --parch-rgb: 255, 248, 234;
   --on-wax: #ffffff; --card-solid: #fff8ea; --card-border: #cfe5f7;
   --card-bg: linear-gradient(170deg, #ffffff 0%, #fff6e3 100%);
@@ -727,3 +727,42 @@ html[data-theme="bluey"] .ph-admin { background: #f3f9ff; }
 .ph-alarm-stop { font-size: 28px; padding: 14px 56px; }
 @keyframes rm-bell { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
 .mmap.theme-bluey .mmap-owl { display: none; }
+
+/* ═════════ Bluey, round two: a rounded, chunky, sunny look everywhere ═════════ */
+@font-face { font-family: 'Fredoka'; font-weight: 400; font-display: swap; src: url(fonts/fredoka-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Fredoka'; font-weight: 500; font-display: swap; src: url(fonts/fredoka-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Fredoka'; font-weight: 600; font-display: swap; src: url(fonts/fredoka-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Fredoka'; font-weight: 700; font-display: swap; src: url(fonts/fredoka-latin-700-normal.woff2) format('woff2'); }
+html[data-theme="bluey"] body { font-family: var(--serif); }
+html[data-theme="bluey"] .ph-title, html[data-theme="bluey"] h1, html[data-theme="bluey"] h2 { font-family: var(--serif); font-weight: 600; font-style: normal; }
+html[data-theme="bluey"] .parchment { border-radius: 28px; border: 3px solid #fff; }
+html[data-theme="bluey"] .ph-modal, html[data-theme="bluey"] .ph-alarm { border-radius: 30px; }
+html[data-theme="bluey"] .ph-btn { border-radius: 999px; box-shadow: 0 4px 0 rgba(29, 53, 87, .18); }
+html[data-theme="bluey"] .ph-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(29, 53, 87, .18); }
+/* page icons: each on its own bright, rounded tile */
+html[data-theme="bluey"] .ph-dbtn .ph-dicon { flex: 0 0 46px; height: 46px; display: flex; align-items: center; justify-content: center;
+  border-radius: 16px; background: #f6c945; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .12), 0 3px 0 rgba(10, 40, 80, .25); font-size: 26px; }
+html[data-theme="bluey"] .ph-navpage:nth-child(5n+1) .ph-dicon { background: #f6c945; }
+html[data-theme="bluey"] .ph-navpage:nth-child(5n+2) .ph-dicon { background: #f28b6e; }
+html[data-theme="bluey"] .ph-navpage:nth-child(5n+3) .ph-dicon { background: #8fd16a; }
+html[data-theme="bluey"] .ph-navpage:nth-child(5n+4) .ph-dicon { background: #9fd8f5; }
+html[data-theme="bluey"] .ph-navpage:nth-child(5n+5) .ph-dicon { background: #f59bb5; }
+html[data-theme="bluey"] .ph-drawer-foot .ph-dicon { background: rgba(255, 255, 255, .2); box-shadow: none; }
+html[data-theme="bluey"] .ph-profile .ph-dface.ph-dicon { background: none; box-shadow: none; }
+html[data-theme="bluey"] .ph-dbtn { border-radius: 20px; }
+html[data-theme="bluey"] .ph-dbtn.active { box-shadow: 0 4px 0 rgba(0, 0, 0, .15); }
+/* the map in Bluey: a rounded window, bubbly floor tabs, bright spell buttons */
+html[data-theme="bluey"] .mmap-stage, html[data-theme="bluey"] .mmap { border-radius: 24px; overflow: hidden; }
+html[data-theme="bluey"] .mmap-floors button { border-radius: 999px; font-family: var(--serif); font-style: normal; font-weight: 600; }
+.mmap-spells.bluey .mmap-spell { border: 0; color: #1d3557; font-family: var(--serif); font-weight: 600; box-shadow: 0 4px 0 rgba(29, 53, 87, .2); }
+.mmap-spells.bluey .mmap-spell:nth-child(4n+1) { background: #f6c945; }
+.mmap-spells.bluey .mmap-spell:nth-child(4n+2) { background: #9fd8f5; }
+.mmap-spells.bluey .mmap-spell:nth-child(4n+3) { background: #8fd16a; }
+.mmap-spells.bluey .mmap-spell:nth-child(4n+4) { background: #f59bb5; }
+html[data-theme="bluey"] .mmap-room { display: none; }      /* the Bluey floors go without room names */
+html[data-theme="bluey"] .rm-dial { --ph-accent: #f2862b; }
+html[data-theme="bluey"] .rm-dial::after { background: #fff; }
+html[data-theme="bluey"] .rm-timer, html[data-theme="bluey"] .ph-alarm-back .ph-alarm { border-radius: 22px; }
+html[data-theme="bluey"] .rm-preset { background: #3d8fd6; color: #fff; border-color: transparent; }
+html[data-theme="bluey"] .rm-preset:nth-child(3n+2) { background: #f2862b; }
+html[data-theme="bluey"] .rm-preset:nth-child(3n+3) { background: #5bb04a; }

@@ -281,6 +281,15 @@
   ART['ground-floor'].house = GROUND_HOUSE;
   ART['ground-floor'].pen = [].concat.apply([], Object.keys(GROUND_PX).map(function (k) { return GROUND_PX[k].zones; }));
   // the built-in floor's pictures; the Bluey theme has its own cartoon drawings of the same house (same layout, so everything lines up)
+  // spells have playful game names in the Bluey theme (a family's own Bluey name wins)
+  PH.BLUEY_SPELLS = { lumos: ['Feather Wand', '🪶'], nox: ['Magic Xylophone', '🎶'], muffliato: ['Asparagus', '🌱'],
+    'nox maxima': ['Sleepytime', '🌙'], alohomora: ['Open Sesame', '🔓'], colloportus: ['Keepy Locky', '🔒'],
+    'accio coffee': ['Mind Powers: Coffee', '☕'], 'expecto patronum': ['Guard Dog', '🐾'] };
+  PH.spellLook = function (sp) {
+    if (document.documentElement.dataset.theme !== 'bluey') return { name: sp.name, icon: sp.icon || '✨' };
+    var d = PH.BLUEY_SPELLS[String(sp.name || '').trim().toLowerCase()];
+    return { name: sp.blueyName || (d && d[0]) || sp.name, icon: sp.blueyIcon || (d && d[1]) || sp.icon || '✨' };
+  };
   function artOf(floor) {
     var a = floor && floor.builtin ? (ART[floor.builtin] || ART['first-floor']) : null;
     if (a && a.bluey && document.documentElement.dataset.theme === 'bluey') return a._bluey || (a._bluey = Object.assign({}, a, a.bluey, { theme: 'bluey' }));
@@ -730,7 +739,11 @@
       if (ro) ro.observe(stage);
       window.addEventListener('resize', fit);
 
+      // the Bluey theme: light bulbs instead of candles, paw prints instead of footprints
+      var LAMP = 'candle-', TRAIL = 'trail-';
       function build(floor) {
+        var isBluey = document.documentElement.dataset.theme === 'bluey';
+        LAMP = isBluey ? 'bulb-' : 'candle-'; TRAIL = isBluey ? 'bluey-trail-' : 'trail-';
         cur = floor;
         var art = artOf(floor);
         stage.textContent = '';
@@ -788,7 +801,7 @@
           if (r.name && r.g.label) { var nm = label(r.g.label[0], r.g.label[1]); nm.className = 'mmap-room'; nm.textContent = r.name; }
           r.lamps = (r.cfg.lights || []).map(function (id, i) {
             var p = r.g.lamps[i] || r.g.lamps[0];
-            var l = img('candle-unknown.svg', p[0], p[1], 3.2, 'mmap-tap mmap-candle');
+            var l = img(LAMP + 'unknown.svg', p[0], p[1], 3.2, 'mmap-tap mmap-candle');
             l.onclick = function () {
               if (!ctx.state(id)) { ctx.toast(id + ' is not in Home Assistant'); return; }
               l.classList.add('pressed'); setTimeout(function () { l.classList.remove('pressed'); }, 300);
@@ -925,12 +938,14 @@
       el.appendChild(spellBar);
       function drawSpells() {
         spellBar.textContent = '';
+        spellBar.classList.toggle('bluey', document.documentElement.dataset.theme === 'bluey');
         var list = cfg.spells === false ? [] : ((ctx.store.config.settings || {}).spells || []);
         spellBar.style.display = list.length ? '' : 'none';
         list.forEach(function (sp) {
           var b = U.el('button', 'mmap-spell');
-          b.appendChild(U.el('span', 'mmap-spell-icon', sp.icon || '✨'));
-          b.appendChild(U.el('span', 'mmap-spell-name', sp.name));
+          var look = PH.spellLook(sp);
+          b.appendChild(U.el('span', 'mmap-spell-icon', look.icon));
+          b.appendChild(U.el('span', 'mmap-spell-name', look.name));
           b.onclick = function () { cast(sp, b); };
           spellBar.appendChild(b);
         });
@@ -944,7 +959,7 @@
           spellFx(sp);
           ctx.fire('professorhome_spell', { name: sp.name, entity_id: id });
           var me = ctx.me;
-          ctx.store.edit('activity', function () {}, { who: me ? me.name : 'Someone', what: 'cast ' + sp.name });
+          ctx.store.edit('activity', function () {}, { who: me ? me.name : 'Someone', what: 'cast ' + PH.spellLook(sp).name });
         }, function () {}).then(function () { setTimeout(function () { b.disabled = false; }, 1200); });
       }
       function spellFx(sp) {
@@ -958,7 +973,8 @@
           fx.appendChild(st);
         }
         var banner = U.el('div', 'mmap-cast-banner');
-        banner.appendChild(U.el('span', null, (sp.icon ? sp.icon + ' ' : '') + sp.name + '!'));
+        var look = PH.spellLook(sp);
+        banner.appendChild(U.el('span', null, look.icon + ' ' + look.name + '!'));
         fx.appendChild(banner);
         el.appendChild(fx);
         setTimeout(function () { fx.remove(); }, 2700);
@@ -1010,17 +1026,17 @@
         (c.lights || []).forEach(function (id, i) {
           var st = ctx.state(id);
           if (r.glows[i]) set(r.glows[i], on(id) ? r.g.glows[i] : null);
-          set(r.lamps[i], U.missing(st) ? 'candle-unknown.svg' : on(id) ? 'candle-on.svg' : 'candle-off.svg');
+          set(r.lamps[i], LAMP + (U.missing(st) ? 'unknown.svg' : on(id) ? 'on.svg' : 'off.svg'));
           r.lamps[i].classList.toggle('lit', on(id));
           r.lamps[i].title = U.name(st, id);
         });
         if (r.trail) {
           var m = on(c.motion), kind = r.g.trail.kind;
           // a fresh ?n restarts the animation (one URL = one animation clock in the browser)
-          if (m && !r.walking) { set(r.trail, 'trail-' + kind + '-walk.svg?' + k + '-' + (++seq)); r.walking = true; }
+          if (m && !r.walking) { set(r.trail, TRAIL + kind + '-walk.svg?' + k + '-' + (++seq)); r.walking = true; }
           else if (!m && r.walking) {
             r.walking = false;
-            set(r.trail, 'trail-' + kind + '-fade.svg?' + k + '-' + (++seq));
+            set(r.trail, TRAIL + kind + '-fade.svg?' + k + '-' + (++seq));
             clearTimeout(r.fadeT);
             r.fadeT = setTimeout(function () { if (!r.walking) set(r.trail, null); }, 8000);
           }

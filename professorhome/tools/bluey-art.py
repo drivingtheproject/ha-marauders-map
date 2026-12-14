@@ -15,31 +15,36 @@ MAP = os.path.join(HERE, '..', 'app', 'map')
 FONT = sys.argv[1] if len(sys.argv) > 1 else None
 
 INK = (78, 52, 38)
-WALL, WALL_EDGE = (255, 245, 214), (122, 75, 46)
+WALL, WALL_EDGE = (255, 241, 196), (122, 75, 46)
 GRASS, GRASS_DARK, BUSH = (184, 222, 134), (150, 200, 105), (120, 182, 92)
 BACK = (252, 238, 196)
 FLOORS = {
-    'wood':    ((236, 170, 108), (214, 143, 84), 'planks'),
-    'wood2':   ((240, 190, 132), (222, 163, 104), 'planks'),
-    'kitchen': ((248, 230, 168), (232, 207, 133), 'tiles'),
-    'bath':    ((214, 240, 232), (158, 214, 198), 'tiles'),
-    'laundry': ((205, 230, 240), (166, 204, 222), 'tiles'),
-    'stairs':  ((214, 150, 100), (186, 120, 74), 'planks'),
-    'puja':    ((248, 205, 120), (230, 178, 90), 'tiles'),
-    'kid':     ((200, 228, 150), (176, 208, 124), 'planks'),
+    'wood':    ((242, 196, 128), (224, 166, 96), 'planks'),     # warm honey boards, like a sunny living room
+    'wood2':   ((246, 206, 142), (228, 176, 106), 'planks'),
+    'bath':    ((176, 230, 216), (112, 198, 178), 'tiles'),
+    'stairs':  ((214, 150, 96), (184, 118, 70), 'planks'),
+    'puja':    ((250, 204, 112), (232, 172, 76), 'tiles'),
 }
-PALETTE = [(242, 139, 110), (247, 210, 107), (143, 211, 199), (183, 217, 122), (244, 182, 194),
-           (156, 201, 239), (217, 162, 107), (255, 243, 214), (250, 168, 120), (120, 190, 170)]
+PALETTE = [(244, 124, 92), (251, 208, 90), (79, 193, 176), (140, 207, 90), (245, 155, 181),
+           (108, 184, 239), (232, 150, 84), (255, 238, 196), (250, 150, 110), (90, 170, 220)]
+# rugs: (outer, main, pattern) colours
+RUGS = {'coral': ((206, 78, 64), (239, 111, 85), (253, 227, 160)), 'blue': ((70, 140, 210), (124, 192, 240), (240, 250, 255)),
+        'pink': ((220, 110, 150), (247, 166, 192), (255, 240, 230)), 'green': ((96, 170, 80), (154, 211, 122), (250, 245, 200)),
+        'yellow': ((226, 168, 52), (250, 208, 96), (255, 246, 220))}
 
 FLOORS_SPEC = {
     'ground': dict(src='ground.jpg', out='bluey-ground', title='Ground Floor', house=(249, 258, 1422, 878),
         banner=(560, 40, 1112, 130), windows=[(322, 259, 604, 272), (704, 259, 959, 272), (1063, 259, 1347, 272)], garden=(250, 165, 702, 258), deck=(702, 165, 1416, 258), compass=(1440, 670, 1615, 885),
-        rooms=[('kitchen', (265, 273, 620, 553)), ('wood', (620, 273, 920, 553)), ('wood', (920, 273, 1408, 553)),
+        rooms=[('wood', (265, 273, 620, 553)), ('wood', (620, 273, 920, 553)), ('wood', (920, 273, 1408, 553)),
                ('bath', (265, 567, 405, 715)), ('wood2', (405, 553, 935, 730)), ('wood2', (265, 715, 570, 860)),
-               ('stairs', (570, 730, 822, 860)), ('laundry', (935, 568, 1408, 860)), ('laundry', (835, 730, 935, 860))]),
+               ('stairs', (570, 730, 822, 860)), ('wood', (935, 568, 1408, 860)), ('wood', (835, 730, 935, 860))],
+        rugs=[('coral', (1040, 300, 1360, 480)), ('coral', (680, 320, 885, 525)), ('yellow', (322, 300, 418, 530)),
+              ('blue', (980, 600, 1300, 770)), ('green', (450, 600, 880, 690)), ('pink', (300, 765, 520, 845))]),
     'first': dict(src='floorplan.jpg', out='bluey-first', title='First Floor', house=(173, 341, 1223, 934),
         banner=(480, 90, 968, 190), windows=[(308, 343, 434, 359), (659, 343, 784, 359), (978, 343, 1099, 359), (175, 724, 195, 762), (501, 912, 545, 932), (1068, 912, 1118, 932)], compass=(1240, 840, 1345, 965),
-        rooms=[('wood2', (196, 360, 545, 660)), ('kid', (545, 360, 885, 660)), ('wood2', (885, 360, 1203, 660)),
+        rugs=[('pink', (250, 545, 510, 615)), ('blue', (585, 545, 800, 615)), ('green', (965, 520, 1120, 640)),
+              ('coral', (470, 690, 870, 752)), ('yellow', (1050, 740, 1130, 880))],
+        rooms=[('wood2', (196, 360, 545, 660)), ('wood', (545, 360, 885, 660)), ('wood2', (885, 360, 1203, 660)),
                ('bath', (196, 676, 445, 912)), ('bath', (962, 676, 1203, 912)), ('wood', (445, 660, 962, 775)),
                ('puja', (455, 775, 648, 912)), ('stairs', (648, 775, 888, 912)), ('wood', (888, 676, 962, 912))]),
 }
@@ -53,6 +58,7 @@ def floor_texture(kind, w, h):
             t[y:y + 2] = line
             off = (y // 26 % 3) * 70
             for x in range(off, w, 210): t[y:y + 26, x:x + 2] = line
+        t[3:26:26] = np.minimum(255, base + np.array([10, 8, 6])).astype(np.uint8)
     else:
         for y in range(0, h, 34): t[y:y + 2] = line
         for x in range(0, w, 34): t[:, x:x + 2] = line
@@ -112,6 +118,23 @@ def night_img(day, spec, key):
     return out.convert('RGB')
 
 
+def rug(d, box, cols):
+    """a flat patterned rug: a dark edge, a bright field, a stepped diamond and little corner marks"""
+    x0, y0, x1, y1 = box
+    outer, main, pat = cols
+    d.rounded_rectangle(box, radius=10, fill=outer)
+    d.rounded_rectangle((x0 + 6, y0 + 6, x1 - 6, y1 - 6), radius=7, fill=main)
+    d.rounded_rectangle((x0 + 12, y0 + 12, x1 - 12, y1 - 12), radius=5, outline=pat, width=3)
+    cx, cy, w, h = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2 - 22, (y1 - y0) / 2 - 22
+    if w > 12 and h > 12:
+        steps = 4
+        for i in range(steps, 0, -1):
+            fw, fh = w * i / steps, h * (steps - i + 1) / steps
+            d.rectangle((cx - fw, cy - fh * .55, cx + fw, cy + fh * .55), fill=pat if i % 2 else outer)
+        d.rectangle((cx - w * .18, cy - h * .18, cx + w * .18, cy + h * .18), fill=outer)
+    for fx in (x0 + 4, x1 - 4):            # fringe
+        for fy in range(int(y0) + 8, int(y1) - 6, 7): d.line((fx - 3, fy, fx + 3, fy), fill=pat, width=2)
+
 def make(key, spec):
     src = cv2.imread(os.path.join(MAP, spec['src']))
     H, W = src.shape[:2]
@@ -153,6 +176,9 @@ def make(key, spec):
     inside = np.zeros((H, W), bool); inside[y0:y1, x0:x1] = True
     for kind, (a, b, c2, e) in spec['rooms']:
         img[b:e, a:c2] = floor_texture(kind, c2 - a, e - b)
+    rim = Image.fromarray(img); rd = ImageDraw.Draw(rim)
+    for col, box in spec.get('rugs', []): rug(rd, box, RUGS[col])
+    img = np.array(rim)
 
     # furniture: closed shapes inside the house (and the garden and deck) get flat pastel colours
     lines = (g < 165).astype(np.uint8)
