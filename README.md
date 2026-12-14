@@ -109,7 +109,8 @@ With the Marauder theme, a home with no name of its own is called **MARAUDEROS**
   night, the sun or moon crossing the sky and the house's shadow. The Ground Floor also draws its **doors** open
   or shut from their door sensors (main door, kitchen door, terrace sliding door), and its **appliances** at work:
   the TV glows, the heating warms, the washer and dryer spin, and the robot vacuum wanders the living room while
-  it cleans. Entities named `replace_me_…` are placeholders: pick the real ones in 🔑 → Floors → Ground Floor.
+  it cleans. **Sunlight** streams in through each window while the sun faces it and its **shutter** is open
+  (shutters are `cover` entities; with none chosen the window counts as open). Entities named `replace_me_…` are placeholders: pick the real ones in 🔑 → Floors → Ground Floor.
   Add more floors there too: upload a plan, drag to draw each room, then pick its lights, motion,
   temperature, humidity and smoke sensors.
 - **🔌 Connections** (🔑 → Connections) is the one page for everything the frame talks to:

@@ -59,6 +59,9 @@
         put(S(G.devices.heating, 'heat', { friendly_name: 'Heating', hvac_action: 'heating', current_temperature: 19.5, temperature: 21 }));
         put(S(G.devices.washer, 'on', { friendly_name: 'Washer' }));
         put(S(G.devices.dryer, 'off', { friendly_name: 'Dryer' }));
+        Object.keys(G.shutters).forEach(function (k) {
+          put(S(G.shutters[k], k === 'kitchen_east' ? 'closed' : 'open', { friendly_name: k.replace(/_/g, ' ') + ' shutter', current_position: k === 'kitchen_east' ? 0 : 100 }));
+        });
       }
       [['alex', 'Alex', 'home', 42], ['sam', 'Sam', 'not_home', 18], ['riya', 'Riya', 'home', 65], ['kabir', 'Kabir', 'School', 9]].forEach(function (p) {
         put(S('person.' + p[0], p[2], { friendly_name: p[1] }));
@@ -86,8 +89,10 @@
       var rise = new Date(now), set = new Date(now);
       rise.setHours(6, 30, 0, 0); if (rise < now) rise.setDate(rise.getDate() + 1);
       set.setHours(18, 30, 0, 0); if (set < now) set.setDate(set.getDate() + 1);
+      // height of the sun: highest at south, low near sunrise and sunset
+      var elev = day ? 5 + 45 * Math.sin(Math.max(0, Math.min(1, (az - 60) / 240)) * Math.PI) : -20;
       this.states['sun.sun'] = S('sun.sun', day ? 'above_horizon' : 'below_horizon',
-        { azimuth: az, next_rising: rise.toISOString(), next_setting: set.toISOString() });
+        { azimuth: az, elevation: Math.round(elev * 10) / 10, next_rising: rise.toISOString(), next_setting: set.toISOString() });
       if (!quiet) this._emit(['sun.sun']);
     },
 
@@ -393,7 +398,12 @@
     if (G) {
       btn('Doors open', function () { Object.keys(G.doors).forEach(function (k) { conn.set(G.doors[k], 'on'); }); });
       btn('Doors shut', function () { Object.keys(G.doors).forEach(function (k) { conn.set(G.doors[k], 'off'); }); });
-      btn('Robot cleans', function () { var v = G.devices.vacuum; conn.set(v, conn.states[v].state === 'cleaning' ? 'docked' : 'cleaning'); });
+      btn('Shutters', function () {
+        var ids = Object.keys(G.shutters).map(function (k) { return G.shutters[k]; });
+        var shut = conn.states[ids[0]].state !== 'closed';
+        ids.forEach(function (id) { conn.set(id, shut ? 'closed' : 'open', { current_position: shut ? 0 : 100 }); });
+      });
+            btn('Robot cleans', function () { var v = G.devices.vacuum; conn.set(v, conn.states[v].state === 'cleaning' ? 'docked' : 'cleaning'); });
     }
     btn('Everyone walks', function () { each('motion', function (id) { conn.set(id, 'on'); setTimeout(function () { conn.set(id, 'off'); }, 7000); }); });
     btn('Smoke!', function () { var id = conn.states['binary_sensor.smoke_sensor_158d0001d63f86'] ? 'binary_sensor.smoke_sensor_158d0001d63f86' : null; each('smoke', function (s) { id = id || s; }); if (id) { conn.set(id, 'on'); setTimeout(function () { conn.set(id, 'off'); }, 8000); } });
