@@ -447,9 +447,12 @@ button { font-family: inherit; }
 .ad-swatch { min-width: 28px; font-size: 11px; }
 .ad-code { font: 700 40px/1.2 ui-monospace, monospace; letter-spacing: .15em; margin: 6px 0; }
 
-/* drawing pad */
-.ph-drawing { display: flex; flex-direction: column; min-height: 0; }
-.draw-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+/* drawing pad: a post-it when small (tap for the big pad), the full pad when big */
+.ph-drawing { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+.draw-body { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.draw-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 10px; flex: 0 0 auto; }
+.draw-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.draw-end { margin-left: auto; }
 .draw-ink { width: 38px; height: 38px; border-radius: 50%; border: 2px solid rgba(var(--ink-rgb), .35); cursor: pointer; padding: 0; }
 .draw-ink.on { box-shadow: 0 0 0 3px var(--card-solid), 0 0 0 6px var(--ink); }
 .draw-size, .draw-tool { width: 44px; height: 44px; border-radius: 12px; border: 1px solid #b89a63; background: transparent;
@@ -458,12 +461,27 @@ button { font-family: inherit; }
 .draw-size.on, .draw-tool.on { background: var(--ink); color: var(--card-solid); }
 .draw-size.on i { background: var(--card-solid); }
 .draw-tool:disabled { opacity: .35; }
-.draw-gap { width: 10px; }
-.draw-keep { margin-left: auto; }
-.draw-wrap { flex: 1; min-height: 240px; position: relative; border-radius: 12px; overflow: hidden;
-  box-shadow: inset 0 0 0 1px rgba(var(--ink-rgb), .25), inset 0 2px 12px rgba(var(--ink-rgb), .15); touch-action: none; }
+.draw-wrap { flex: 1; min-height: 0; min-width: 0; display: flex; align-items: center; justify-content: center; touch-action: none; }
+.draw-paper { position: relative; border-radius: 12px; overflow: hidden; flex: 0 0 auto;
+  box-shadow: inset 0 0 0 1px rgba(var(--ink-rgb), .25), inset 0 2px 12px rgba(var(--ink-rgb), .15); }
 .draw-canvas { position: absolute; inset: 0; touch-action: none; cursor: crosshair; }
 .draw-wrap.erasing .draw-canvas { cursor: cell; }
+/* the post-it */
+.ph-drawing.as-postit { min-height: 230px; }
+.draw-postit { position: relative; flex: 1; min-height: 0; width: 100%; margin: 14px 0 6px; padding: 0; border: 0; border-radius: 4px 4px 18px 4px;
+  cursor: pointer; display: flex; align-items: center; justify-content: center; overflow: visible; transform: rotate(-1.2deg);
+  box-shadow: 0 10px 18px -8px rgba(0, 0, 0, .35), 0 2px 4px rgba(0, 0, 0, .12); transition: transform .15s; }
+.draw-postit:active { transform: rotate(-1.2deg) scale(.97); }
+.draw-tape { position: absolute; top: -10px; left: 50%; width: 34%; height: 22px; transform: translateX(-50%) rotate(2deg);
+  background: rgba(255, 255, 255, .55); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); z-index: 1; }
+.draw-note-canvas { display: block; pointer-events: none; }
+.draw-hint { position: absolute; right: 10px; bottom: 8px; font-size: 18px; color: rgba(0, 0, 0, .55); pointer-events: none; }
+.draw-postit.empty .draw-hint { right: auto; bottom: auto; font-size: 22px; font-family: var(--serif); font-style: italic; }
+/* the big pad over the whole screen */
+.draw-overlay { position: fixed; inset: 0; z-index: 300; background: rgba(10, 14, 24, .55); display: flex; align-items: center; justify-content: center; padding: 3vh 3vw; }
+.draw-sheet { width: 100%; height: 100%; max-width: 1500px; display: flex; flex-direction: column; padding: 16px 18px; border-radius: 22px;
+  background: var(--card-solid); color: var(--ink); box-shadow: 0 20px 60px rgba(0, 0, 0, .45); box-sizing: border-box; }
+.draw-done { margin-left: 4px; }
 
 /* ═════════ themes (🔑 → Settings → Theme): Marauder (default, :root above) and Bluey ═════════ */
 html[data-theme="bluey"] {

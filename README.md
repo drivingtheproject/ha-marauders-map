@@ -56,7 +56,7 @@ Repositories → add this repo's URL → install **ProfessorHome**), or anywhere
 | **Family** | `family` (progress ring, points and streak per person), `tasks` (today, by morning/afternoon/evening), `rewards` |
 | **Calendar** | `calendar`: day / week / month / list, a colour per person, filter chips, **+ Event**, change and delete |
 | **Lists** | `todo` (to-do), `todo` (shopping, with "buy again" chips), `photos` (album slideshow) |
-| **Draw** | `drawing`: a finger-painting pad with inks, brush sizes, rubber and undo; **Keep it** saves the picture to the photo album under the artist's name |
+| **Draw** | `drawing`: a finger-painting pad with inks, brush sizes, rubber and undo; **Keep it** saves the picture to the photo album under the artist's name. Small on a page it is a **post-it** showing the drawing (tap it for the big pad with every tool, Done to put it back); big, it is the full pad (option *Show as*) |
 
 **The map comes alive.** When the Map page opens, a pen draws the house's walls with a slightly shaky line,
 the drawing seeps in behind it and *"I solemnly swear that I am up to no good"* writes itself along the bottom.
