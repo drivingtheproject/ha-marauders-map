@@ -1876,7 +1876,72 @@
       }, function (e) { o.textContent = ''; o.appendChild(el('p', 'ph-error', e.message)); });
     }
     outlook();
+    mqttBox(main, S);
   };
+
+  // MQTT: anyone can listen to what happens (Home Assistant automations, Node-RED, …)
+  function mqttBox(main, S) {
+    var ctx = S.ctx, mq = (ctx.store.config.settings || {}).mqtt || {};
+    main.appendChild(el('h2', null, '📡 MQTT'));
+    main.appendChild(el('p', 'ad-hint', 'ProfessorHome tells your MQTT what happens: every log line, tasks done, rewards asked for, kids asking to be unlocked, points, and each kid’s points, screen time and lock. Home Assistant can pick up sensors for each kid by itself (discovery).'));
+    var box = el('div', 'ad-box');
+    main.appendChild(box);
+    function draw() {
+      box.textContent = '';
+      box.appendChild(el('p', 'ad-hint', 'Checking…'));
+      ctx.server.mqtt('status').then(function (st) {
+        box.textContent = '';
+        var on = check(mq.on, 'Publish to MQTT');
+        var via = select([['hass', 'Through Home Assistant (uses its MQTT; nothing else to set up)'], ['broker', 'Straight to an MQTT broker']], mq.via || 'hass');
+        var base = text(mq.base || 'professorhome', 'professorhome');
+        var disc = check(mq.discovery !== false, 'Make sensors in Home Assistant (MQTT discovery)');
+        box.appendChild(on);
+        box.appendChild(row(field('How', via), field('Topic starts with', base)));
+        box.appendChild(disc);
+        var b = st.broker || {};
+        var host = text(b.host || '', 'e.g. 192.168.68.122 or core-mosquitto'), port = num(b.port || 1883, 1), user = text(b.user || '', 'MQTT user'), pass = text('', b.password ? 'Saved · type to change' : 'Password');
+        pass.type = 'password'; pass.autocomplete = 'off';
+        var tls = check(b.tls, 'TLS (port 8883)');
+        var broker = el('div');
+        broker.appendChild(row(field('Broker address', host), field('Port', port)));
+        broker.appendChild(row(field('User', user), field('Password', pass)));
+        broker.appendChild(tls);
+        broker.appendChild(el('p', 'ad-hint', 'With Home Assistant’s Mosquitto add-on: the address of Home Assistant, port 1883, and a Home Assistant user (or one from the add-on’s logins). Kept on the server only.'));
+        box.appendChild(broker);
+        function vis() { broker.style.display = via.value === 'broker' ? '' : 'none'; }
+        via.onchange = vis; vis();
+        var state = !st.on ? 'Off.' : st.via === 'broker' ? (st.connected ? '✅ Connected to the broker' : '⚠ Not connected' + (st.error ? ': ' + st.error : '')) :
+          (st.error ? '⚠ ' + st.error : '✅ Publishing through Home Assistant');
+        box.appendChild(el('p', null, state + (st.sent ? ' · ' + st.sent + ' messages sent' : '')));
+        box.appendChild(row(
+          btn('Save', 'small', function () {
+            var go = via.value === 'broker' && host.value.trim()
+              ? ctx.server.mqtt('setup', { host: host.value.trim(), port: +port.value || 1883, user: user.value.trim(), password: pass.value, tls: tls.input.checked })
+              : Promise.resolve();
+            go.then(function () {
+              return S.save('changed MQTT', function (c) {
+                c.settings = Object.assign({}, c.settings, { mqtt: { on: on.input.checked, via: via.value, base: base.value.trim().replace(/[#+\s]/g, '') || 'professorhome', discovery: disc.input.checked } });
+              });
+            }).catch(function (e) { PH.toast(e.message); });
+          }),
+          btn('Send a test message', 'ghost small', function () {
+            ctx.server.mqtt('test').then(function (r) { PH.toast('Sent to ' + r.topic); setTimeout(draw, 800); }, function (e) { PH.toast(e.message); });
+          }),
+          b.host ? btn('Forget the broker', 'ghost small danger', function () { ctx.server.mqtt('forget').then(draw); }) : null));
+        var t = mq.base || 'professorhome';
+        var help = el('details', 'ad-help');
+        help.appendChild(el('summary', null, 'Topics'));
+        [[t + '/status', 'online / offline'], [t + '/event', 'every log line: { who, what, at }'],
+          [t + '/event/task_done, task_pending, reward_requested, unlock_asked, points', 'one per thing that happened, with member, name and details'],
+          [t + '/kid/<id>', 'each kid now (kept): points, money, screen_today, locked, locked_until, tasks_done_today'],
+          [t + '/approvals', 'how many things wait for a grown-up (kept)']].forEach(function (x) {
+          var r = el('div', 'ad-topic'); r.appendChild(el('code', null, x[0])); r.appendChild(el('span', 'ad-hint', ' ' + x[1])); help.appendChild(r);
+        });
+        box.appendChild(help);
+      }, function (e) { box.textContent = ''; box.appendChild(el('p', 'ph-error', e.message)); });
+    }
+    draw();
+  }
 
   // ── spells: Home Assistant scenes and scripts as buttons beside the map ──
   A.tabs.spells = function (main, S) {
