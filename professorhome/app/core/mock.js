@@ -42,6 +42,24 @@
         if (r.temperature) put(S(r.temperature, c[0], { unit_of_measurement: '°C', device_class: 'temperature' }));
         if (r.humidity) put(S(r.humidity, c[1], { unit_of_measurement: '%', device_class: 'humidity' }));
       });
+      // the Ground Floor's placeholders, so the demo shows them working
+      var G = PH.MAP_GROUND;
+      if (G) {
+        Object.keys(G.rooms).forEach(function (k) {
+          var r = G.rooms[k];
+          (r.lights || []).forEach(function (id, i) { put(S(id, (k === 'living' && i === 1) || k === 'dining' ? 'on' : 'off', { friendly_name: k + ' light ' + (i + 1) })); });
+          if (r.motion) put(S(r.motion, 'off', { device_class: 'motion' }));
+          if (r.smoke) put(S(r.smoke, 'off', { device_class: 'smoke' }));
+        });
+        put(S(G.doors.main_door, 'off', { device_class: 'door', friendly_name: 'Main door' }));
+        put(S(G.doors.kitchen_door, 'off', { device_class: 'door', friendly_name: 'Kitchen door' }));
+        put(S(G.doors.slide_door, 'on', { device_class: 'door', friendly_name: 'Terrace door' }));
+        put(S(G.devices.tv, 'playing', { friendly_name: 'TV' }));
+        put(S(G.devices.vacuum, 'docked', { friendly_name: 'Robot vacuum' }));
+        put(S(G.devices.heating, 'heat', { friendly_name: 'Heating', hvac_action: 'heating', current_temperature: 19.5, temperature: 21 }));
+        put(S(G.devices.washer, 'on', { friendly_name: 'Washer' }));
+        put(S(G.devices.dryer, 'off', { friendly_name: 'Dryer' }));
+      }
       [['alex', 'Alex', 'home', 42], ['sam', 'Sam', 'not_home', 18], ['riya', 'Riya', 'home', 65], ['kabir', 'Kabir', 'School', 9]].forEach(function (p) {
         put(S('person.' + p[0], p[2], { friendly_name: p[1] }));
       });
@@ -105,6 +123,15 @@
         setTimeout(function () { self.set(id, 'off'); }, 6000 + Math.random() * 6000);
       }, 5000);
       setInterval(function () { self._sun(); }, 60000);
+      // doors open and shut now and then; the robot goes for a clean
+      var G = PH.MAP_GROUND;
+      if (G) setInterval(function () {
+        var ds = Object.keys(G.doors).map(function (k) { return G.doors[k]; });
+        var id = ds[Math.floor(Math.random() * ds.length)];
+        if (self.states[id]) self.set(id, self.states[id].state === 'on' ? 'off' : 'on');
+        var v = G.devices.vacuum;
+        if (self.states[v] && Math.random() < 0.3) self.set(v, self.states[v].state === 'cleaning' ? 'docked' : 'cleaning');
+      }, 7000);
     },
 
     subscribe: function () { return { close: function () {} }; },
@@ -169,12 +196,6 @@
       t('t7', 'Read for 20 minutes', '📖', 3, [ids.kabir], 'evening'),
       t('t8', 'Help wash the car', '🚗', 10, [ids.riya], 'any', { repeat: { type: 'once', date: today }, approval: true })
     ];
-    cfg.floors.push({ id: 'ground', name: 'Ground Floor', image: PH.demoPlan(), width: 1200, height: 900, rooms: [
-      { id: 'living', name: 'Living Room', rect: [6, 8, 50, 46], lights: ['light.living_room'], motion: 'binary_sensor.living_room_motion', temperature: 'sensor.living_room_temperature', humidity: 'sensor.living_room_humidity' },
-      { id: 'kitchen', name: 'Kitchen', rect: [56, 8, 38, 46], lights: ['light.kitchen'], motion: 'binary_sensor.kitchen_motion', temperature: 'sensor.kitchen_temperature', humidity: 'sensor.kitchen_humidity' },
-      { id: 'dining', name: 'Dining', rect: [6, 54, 50, 38], lights: ['light.dining'] },
-      { id: 'entry', name: 'Entry', rect: [56, 54, 38, 38], lights: ['switch.porch_light'] }
-    ] });
     cfg.calendars = [
       { id: 'local', type: 'local', name: 'Family' },
       { id: 'g:alex', type: 'google', gid: 'alex', name: 'Alex (Google)', writable: true },
@@ -328,16 +349,6 @@
     hassToken: function () { return Promise.reject(new Error('Not in the demo')); }
   });
 
-  // an ink plan for the demo ground floor
-  PH.demoPlan = function () {
-    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900"><rect width="1200" height="900" fill="#efe0bd"/>' +
-      '<g fill="none" stroke="#2a1709" stroke-width="10"><rect x="72" y="72" width="1056" height="756"/><path d="M672 72V420M72 486H1128M672 486V828"/></g>' +
-      '<g fill="none" stroke="#2a1709" stroke-width="3" opacity=".7"><rect x="140" y="140" width="220" height="90" rx="12"/><rect x="420" y="300" width="160" height="90"/>' +
-      '<rect x="760" y="110" width="320" height="60"/><circle cx="900" cy="320" r="50"/><rect x="200" y="590" width="300" height="140" rx="20"/><path d="M800 700h200v80"/></g>' +
-      '<g fill="#2a1709" opacity=".35"><path d="M600 828a70 70 0 0 1 70-70v70z"/><path d="M672 420a66 66 0 0 1 66 66h-66z"/></g></svg>';
-    return 'data:image/svg+xml,' + encodeURIComponent(svg);
-  };
-
   // made-up photos for the demo album
   PH.demoPhoto = function (id) {
     var n = (id.charCodeAt(id.length - 1) || 0) + id.length;
@@ -361,6 +372,7 @@
     wrap.appendChild(toggle); wrap.appendChild(body);
     toggle.onclick = function () { wrap.classList.toggle('open'); };
     var rooms = PH.mockRooms(conn.config);
+    if (PH.MAP_GROUND) Object.keys(PH.MAP_GROUND.rooms).forEach(function (k) { rooms['ground_' + k] = PH.MAP_GROUND.rooms[k]; });
     function each(key, fn) { Object.keys(rooms).forEach(function (k) { if (rooms[k][key]) fn(rooms[k][key], k); }); }
     function btn(label, fn) { var b = U.el('button', 'ph-btn small ghost', label); b.onclick = fn; body.appendChild(b); return b; }
     btn('Day', function () { conn.night = false; conn._az = null; conn._sun(); });
@@ -376,6 +388,12 @@
     btn('Comfy', function () { each('temperature', function (id) { conn.set(id, (20 + Math.random() * 3).toFixed(1)); }); each('humidity', function (id) { conn.set(id, 45 + Math.round(Math.random() * 10)); }); });
     btn('All lights', function () { each('lights', function (ids) { ids.forEach(function (id) { conn.set(id, 'on'); }); }); });
     btn('Lights off', function () { each('lights', function (ids) { ids.forEach(function (id) { conn.set(id, 'off'); }); }); });
+    var G = PH.MAP_GROUND;
+    if (G) {
+      btn('Doors open', function () { Object.keys(G.doors).forEach(function (k) { conn.set(G.doors[k], 'on'); }); });
+      btn('Doors shut', function () { Object.keys(G.doors).forEach(function (k) { conn.set(G.doors[k], 'off'); }); });
+      btn('Robot cleans', function () { var v = G.devices.vacuum; conn.set(v, conn.states[v].state === 'cleaning' ? 'docked' : 'cleaning'); });
+    }
     btn('Everyone walks', function () { each('motion', function (id) { conn.set(id, 'on'); setTimeout(function () { conn.set(id, 'off'); }, 7000); }); });
     btn('Smoke!', function () { var id = conn.states['binary_sensor.smoke_sensor_158d0001d63f86'] ? 'binary_sensor.smoke_sensor_158d0001d63f86' : null; each('smoke', function (s) { id = id || s; }); if (id) { conn.set(id, 'on'); setTimeout(function () { conn.set(id, 'off'); }, 8000); } });
     root.appendChild(wrap);

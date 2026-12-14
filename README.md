@@ -105,8 +105,13 @@ With the Marauder theme, a home with no name of its own is called **MARAUDEROS**
   events show in their colour; otherwise a name in the title ("Riya: dentist") works.
 - **Photos** (🔑 → Photos): upload from any phone or computer, and/or pick **Immich** albums. Settings →
   "Photo slideshow after N minutes" turns the frame into a photo frame when nobody's using it.
-- **Floors**: the hand-drawn First Floor ships built in. Add more floors in 🔑 → Floors: upload a plan,
-  drag to draw each room, then pick its lights, motion, temperature, humidity and smoke sensors.
+- **Floors**: two hand-drawn floors ship built in, the **Ground Floor** and the **First Floor**, each with day and
+  night, the sun or moon crossing the sky and the house's shadow. The Ground Floor also draws its **doors** open
+  or shut from their door sensors (main door, kitchen door, terrace sliding door), and its **appliances** at work:
+  the TV glows, the heating warms, the washer and dryer spin, and the robot vacuum wanders the living room while
+  it cleans. Entities named `replace_me_…` are placeholders: pick the real ones in 🔑 → Floors → Ground Floor.
+  Add more floors there too: upload a plan, drag to draw each room, then pick its lights, motion,
+  temperature, humidity and smoke sensors.
 - **Home Assistant** (🔑 → Home Assistant): set the address, then sign each screen in once (HA's login
   page or a long-lived token; kept only in that browser). Without it the map shows a "Connect Home
   Assistant" note and everything else carries on.

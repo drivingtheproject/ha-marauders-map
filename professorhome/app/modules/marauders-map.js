@@ -62,19 +62,118 @@
   PH.MAP_NAMES = { guest_bedroom: 'Guest Bedroom', kid_bedroom: 'Kid Bedroom', master_bedroom: 'Master Bedroom',
     guest_bathroom: 'Guest Bathroom', master_bathroom: 'Master Bathroom', hallway: 'Hallway', puja_room: 'Puja Room', stairs: 'Stairs' };
 
-  // the built-in floor as stored data (entities only; positions live in GEOMETRY)
-  PH.builtinFloor = function (overrides) {
-    var rooms = {};
-    Object.keys(ROOMS).forEach(function (k) { rooms[k] = Object.assign({}, ROOMS[k], overrides && overrides[k]); });
-    return { id: 'first', name: 'First Floor', builtin: 'first-floor', rooms: rooms };
+  // ── the Ground Floor: the parchment plan (1672 x 941), laid out from the family's device placement drawing.
+  // Positions are pixels of the art; replace_me_ entities are placeholders until the real ones are chosen
+  // (🔑 → Floors → Ground Floor).
+  var GW = 1672, GH = 941;
+  function gx(x) { return +(x / GW * 100).toFixed(2); }
+  function gy(y) { return +(y / GH * 100).toFixed(2); }
+  function gp(p) { return [gx(p[0]), gy(p[1])]; }
+  function gr(r) { return [gx(r[0]), gy(r[1]), gx(r[2]), gy(r[3])]; }
+  var GROUND_PX = {
+    kitchen:  { zones: [[265, 273, 355, 280]], label: [385, 292], lamps: [[560, 415]], smoke: [548, 330],
+                trail: { kind: 'straight', at: [350, 410], rotate: 0 }, readings: [282, 520] },
+    dining:   { zones: [[620, 273, 300, 280]], label: [662, 292], lamps: [[895, 420]],
+                readings: [880, 520] },
+    living:   { zones: [[920, 273, 488, 282]], label: [1180, 292], lamps: [[1205, 395], [1378, 300]],
+                trail: { kind: 'straight', at: [1110, 360], rotate: 90 }, readings: [940, 300] },
+    wc:       { zones: [[265, 567, 138, 145]], label: [334, 700], lamps: [[345, 645]],
+                trail: { kind: 'turn', at: [372, 615], rotate: 0, width: 2.4 }, readings: [282, 585] },
+    hallway:  { zones: [[415, 567, 507, 150]], label: [810, 700], lamps: [[470, 640], [655, 640]],
+                trail: { kind: 'long', at: [790, 625], rotate: 90 }, readings: [430, 690] },
+    foyer:    { zones: [[265, 722, 303, 136]], label: [400, 742], lamps: [[495, 785]],
+                trail: { kind: 'straight', at: [345, 795], rotate: 0 }, readings: [430, 740] },
+    stairs:   { zones: [[570, 730, 252, 128]] },
+    laundry:  { zones: [[935, 568, 473, 162], [835, 730, 573, 128]], label: [1170, 588], lamps: [[1180, 690], [885, 790]],
+                smoke: [1045, 690], trail: { kind: 'straight', at: [1110, 700], rotate: 0 }, readings: [950, 610] }
   };
+  var GROUND_GEOMETRY = {};
+  Object.keys(GROUND_PX).forEach(function (k) {
+    var q = GROUND_PX[k], z = q.zones[0];
+    GROUND_GEOMETRY[k] = {
+      zones: q.zones.map(gr), label: q.label && gp(q.label),
+      box: [gx(z[0] + z[2] / 2), gy(z[1] + z[3] / 2), gx(z[2])],
+      lamps: (q.lamps || [[z[0] + z[2] / 2, z[1] + z[3] / 2]]).map(gp),
+      smoke: q.smoke && gp(q.smoke), readings: q.readings && gp(q.readings),
+      trail: q.trail && Object.assign({}, q.trail, { at: gp(q.trail.at) })
+    };
+  });
+  var GROUND_ROOMS = {
+    kitchen: { lights: ['light.replace_me_kitchen_ceiling_light'], motion: 'binary_sensor.replace_me_kitchen_motion',
+               smoke: 'binary_sensor.replace_me_kitchen_smoke' },
+    dining:  { lights: ['light.replace_me_dining_ceiling_light'] },
+    living:  { lights: ['light.replace_me_living_room_ceiling_light', 'light.replace_me_living_room_lamp'],
+               motion: 'binary_sensor.replace_me_living_room_motion' },
+    wc:      { lights: ['light.replace_me_wc_ceiling_light'], motion: 'binary_sensor.replace_me_wc_motion' },
+    hallway: { lights: ['light.replace_me_hallway_ceiling_light_1', 'light.replace_me_hallway_ceiling_light_2'],
+               motion: 'binary_sensor.replace_me_hallway_motion' },
+    foyer:   { lights: ['light.replace_me_foyer_ceiling_light'], motion: 'binary_sensor.replace_me_foyer_motion' },
+    stairs:  {},
+    laundry: { lights: ['light.replace_me_laundry_ceiling_light_1', 'light.replace_me_laundry_ceiling_light_2'],
+               motion: 'binary_sensor.replace_me_laundry_motion', smoke: 'binary_sensor.replace_me_laundry_smoke' }
+  };
+  var GROUND_NAMES = { kitchen: 'Kitchen', dining: 'Dining', living: 'Living Room', wc: 'WC', hallway: 'Hallway',
+    foyer: 'Foyer', stairs: 'Stairs', laundry: 'Laundry Room' };
+  // doors with a sensor: swing doors turn on their hinge, the terrace door slides along its track
+  var GROUND_DOORS = {
+    main_door:    { name: 'Main door', kind: 'swing', hinge: [368, 861], length: 61, closed: 0, open: -90 },
+    kitchen_door: { name: 'Kitchen door', kind: 'swing', hinge: [268, 546], length: 55, closed: -90, open: 0 },
+    slide_door:   { name: 'Terrace sliding door', kind: 'slide', track: [706, 260, 958, 272], slide: 118 }
+  };
+  var GROUND_DOOR_SENSORS = { main_door: 'binary_sensor.replace_me_main_door', kitchen_door: 'binary_sensor.replace_me_kitchen_door',
+    slide_door: 'binary_sensor.replace_me_terrace_door' };
+  // appliances: drawn in the art already, they glow or spin while they are working; the robot has no drawing, so it gets one
+  var GROUND_DEVICES = {
+    tv:      { name: 'TV', kind: 'tv', box: [1378, 350, 32, 134] },
+    vacuum:  { name: 'Robot vacuum', kind: 'vacuum', dock: [1385, 530],
+               path: [[1385, 530], [1370, 425], [980, 425], [900, 535], [640, 535], [620, 300], [940, 300], [1340, 300], [1370, 425], [1385, 530]] },
+    heating: { name: 'Heating', kind: 'heater', box: [1302, 690, 96, 172] },
+    washer:  { name: 'Washer', kind: 'washer', box: [1050, 798, 48, 62], drum: [1074, 832] },
+    dryer:   { name: 'Dryer', kind: 'dryer', box: [1100, 798, 50, 62], drum: [1125, 832] }
+  };
+  var GROUND_DEVICE_ENTITIES = { tv: 'media_player.replace_me_tv', vacuum: 'vacuum.replace_me_robot_vacuum',
+    heating: 'climate.replace_me_heating', washer: 'binary_sensor.replace_me_washer_running', dryer: 'binary_sensor.replace_me_dryer_running' };
+  var GROUND_HOUSE = [250, 258, 1170, 617];
+
+  // the built-in floors: their art, where things sit, and the entities they start with
+  var ART = {
+    'first-floor': { id: 'first', name: 'First Floor', w: W, h: H, base: 'floorplan.jpg', night: 'floorplan-night.jpg',
+      paper: 'floorplan-paper.jpg', ink: 'floorplan-ink.webp', sky: 'sky-', geometry: GEOMETRY, rooms: ROOMS, names: PH.MAP_NAMES },
+    'ground-floor': { id: 'ground', name: 'Ground Floor', w: GW, h: GH, base: 'ground.jpg', night: 'ground-night.jpg',
+      paper: 'ground-paper.jpg', ink: 'ground-ink.webp', sky: 'ground-sky-', geometry: GROUND_GEOMETRY, rooms: GROUND_ROOMS, names: GROUND_NAMES,
+      doors: GROUND_DOORS, doorSensors: GROUND_DOOR_SENSORS, devices: GROUND_DEVICES, deviceEntities: GROUND_DEVICE_ENTITIES }
+  };
+  PH.MAP_ART = ART;
+  PH.MAP_GROUND = { rooms: GROUND_ROOMS, doors: GROUND_DOOR_SENSORS, devices: GROUND_DEVICE_ENTITIES };
+
+  // a built-in floor as stored data (entities only; positions live in the tables above)
+  PH.builtinFloor = function (overrides, which) {
+    var a = ART[which || 'first-floor'], rooms = {};
+    Object.keys(a.rooms).forEach(function (k) { rooms[k] = Object.assign({}, a.rooms[k], overrides && overrides[k]); });
+    var f = { id: a.id, name: a.name, builtin: which || 'first-floor', rooms: rooms };
+    if (a.doorSensors) f.doors = Object.assign({}, a.doorSensors);
+    if (a.deviceEntities) f.devices = Object.assign({}, a.deviceEntities);
+    return f;
+  };
+  // the floors to show: what the grown-ups saved, plus the Ground Floor for houses set up before it existed
+  PH.mapFloors = function (config) {
+    var list = (config.floors && config.floors.length) ? config.floors.slice() : [PH.builtinFloor()];
+    if (!(config.floorsV >= 2) && !list.some(function (f) { return f.builtin === 'ground-floor'; })) {
+      list.unshift(PH.builtinFloor(null, 'ground-floor'));
+    }
+    return list;
+  };
+  PH.seedFloors = function () { return [PH.builtinFloor(null, 'ground-floor'), PH.builtinFloor()]; };
 
   // turn a stored floor into rooms with positions (percent of the image)
   function layout(floor) {
     var out = {};
     if (floor.builtin) {
-      Object.keys(GEOMETRY).forEach(function (k) {
-        out[k] = { cfg: (floor.rooms && floor.rooms[k]) || ROOMS[k] || {}, g: GEOMETRY[k], art: true };
+      var a = ART[floor.builtin] || ART['first-floor'];
+      Object.keys(a.geometry).forEach(function (k) {
+        var g = a.geometry[k];
+        out[k] = { cfg: (floor.rooms && floor.rooms[k]) || a.rooms[k] || {}, g: g, art: true,
+          rects: g.zones || null, name: g.label ? a.names[k] : null };
       });
       return out;
     }
@@ -83,8 +182,8 @@
       var n = (r.lights || []).length || 1;
       var lamps = [];
       for (var i = 0; i < n; i++) lamps.push([cx + (i - (n - 1) / 2) * Math.min(5, w / (n + 1)), cy]);
-      out[r.id] = { cfg: r, art: false, rect: r.rect, name: r.name, g: {
-        box: [cx, cy, w], lamps: lamps,
+      out[r.id] = { cfg: r, art: false, rects: [r.rect], name: r.name, g: {
+        box: [cx, cy, w], lamps: lamps, label: [cx, y + 3.5],
         trail: { kind: h > w * 1.6 ? 'long' : 'straight', at: [cx + Math.min(6, w / 4), cy], rotate: w > h * 1.4 ? 90 : 0, width: Math.min(3.2, w / 5) },
         smoke: [x + w - 2.5, y + 4], readings: [x + 1.8, y + h - 8.5]
       } };
@@ -99,6 +198,11 @@
     guest_bathroom: [198, 682, 245, 228], master_bathroom: [962, 682, 241, 228], hallway: [447, 682, 441, 88],
     puja_room: [457, 778, 186, 132], stairs: [650, 778, 238, 132]
   };
+  ART['first-floor'].house = HOUSE;
+  ART['first-floor'].pen = Object.keys(ROOM_PX).map(function (k) { return ROOM_PX[k]; });
+  ART['ground-floor'].house = GROUND_HOUSE;
+  ART['ground-floor'].pen = [].concat.apply([], Object.keys(GROUND_PX).map(function (k) { return GROUND_PX[k].zones; }));
+  function artOf(floor) { return floor && floor.builtin ? (ART[floor.builtin] || ART['first-floor']) : null; }
   var SWEAR = 'I solemnly swear that I am up to no good', MANAGED = 'Mischief managed';
   var lastInk = 0;
 
@@ -136,8 +240,8 @@
     create: function (el, cfg, ctx) {
       var base = cfg.assets || 'map/';
       var th = Object.assign({ hot: 25, cold: 18, humid: 65 }, (ctx.store.config.settings || {}).thresholds, cfg.thresholds);
-      var floors = (ctx.store.config.floors && ctx.store.config.floors.length) ? ctx.store.config.floors : [PH.builtinFloor()];
-      var seq = 0, cur = null, R = {}, map, sky, stars, owl, watch = {};
+      var floors = PH.mapFloors(ctx.store.config);
+      var seq = 0, cur = null, R = {}, map, sky, stars, owl, watch = {}, doors = [], devices = [];
       var intro = cfg.intro !== false && !reducedMotion();
       var inkT = [];
 
@@ -174,6 +278,127 @@
         return s;
       }
 
+      // ── doors (drawn open or shut from their sensors) and appliances (glow or spin while they work) ──
+      var SVGNS = 'http://www.w3.org/2000/svg';
+      function svgEl(tag, attrs, parent) {
+        var e = document.createElementNS(SVGNS, tag);
+        Object.keys(attrs || {}).forEach(function (a) { e.setAttribute(a, attrs[a]); });
+        if (parent) parent.appendChild(e);
+        return e;
+      }
+      function pick(saved, defaults, k) { return saved && Object.prototype.hasOwnProperty.call(saved, k) ? saved[k] : defaults[k]; }
+      function since(st) {
+        var t = st && Date.parse(st.last_changed);
+        if (!t) return '';
+        var m = Math.round((Date.now() - t) / 60000);
+        return m < 1 ? ' just now' : m < 60 ? ' for ' + m + ' min' : ' for ' + Math.round(m / 60) + ' h';
+      }
+      function tellState(name, id, words) {
+        var st = ctx.state(id);
+        if (!id) return;
+        if (U.missing(st)) { ctx.toast(name + ': ' + id + ' is not in Home Assistant yet'); return; }
+        ctx.toast(name + ' ' + words(st) + since(st));
+      }
+      function buildDoors(floor, art) {
+        doors = [];
+        if (!art || !art.doors) return;
+        var svg = svgEl('svg', { viewBox: '0 0 ' + art.w + ' ' + art.h, 'class': 'mmap-doors', preserveAspectRatio: 'none' });
+        Object.keys(art.doors).forEach(function (k) {
+          var d = art.doors[k], id = pick(floor.doors, art.doorSensors, k);
+          var g = svgEl('g', { 'class': 'mmap-door door-' + d.kind }, svg), o = { id: id, d: d, g: g };
+          if (d.kind === 'swing') {
+            var hx = d.hinge[0], hy = d.hinge[1], L = d.length, rad = Math.PI / 180;
+            var c = [hx + L * Math.cos(d.closed * rad), hy + L * Math.sin(d.closed * rad)];
+            var op = [hx + L * Math.cos(d.open * rad), hy + L * Math.sin(d.open * rad)];
+            var sweep = d.open > d.closed ? 1 : 0;
+            svgEl('path', { 'class': 'd-wedge', d: 'M' + hx + ' ' + hy + 'L' + c.join(' ') + 'A' + L + ' ' + L + ' 0 0 ' + sweep + ' ' + op.join(' ') + 'Z' }, g);
+            svgEl('path', { 'class': 'd-arc', d: 'M' + c.join(' ') + 'A' + L + ' ' + L + ' 0 0 ' + sweep + ' ' + op.join(' ') }, g);
+            o.leaf = svgEl('rect', { 'class': 'd-leaf', x: hx, y: hy - 2.5, width: L, height: 5, rx: 1 }, g);
+            o.leaf.style.transformOrigin = hx + 'px ' + hy + 'px';
+            svgEl('circle', { 'class': 'd-hinge', cx: hx, cy: hy, r: 3.2 }, g);
+            o.hit = svgEl('circle', { 'class': 'd-hit', cx: hx + L * 0.45, cy: hy - L * 0.25 * (d.open < 0 ? 1 : -1), r: L * 0.75 }, g);
+          } else {
+            var t = d.track, x0 = t[0], y0 = t[1], x1 = t[2], y1 = t[3], mid = (x0 + x1) / 2, hh = (y1 - y0) / 2;
+            o.gap = svgEl('rect', { 'class': 'd-gap', x: x0 + 2, y: y0 - 4, width: d.slide - 4, height: y1 - y0 + 26, rx: 8 }, g);
+            svgEl('rect', { 'class': 'd-panel', x: mid - 2, y: y0 + 1, width: x1 - mid + 2, height: hh - 1 }, g);
+            o.leaf = svgEl('rect', { 'class': 'd-panel d-move', x: x0, y: y0 + hh, width: mid - x0 + 2, height: hh - 1 }, g);
+            o.hit = svgEl('rect', { 'class': 'd-hit', x: x0, y: y0 - 20, width: x1 - x0, height: y1 - y0 + 40 }, g);
+          }
+          o.hit.addEventListener('click', function () {
+            tellState(d.name, o.id, function (st) { return st.state === 'on' ? 'is open' : 'is shut'; });
+          });
+          doors.push(o);
+        });
+        map.appendChild(svg);
+      }
+      function buildDevices(floor, art) {
+        devices = [];
+        if (!art || !art.devices) return;
+        Object.keys(art.devices).forEach(function (k) {
+          var d = art.devices[k], id = pick(floor.devices, art.deviceEntities, k), o = { id: id, d: d };
+          if (!id) return;
+          var X = function (x) { return x / art.w * 100; }, Y = function (y) { return y / art.h * 100; };
+          if (d.kind === 'vacuum') {
+            o.el = img('vacuum.svg', X(d.dock[0]), Y(d.dock[1]), 2.3, 'mmap-tap mmap-vacuum');
+            o.path = d.path.map(function (p) { return { left: X(p[0]) + '%', top: Y(p[1]) + '%' }; });
+          } else {
+            o.el = U.el('div', 'mmap-dev dev-' + d.kind);
+            var b = d.box;
+            o.el.style.left = X(b[0]) + '%'; o.el.style.top = Y(b[1]) + '%';
+            o.el.style.width = X(b[2]) + '%'; o.el.style.height = Y(b[3]) + '%';
+            o.el.appendChild(U.el('i', 'dev-glow'));
+            if (d.kind === 'heater') for (var i = 0; i < 3; i++) o.el.appendChild(U.el('i', 'dev-wave w' + i));
+            o.el.appendChild(U.el('b', 'dev-q', '?'));
+            map.appendChild(o.el);
+            if (d.drum) {
+              o.drum = U.el('i', 'mmap-drum');
+              o.drum.style.left = X(d.drum[0]) + '%'; o.drum.style.top = Y(d.drum[1]) + '%';
+              map.appendChild(o.drum);
+            }
+          }
+          o.el.classList.add('mmap-tap');
+          o.el.addEventListener('click', function () {
+            tellState(d.name, id, function (st) {
+              var s = String(st.state).replace(/_/g, ' '), a = st.attributes || {};
+              if (d.kind === 'heater' && a.current_temperature != null) s += ', ' + a.current_temperature + '° now' + (a.temperature != null ? ', set to ' + a.temperature + '°' : '');
+              return 'is ' + s;
+            });
+          });
+          devices.push(o);
+        });
+      }
+      var BUSY = { on: 1, running: 1, run: 1, washing: 1, wash: 1, drying: 1, dry: 1, rinse: 1, rinsing: 1, spin: 1, spinning: 1 };
+      function working(kind, st) {
+        if (U.missing(st)) return false;
+        var s = String(st.state).toLowerCase(), a = st.attributes || {};
+        if (kind === 'heater') return a.hvac_action ? a.hvac_action === 'heating' : (s === 'heat' || s === 'on' || s === 'heating');
+        if (kind === 'vacuum') return s === 'cleaning';
+        if (kind === 'tv') return s === 'on' || s === 'playing' || s === 'paused' || s === 'idle' || s === 'buffering';
+        return !!BUSY[s];
+      }
+      function updateThings() {
+        doors.forEach(function (o) {
+          var st = ctx.state(o.id), miss = U.missing(st), open = !miss && st.state === 'on';
+          o.g.classList.toggle('open', open);
+          o.g.classList.toggle('unknown', miss);
+          if (o.d.kind === 'swing') o.leaf.style.transform = 'rotate(' + (open ? o.d.open : o.d.closed) + 'deg)';
+          else o.leaf.style.transform = open ? 'translateX(' + o.d.slide + 'px)' : '';
+        });
+        devices.forEach(function (o) {
+          var st = ctx.state(o.id), miss = U.missing(st), on = working(o.d.kind, st);
+          o.el.classList.toggle('on', on);
+          o.el.classList.toggle('unknown', miss);
+          o.el.title = o.d.name + (miss ? ' (' + o.id + ')' : ': ' + st.state);
+          if (o.drum) o.drum.classList.toggle('on', on);
+          if (o.d.kind === 'vacuum') {
+            o.el.classList.toggle('error', !miss && st.state === 'error');
+            if (on && !o.anim && o.el.animate) {
+              o.anim = o.el.animate(o.path, { duration: 46000, iterations: Infinity, easing: 'linear' });
+            } else if (!on && o.anim) { o.anim.cancel(); o.anim = null; }
+          }
+        });
+      }
+
       var ratio = W / H;
       function fit() {
         if (!el.isConnected || !map) return;
@@ -189,33 +414,37 @@
 
       function build(floor) {
         cur = floor;
+        var art = artOf(floor);
         stage.textContent = '';
-        map = U.el('div', 'mmap' + (floor.builtin ? ' is-art' : ' is-plain'));
+        map = U.el('div', 'mmap' + (art ? ' is-art art-' + floor.builtin : ' is-plain'));
         stage.appendChild(map);
-        ratio = floor.builtin ? W / H : (floor.width && floor.height ? floor.width / floor.height : 4 / 3);
-        var baseImg = full(floor.builtin ? 'floorplan.jpg' : floor.image, 'mmap-base');
-        if (!floor.builtin && !floor.width) baseImg.onload = function () { ratio = baseImg.naturalWidth / baseImg.naturalHeight; fit(); };
-        if (floor.builtin || floor.night) full(floor.builtin ? 'floorplan-night.jpg' : floor.night, 'mmap-night');
-        sky = floor.builtin ? full(null, 'mmap-sky') : null;
+        ratio = art ? art.w / art.h : (floor.width && floor.height ? floor.width / floor.height : 4 / 3);
+        var baseImg = full(art ? art.base : floor.image, 'mmap-base');
+        if (!art && !floor.width) baseImg.onload = function () { ratio = baseImg.naturalWidth / baseImg.naturalHeight; fit(); };
+        if (art || floor.night) full(art ? art.night : floor.night, 'mmap-night');
+        sky = art && art.sky ? full(null, 'mmap-sky') : null;
         stars = STARS.map(function (p) { return img(null, p[0], p[1], 1.5); });
         R = layout(floor);
         var keys = Object.keys(R);
         // climate + glow layers
         keys.forEach(function (k) {
           var r = R[k], b = r.g.box;
-          if (r.art) {
+          if (!r.rects) {
             if (r.g.climate) { r.mood = img(null, b[0], b[1], b[2]); r.fog = img(null, b[0], b[1], b[2]); }
           } else {
-            r.zone = U.el('div', 'mmap-zone');
-            r.zone.style.left = r.rect[0] + '%'; r.zone.style.top = r.rect[1] + '%';
-            r.zone.style.width = r.rect[2] + '%'; r.zone.style.height = r.rect[3] + '%';
-            r.zone.innerHTML = '<i class="z-glow"></i><i class="z-heat"></i><i class="z-frost"></i><i class="z-fog"><b></b><b></b></i>';
-            map.appendChild(r.zone);
+            r.zones = r.rects.map(function (q) {
+              var z = U.el('div', 'mmap-zone');
+              z.style.left = q[0] + '%'; z.style.top = q[1] + '%';
+              z.style.width = q[2] + '%'; z.style.height = q[3] + '%';
+              z.innerHTML = '<i class="z-glow"></i><i class="z-heat"></i><i class="z-frost"></i><i class="z-fog"><b></b><b></b></i>';
+              map.appendChild(z);
+              return z;
+            });
           }
         });
         keys.forEach(function (k) {
           var r = R[k], b = r.g.box;
-          r.glows = r.art ? (r.g.glows || []).map(function () { return img(null, b[0], b[1], b[2]); }) : [];
+          r.glows = !r.rects ? (r.g.glows || []).map(function () { return img(null, b[0], b[1], b[2]); }) : [];
         });
         keys.forEach(function (k) {
           var r = R[k], t = r.g.trail;
@@ -225,7 +454,7 @@
         });
         keys.forEach(function (k) {
           var r = R[k];
-          if (!r.art && r.name) { var nm = label(r.rect[0] + r.rect[2] / 2, r.rect[1] + 3.5); nm.className = 'mmap-room'; nm.textContent = r.name; }
+          if (r.name && r.g.label) { var nm = label(r.g.label[0], r.g.label[1]); nm.className = 'mmap-room'; nm.textContent = r.name; }
           r.lamps = (r.cfg.lights || []).map(function (id, i) {
             var p = r.g.lamps[i] || r.g.lamps[0];
             var l = img('candle-unknown.svg', p[0], p[1], 3.2, 'mmap-tap mmap-candle');
@@ -245,8 +474,11 @@
             r.hLabel = label(rd[0] + 0.9, rd[1] + 3.8);
           }
         });
+        buildDoors(floor, art);
+        buildDevices(floor, art);
         owl = full(null, 'mmap-owl');
         watch = { 'sun.sun': ['_sky'] };
+        doors.concat(devices).forEach(function (d) { if (d.id) (watch[d.id] = watch[d.id] || []).push('_things'); });
         keys.forEach(function (k) {
           var c = R[k].cfg;
           [c.motion, c.temperature, c.humidity, c.smoke].concat(c.lights || []).forEach(function (id) {
@@ -255,6 +487,7 @@
         });
         updateSky();
         keys.forEach(updateRoom);
+        updateThings();
         paintTabs();
         fit();
       }
@@ -267,17 +500,18 @@
         map.classList.remove('inking', 'inked');
       }
       function phrase(box, words) {
-        var p = U.el('div', 'mmap-phrase' + (cur && cur.builtin ? ' on-art' : ''));
+        var p = U.el('div', 'mmap-phrase' + (cur && cur.builtin ? ' on-' + cur.builtin : ''));
         p.appendChild(U.el('span', null, words));
         box.appendChild(p);
       }
       function inkLayer(floor) {
         var box = U.el('div', 'mmap-ink');
         var vbW = 1000, vbH = 1000 / ratio, sx = vbW / 100, sy = vbH / 100;
-        if (floor.builtin) {
-          var paper = U.el('img', 'mmap-paper'); paper.src = A('floorplan-paper.jpg'); paper.alt = '';
+        var art = artOf(floor);
+        if (art) {
+          var paper = U.el('img', 'mmap-paper'); paper.src = A(art.paper); paper.alt = '';
           box.appendChild(paper);
-          var etch = U.el('img', 'mmap-etch'); etch.src = A('floorplan-ink.webp'); etch.alt = '';
+          var etch = U.el('img', 'mmap-etch'); etch.src = A(art.ink); etch.alt = '';
           box.appendChild(etch);
         } else {
           box.appendChild(U.el('div', 'mmap-paper plain'));
@@ -286,9 +520,10 @@
         }
         // the pen: one shaky line per room, the house outline first, then room by room down the house
         var rects = [];
-        if (floor.builtin) {
-          rects.push({ r: [HOUSE[0] / W * 100, HOUSE[1] / H * 100, HOUSE[2] / W * 100, HOUSE[3] / H * 100], outer: true });
-          Object.keys(ROOM_PX).forEach(function (k) { var q = ROOM_PX[k]; rects.push({ r: [q[0] / W * 100, q[1] / H * 100, q[2] / W * 100, q[3] / H * 100] }); });
+        if (art) {
+          var hs = art.house, pw = art.w, ph = art.h;
+          rects.push({ r: [hs[0] / pw * 100, hs[1] / ph * 100, hs[2] / pw * 100, hs[3] / ph * 100], outer: true });
+          art.pen.forEach(function (q) { rects.push({ r: [q[0] / pw * 100, q[1] / ph * 100, q[2] / pw * 100, q[3] / ph * 100] }); });
         } else {
           (floor.rooms || []).forEach(function (rm) { if (rm.rect) rects.push({ r: rm.rect }); });
         }
@@ -339,8 +574,9 @@
         if (!intro || !map) { build(f); return; }
         clearInk();
         var box = U.el('div', 'mmap-ink leaving');
-        var paper = U.el(cur.builtin ? 'img' : 'div', 'mmap-paper' + (cur.builtin ? '' : ' plain'));
-        if (cur.builtin) { paper.src = A('floorplan-paper.jpg'); paper.alt = ''; }
+        var ca = artOf(cur);
+        var paper = U.el(ca ? 'img' : 'div', 'mmap-paper' + (ca ? '' : ' plain'));
+        if (ca) { paper.src = A(ca.paper); paper.alt = ''; }
         box.appendChild(paper);
         phrase(box, MANAGED);
         map.appendChild(box);
@@ -406,7 +642,7 @@
         var n = isNight();
         map.classList.toggle('is-night', n);
         var b = skyBucket();
-        if (sky) set(sky, b ? 'sky-' + b + '.svg' : null);
+        if (sky) { var ca = artOf(cur); set(sky, b ? ca.sky + b + '.svg' : null); }
         stars.forEach(function (s, i) { set(s, n ? 'star' + (i % 3 + 1) + '.svg?' + i : null); });
         set(owl, n ? 'owl.svg' : null);
       }
@@ -418,13 +654,15 @@
         var mood = t == null ? null : t > th.hot ? 'heat' : t < th.cold ? 'frost' : null;
         var foggy = h != null && h > th.humid;
         var lit = (c.lights || []).some(on);
-        if (r.art) {
+        if (!r.zones) {
           if (r.mood) { set(r.mood, mood ? mood + '-' + k + '.svg' : null); set(r.fog, foggy ? 'fog-' + k + '.svg' : null); }
         } else {
-          r.zone.classList.toggle('heat', mood === 'heat');
-          r.zone.classList.toggle('frost', mood === 'frost');
-          r.zone.classList.toggle('fog', foggy);
-          r.zone.classList.toggle('lit', lit);
+          r.zones.forEach(function (z) {
+            z.classList.toggle('heat', mood === 'heat');
+            z.classList.toggle('frost', mood === 'frost');
+            z.classList.toggle('fog', foggy);
+            z.classList.toggle('lit', lit);
+          });
         }
         (c.lights || []).forEach(function (id, i) {
           var st = ctx.state(id);
@@ -502,7 +740,7 @@
             (watch[id] || []).forEach(function (k) { todo[k] = 1; });
             if (!watch[id] && /^binary_sensor\./.test(id)) other = true;
           });
-          Object.keys(todo).forEach(function (k) { if (k === '_sky') updateSky(); else updateRoom(k); });
+          Object.keys(todo).forEach(function (k) { if (k === '_sky') updateSky(); else if (k === '_things') updateThings(); else updateRoom(k); });
           if (floors.length > 1 && (other || Object.keys(todo).length)) {
             paintTabs();
             // someone started moving on another floor: go there if nobody is using the screen
@@ -519,7 +757,7 @@
           fit();
           if (entered && Date.now() - lastInk > 4000) play();
         },
-        destroy: function () { clearInk(); if (ro) ro.disconnect(); window.removeEventListener('resize', fit); }
+        destroy: function () { devices.forEach(function (o) { if (o.anim) o.anim.cancel(); }); clearInk(); if (ro) ro.disconnect(); window.removeEventListener('resize', fit); }
       };
     }
   });
