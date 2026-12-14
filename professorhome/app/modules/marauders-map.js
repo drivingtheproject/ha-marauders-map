@@ -163,12 +163,12 @@
   var ART = {
     'first-floor': { id: 'first', name: 'First Floor', w: W, h: H, base: 'floorplan.jpg', night: 'floorplan-night.jpg',
       paper: 'floorplan-paper.jpg', ink: 'floorplan-ink.webp', sky: 'sky-',
-      bluey: { base: 'bluey-first.jpg', night: 'bluey-first-night.jpg', paper: 'bluey-first-paper.jpg', ink: 'bluey-first-ink.webp' },
+      bluey: { view: [128, 80, 1405, 980], base: 'bluey-first.jpg', night: 'bluey-first-night.jpg', paper: 'bluey-first-paper.jpg', ink: 'bluey-first-ink.webp' },
       windows: FIRST_WINDOWS, shutters: FIRST_SHUTTERS, inside: [196, 362, 1007, 548],
       sunPath: { x0: 230, x1: 1170, y: 309, lift: 8, aim: [700, 1150] }, geometry: GEOMETRY, rooms: ROOMS, names: PH.MAP_NAMES },
     'ground-floor': { id: 'ground', name: 'Ground Floor', w: GW, h: GH, base: 'ground.jpg', night: 'ground-night.jpg',
       paper: 'ground-paper.jpg', ink: 'ground-ink.webp', sky: 'ground-sky-',
-      bluey: { base: 'bluey-ground.jpg', night: 'bluey-ground-night.jpg', paper: 'bluey-ground-paper.jpg', ink: 'bluey-ground-ink.webp' },
+      bluey: { view: [205, 28, 1625, 918], base: 'bluey-ground.jpg', night: 'bluey-ground-night.jpg', paper: 'bluey-ground-paper.jpg', ink: 'bluey-ground-ink.webp' },
       sunPath: { x0: 300, x1: 1340, y: 224, lift: 26, aim: [836, 900] }, geometry: GROUND_GEOMETRY, rooms: GROUND_ROOMS, names: GROUND_NAMES,
       doors: GROUND_DOORS, doorSensors: GROUND_DOOR_SENSORS, windows: GROUND_WINDOWS, shutters: GROUND_SHUTTERS, inside: [266, 273, 1140, 587], power: GROUND_POWER, devices: GROUND_DEVICES, deviceEntities: GROUND_DEVICE_ENTITIES }
   };
@@ -725,13 +725,26 @@
         });
       }
 
-      var ratio = W / H;
+      var ratio = W / H, view = null;
       function fit() {
         if (!el.isConnected || !map) return;
         var w = stage.clientWidth, h = stage.clientHeight;
         if (!w || !h) return;
         var mw = Math.min(w, h * ratio), mh = mw / ratio;
         if (cfg.stretch !== false) { mw = w; mh = h; }      // fill the space; everything on the map is placed in percent
+        var v = view;
+        if (v) {
+          // only part of the picture is shown (the house, without the empty margin round it): the whole map is
+          // made bigger and slid so that part fills the space; everything on it still lines up
+          var a = artOf(cur), fw = mw / ((v[2] - v[0]) / a.w), fh = mh / ((v[3] - v[1]) / a.h);
+          stage.classList.add('cropped');
+          map.style.width = fw + 'px'; map.style.height = fh + 'px';
+          map.style.left = ((w - mw) / 2 - v[0] / a.w * fw) + 'px'; map.style.top = ((h - mh) / 2 - v[1] / a.h * fh) + 'px';
+          map.style.fontSize = Math.max(12, Math.min(fw, fh * a.w / a.h) * 0.0135) + 'px';
+          return;
+        }
+        stage.classList.remove('cropped');
+        map.style.left = map.style.top = '';
         map.style.width = mw + 'px'; map.style.height = mh + 'px';
         map.style.fontSize = Math.max(12, Math.min(mw, mh * ratio) * 0.0135) + 'px';
       }
@@ -749,7 +762,8 @@
         stage.textContent = '';
         map = U.el('div', 'mmap' + (art ? ' is-art art-' + floor.builtin + (art.theme ? ' theme-' + art.theme : '') : ' is-plain'));
         stage.appendChild(map);
-        ratio = art ? art.w / art.h : (floor.width && floor.height ? floor.width / floor.height : 4 / 3);
+        view = art && art.view || null;
+        ratio = view ? (view[2] - view[0]) / (view[3] - view[1]) : art ? art.w / art.h : (floor.width && floor.height ? floor.width / floor.height : 4 / 3);
         var baseImg = full(art ? art.base : floor.image, 'mmap-base');
         if (!art && !floor.width) baseImg.onload = function () { ratio = baseImg.naturalWidth / baseImg.naturalHeight; fit(); };
         if (art || floor.night) full(art ? art.night : floor.night, 'mmap-night');

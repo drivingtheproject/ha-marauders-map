@@ -766,3 +766,9 @@ html[data-theme="bluey"] .rm-timer, html[data-theme="bluey"] .ph-alarm-back .ph-
 html[data-theme="bluey"] .rm-preset { background: #3d8fd6; color: #fff; border-color: transparent; }
 html[data-theme="bluey"] .rm-preset:nth-child(3n+2) { background: #f2862b; }
 html[data-theme="bluey"] .rm-preset:nth-child(3n+3) { background: #5bb04a; }
+.mmap-stage.cropped { position: relative; overflow: hidden; display: block; }
+.mmap-stage.cropped > .mmap { position: absolute; box-shadow: none; border-radius: 0; }
+.ad-avatar-pick img { width: 38px; height: 38px; display: block; margin: auto; }
+.ad-emoji-cur img { width: 40px; height: 40px; vertical-align: middle; }
+.ph-avatar .ph-avatar-icon { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; }
+.ph-avatar { position: relative; }
