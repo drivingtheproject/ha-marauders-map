@@ -163,10 +163,12 @@
   var ART = {
     'first-floor': { id: 'first', name: 'First Floor', w: W, h: H, base: 'floorplan.jpg', night: 'floorplan-night.jpg',
       paper: 'floorplan-paper.jpg', ink: 'floorplan-ink.webp', sky: 'sky-',
+      bluey: { base: 'bluey-first.jpg', night: 'bluey-first-night.jpg', paper: 'bluey-first-paper.jpg', ink: 'bluey-first-ink.webp' },
       windows: FIRST_WINDOWS, shutters: FIRST_SHUTTERS, inside: [196, 362, 1007, 548],
       sunPath: { x0: 230, x1: 1170, y: 309, lift: 8, aim: [700, 1150] }, geometry: GEOMETRY, rooms: ROOMS, names: PH.MAP_NAMES },
     'ground-floor': { id: 'ground', name: 'Ground Floor', w: GW, h: GH, base: 'ground.jpg', night: 'ground-night.jpg',
       paper: 'ground-paper.jpg', ink: 'ground-ink.webp', sky: 'ground-sky-',
+      bluey: { base: 'bluey-ground.jpg', night: 'bluey-ground-night.jpg', paper: 'bluey-ground-paper.jpg', ink: 'bluey-ground-ink.webp' },
       sunPath: { x0: 300, x1: 1340, y: 224, lift: 26, aim: [836, 900] }, geometry: GROUND_GEOMETRY, rooms: GROUND_ROOMS, names: GROUND_NAMES,
       doors: GROUND_DOORS, doorSensors: GROUND_DOOR_SENSORS, windows: GROUND_WINDOWS, shutters: GROUND_SHUTTERS, inside: [266, 273, 1140, 587], power: GROUND_POWER, devices: GROUND_DEVICES, deviceEntities: GROUND_DEVICE_ENTITIES }
   };
@@ -278,7 +280,12 @@
   ART['first-floor'].pen = Object.keys(ROOM_PX).map(function (k) { return ROOM_PX[k]; });
   ART['ground-floor'].house = GROUND_HOUSE;
   ART['ground-floor'].pen = [].concat.apply([], Object.keys(GROUND_PX).map(function (k) { return GROUND_PX[k].zones; }));
-  function artOf(floor) { return floor && floor.builtin ? (ART[floor.builtin] || ART['first-floor']) : null; }
+  // the built-in floor's pictures; the Bluey theme has its own cartoon drawings of the same house (same layout, so everything lines up)
+  function artOf(floor) {
+    var a = floor && floor.builtin ? (ART[floor.builtin] || ART['first-floor']) : null;
+    if (a && a.bluey && document.documentElement.dataset.theme === 'bluey') return a._bluey || (a._bluey = Object.assign({}, a, a.bluey, { theme: 'bluey' }));
+    return a;
+  }
   var SWEAR = 'I solemnly swear that I am up to no good', MANAGED = 'Mischief managed';
   var lastInk = 0;
 
@@ -727,7 +734,7 @@
         cur = floor;
         var art = artOf(floor);
         stage.textContent = '';
-        map = U.el('div', 'mmap' + (art ? ' is-art art-' + floor.builtin : ' is-plain'));
+        map = U.el('div', 'mmap' + (art ? ' is-art art-' + floor.builtin + (art.theme ? ' theme-' + art.theme : '') : ' is-plain'));
         stage.appendChild(map);
         ratio = art ? art.w / art.h : (floor.width && floor.height ? floor.width / floor.height : 4 / 3);
         var baseImg = full(art ? art.base : floor.image, 'mmap-base');
@@ -891,7 +898,7 @@
         clearInk();
         lastInk = Date.now();
         var box = inkLayer(cur);
-        phrase(box, SWEAR);
+        phrase(box, document.documentElement.dataset.theme === 'bluey' ? 'Here we go!' : SWEAR);
         map.appendChild(box);
         map.classList.add('inking');
         // the marks wait for the ink, then pop in one after another
@@ -908,7 +915,7 @@
         var paper = U.el(ca ? 'img' : 'div', 'mmap-paper' + (ca ? '' : ' plain'));
         if (ca) { paper.src = A(ca.paper); paper.alt = ''; }
         box.appendChild(paper);
-        phrase(box, MANAGED);
+        phrase(box, document.documentElement.dataset.theme === 'bluey' ? 'All done!' : MANAGED);
         map.appendChild(box);
         inkT.push(setTimeout(function () { build(f); play(); }, 1100));
       }

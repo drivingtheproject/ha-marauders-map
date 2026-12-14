@@ -123,6 +123,14 @@ With the Marauder theme, a home with no name of its own is called **MARAUDEROS**
   its space; switch that off in the page designer to keep its shape. Entities named `replace_me_…` are placeholders: pick the real ones in 🔑 → Floors → Ground Floor.
   Add more floors there too: upload a plan, drag to draw each room, then pick its lights, motion,
   temperature, humidity and smoke sensors.
+- **Bluey theme floors**: with the Bluey theme (🔑 → PIN & theme) both built-in floors switch to their own sunny
+  cartoon drawings (cream walls, wooden floors, teal tiles, a garden all round), drawn from the same plans so every
+  light, door, shutter and sunbeam stays in place. `professorhome/tools/bluey-art.py` re-makes them.
+- **Reminders & timers** card (on the Family page; add it anywhere in the page designer): tap 1, 3, 5, 10, 15 or 30 min
+  (or ＋ Other) to start a timer, or ＋ Reminder for a time. Every screen shows them; when one is due every screen
+  with the card rings "Time's up!" with a chime until someone taps Stop. (Browsers only play sound after the screen
+  has been touched once; Fully Kiosk can allow it always.)
+- **People**: a nickname (shown on their face), an emoji picked from a grid, and their own uploaded picture.
 - **Admin**: open `http://<server>:8099/admin` (or 🔑 Grown-ups) and type a parent's PIN. Every parent gets every
   page, settings included. A new home starts with a starter "Admin", PIN **1234**: add yourself as a parent with
   your own PIN in 👪 People and the starter Admin goes away.

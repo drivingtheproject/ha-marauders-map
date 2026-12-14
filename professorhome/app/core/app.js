@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.8.0';
+  var VERSION = PH.VERSION = '3.9.0';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -124,7 +124,8 @@
         modules: [
           { type: 'family', area: 'top', who: 'kids' },
           { type: 'tasks', area: 'main', grow: true },
-          { type: 'rewards', area: 'side', grow: true }
+          { type: 'rewards', area: 'side', grow: true },
+          { type: 'reminders', area: 'side', grow: true }
         ] },
       { id: 'calendar', title: 'Calendar', icon: '\uD83D\uDCC5', layout: 'single',
         modules: [{ type: 'calendar', area: 'main', view: 'week', grow: true }] },

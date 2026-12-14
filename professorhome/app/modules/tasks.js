@@ -31,7 +31,7 @@
           var pr = D.progress(ctx.store.config, ctx.store.activity, m.id);
           h.appendChild(F.ring(ctx, m, 58, pr.done, pr.total));
           var n = U.el('div', 'ph-task-who');
-          n.appendChild(U.el('div', 'ph-face-name', m.name));
+          n.appendChild(U.el('div', 'ph-face-name', m.nick || m.name));
           var streak = D.streak(ctx.store.config, ctx.store.activity, m.id);
           n.appendChild(U.el('div', 'ph-coin small', '⭐ ' + m.points + (streak > 1 ? '  🔥' + streak : '')));
           h.appendChild(n);

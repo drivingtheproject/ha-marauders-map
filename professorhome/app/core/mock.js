@@ -250,7 +250,7 @@
     cfg.members = [
       { id: ids.alex, name: 'Alex', role: 'admin', person: 'person.alex', pin: D.hashPin('1234'), color: '#8d2a24', calendars: ['g:alex'] },
       { id: ids.sam, name: 'Sam', role: 'parent', person: 'person.sam', pin: D.hashPin('1234'), color: '#1f4a7a', calendars: ['g:sam'] },
-      { id: ids.riya, name: 'Riya', role: 'kid', person: 'person.riya', color: '#2f6b2a', emoji: '🦄' },
+      { id: ids.riya, name: 'Riya', nick: 'Riri', role: 'kid', person: 'person.riya', color: '#2f6b2a', emoji: '🦄' },
       { id: ids.kabir, name: 'Kabir', role: 'kid', person: 'person.kabir', color: '#8a5a12', emoji: '🦖' }
     ];
     function t(id, title, icon, pts, who, part, extra) { return Object.assign({ id: id, title: title, icon: icon, points: pts, assignees: who, part: part, repeat: { type: 'daily' } }, extra); }
@@ -301,6 +301,10 @@
     D.list(lists, 'todo').items = items(['Book the boiler service', 'Return library books', 'Renew car insurance', 'Fix the garden gate'], [3]);
     var d2 = new Date(); d2.setDate(d2.getDate() + 2);
     D.list(lists, 'todo').items[0].due = D.dayKey(d2);
+    var r1 = new Date(); r1.setHours(17, 0, 0, 0); if (r1 < Date.now()) r1.setDate(r1.getDate() + 1);
+    var r2 = new Date(); r2.setDate(r2.getDate() + 1); r2.setHours(7, 45, 0, 0);
+    lists.reminders = [{ id: 'rm1', text: 'Pack the swimming bag', at: +r1, by: 'Sam' }, { id: 'rm2', text: 'Bins out', at: +r2, by: 'Alex' }];
+    lists.timers = [{ id: 'tm1', label: 'Screen time', dur: 20 * 60000, ends: Date.now() + 14 * 60000, by: 'Riya', at: Date.now() - 6 * 60000 }];
     var ev = PH.demoEvents();
     return { config: cfg, activity: act, lists: lists, events: { list: ev.local }, google: ev.google };
   };

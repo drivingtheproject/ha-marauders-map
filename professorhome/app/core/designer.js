@@ -16,7 +16,8 @@
     rewards: ['🎁', 'Spend stars on treats'],
     todo: ['🛒', 'A to-do or shopping list'],
     photos: ['🖼', 'Photo album slideshow'],
-    drawing: ['🎨', 'A drawing pad for the kids']
+    drawing: ['🎨', 'A drawing pad for the kids'],
+    reminders: ['⏰', 'Reminders and kitchen timers that ring when time is up']
   };
   var ICONS = ['🏠', '⭐', '📅', '📜', '🗺', '🎨', '🍳', '🧹', '🎁', '🖼', '🎮', '📚', '🌙', '☀️', '🦄', '🦖', '⚽', '🎵', '🌱', '✨'];
 
@@ -123,7 +124,7 @@
           p.modules = p.modules || [];
           var m = { type: t, area: area };
           if (t === 'todo') m.list = 'todo';
-          if (['calendar', 'todo', 'photos', 'drawing', 'tasks', 'rewards', 'marauders-map'].indexOf(t) >= 0) m.grow = true;
+          if (['calendar', 'todo', 'photos', 'drawing', 'tasks', 'rewards', 'reminders', 'marauders-map'].indexOf(t) >= 0) m.grow = true;
           p.modules.push(m);
           changed();
         });
