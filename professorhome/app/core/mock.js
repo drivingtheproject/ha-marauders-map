@@ -110,6 +110,40 @@
       });
     },
 
+    // shutters roll up and down a step at a time, and stop when told
+    _cover: function (id, how) {
+      var self = this, t = this._covers = this._covers || {};
+      clearInterval(t[id]); delete t[id];
+      var pos = +(this.states[id].attributes.current_position || 0);
+      if (how === 'stop') { this.set(id, pos <= 0 ? 'closed' : 'open'); return; }
+      var dir = how === 'open' ? 1 : -1;
+      if (pos === (dir > 0 ? 100 : 0)) { this.set(id, dir > 0 ? 'open' : 'closed'); return; }
+      this.set(id, dir > 0 ? 'opening' : 'closing');
+      t[id] = setInterval(function () {
+        pos = Math.max(0, Math.min(100, pos + dir * 10));
+        var end = pos === 0 || pos === 100;
+        self.set(id, end ? (pos ? 'open' : 'closed') : (dir > 0 ? 'opening' : 'closing'), { current_position: pos });
+        if (end) { clearInterval(t[id]); delete t[id]; }
+      }, 500);
+    },
+    // the robot's own coordinates (mm, y pointing the other way, like a Roborock): it sweeps rows while cleaning
+    _vacPos: function () {
+      var v = PH.MAP_GROUND && PH.MAP_GROUND.devices.vacuum, st = v && this.states[v];
+      var px = [1385, 530];
+      if (st && st.state === 'cleaning') {
+        if (!this._vac0) this._vac0 = Date.now();
+        var rows = [], y, i = 0;
+        for (y = 310; y <= 540; y += 46, i++) rows.push(i % 2 ? [[1340, y], [650, y]] : [[650, y], [1340, y]]);
+        var pts = [[1385, 530], [1370, 430]].concat([].concat.apply([], rows)), segs = [], total = 0;
+        for (i = 1; i < pts.length; i++) { var l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); segs.push(l); total += l; }
+        var d = ((Date.now() - this._vac0) / 1000 * 45) % total;
+        for (i = 0; i < segs.length && d > segs[i]; i++) d -= segs[i];
+        var a = pts[i], b = pts[i + 1] || a, f = segs[i] ? d / segs[i] : 0;
+        px = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+      } else this._vac0 = 0;
+      return PH.mockVacuumCoords(px);
+    },
+
     onStates: function (fn) { this._stateL.push(fn); },
     onStatus: function (fn) { this._statusL.push(fn); fn(this.status); },
     _emit: function (ch) { var self = this; this._stateL.forEach(function (fn) { fn(ch, self.states); }); },
@@ -176,6 +210,17 @@
             if (!st) return reject(new Error('Entity not found'));
             self.set(id, st.state === 'on' ? 'off' : 'on');
             self._power(id);
+          } else if ((domain === 'homeassistant' || domain === 'media_player' || domain === 'switch') && /^turn_(on|off)$/.test(service)) {
+            if (!st) return reject(new Error('Entity not found'));
+            self.set(id, service === 'turn_on' ? (/^media_player\./.test(id) ? 'playing' : 'on') : 'off');
+            self._power(id);
+          } else if (domain === 'cover' && /^(open|close|stop)_cover$/.test(service)) {
+            if (!st) return reject(new Error('Entity not found'));
+            self._cover(id, service.split('_')[0]);
+          } else if (domain === 'roborock' && service === 'get_vacuum_current_position') {
+            if (!st) return reject(new Error('Entity not found'));
+            var out = {}; out[id] = self._vacPos();
+            return resolve({ context: {}, response: out });
           } else if (domain === 'scene' && (id === 'scene.lumos' || id === 'scene.nox')) {
             var lit = id === 'scene.lumos', ch = [];
             Object.keys(self.states).forEach(function (k) {
@@ -192,6 +237,9 @@
 
     resolveUrl: function (p) { return p; }
   };
+
+  // pixels of the Ground Floor -> the demo robot's own coordinates
+  PH.mockVacuumCoords = function (p) { return { x: Math.round(25500 + (p[0] - 1385) * 21), y: Math.round(25500 - (p[1] - 530) * 21) }; };
 
   // ── demo family, tasks and a second floor ──
   PH.demoData = function () {
@@ -225,6 +273,12 @@
     cfg.settings.familyCalendar = 'local';
     cfg.settings.spells = [{ id: 'lumos', name: 'Lumos', icon: '💡', entity: 'scene.lumos' }, { id: 'nox', name: 'Nox', icon: '🌑', entity: 'scene.nox' },
       { id: 'muff', name: 'Muffliato', icon: '🤫', entity: 'script.muffliato' }];
+    // the demo robot is calibrated, so it shows its live spot while it cleans
+    (cfg.floors || []).forEach(function (f) {
+      if (f.builtin === 'ground-floor') f.vacuum = { every: 2, points: [[1385, 530], [650, 300], [1340, 560]].map(function (p) {
+        var r = PH.mockVacuumCoords(p); return { rx: r.x, ry: r.y, x: p[0], y: p[1] };
+      }) };
+    });
     cfg.settings.homeProfile = ids.sam;   // the frame rests on a parent
     cfg.settings.hass = { url: 'http://demo-home-assistant:8123' };
     var act = D.emptyActivity();

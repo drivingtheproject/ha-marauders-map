@@ -111,7 +111,15 @@ With the Marauder theme, a home with no name of its own is called **MARAUDEROS**
   the TV glows, the heating warms, the washer and dryer spin, and the robot vacuum wanders the living room while
   it cleans. Soft **sunlight** slants in from the drawn sun through each window on the sun's side of the house while its **shutter** is open
   (shutters are `cover` entities; with none chosen the window counts as open). The First Floor's windows get sunlight too.
-  Tap the washer or dryer to switch it on or off (power switches, set in 🔑 → Floors). The map stretches to fill
+  Tap the washer or dryer to switch it on or off (power switches, set in 🔑 → Floors), and the TV to turn it on or off.
+  Each window with a shutter has a small ⇕ handle (the terrace sliding door: tap the door): it brings up
+  ▲ Up, ■ Stop and ▼ Down (`cover.open_cover` / `stop_cover` / `close_cover`), on both floors.
+  **Live robot vacuum**: with the Roborock integration, the map asks Home Assistant where the robot is
+  (`roborock.get_vacuum_current_position`) every few seconds while it is out, and draws it there with a dotted trail.
+  Line its coordinates up with the picture once in 🔑 → Floors → Ground Floor → 🤖 Robot vacuum: park the robot,
+  press 📍 Robot is here, then 🗺 Pick on map and tap the same spot; do it in 3 places far apart. Other robots work
+  through any entity with a `vacuum_position` attribute (e.g. a map-extractor camera). Without calibration, or if
+  the position can't be read, the robot wanders its drawn path while cleaning. The map stretches to fill
   its space; switch that off in the page designer to keep its shape. Entities named `replace_me_…` are placeholders: pick the real ones in 🔑 → Floors → Ground Floor.
   Add more floors there too: upload a plan, drag to draw each room, then pick its lights, motion,
   temperature, humidity and smoke sensors.
