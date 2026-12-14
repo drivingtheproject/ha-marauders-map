@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.18.0';
+  var VERSION = PH.VERSION = '3.18.1';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -110,13 +110,14 @@
     // a screen turned upright: the columns go one under the other (top strip first, side column last)
     if (PH.portrait() && names.length > 1) {
       var order = names.slice().sort(function (a, b) { return rank(a) - rank(b) || names.indexOf(a) - names.indexOf(b); });
-      return { columns: 'minmax(0, 1fr)', rows: order.map(function (a) { return a === 'top' ? 'auto' : 'minmax(0, 1fr)'; }).join(' '),
+      return { columns: 'minmax(0, 1fr)', rows: order.map(function () { return 'auto'; }).join(' '),
                areas: order, names: names, portrait: true };
     }
     return { columns: page.columns || l.columns || '1fr', rows: page.rows || l.rows, areas: areas, names: names };
     function rank(a) { return a === 'top' ? 0 : a === 'side' ? 2 : 1; }
   };
-  PH.portrait = function () { return window.innerHeight > window.innerWidth * 1.1; };
+  // upright screens, phones and short screens: one column that scrolls
+  PH.portrait = function () { return window.innerHeight > window.innerWidth * 1.1 || window.innerWidth < 700 || window.innerHeight < 500; };
 
   // ── what a new house starts with (until someone saves from the admin pages) ──
   PH.defaultPages = function () {
@@ -226,7 +227,7 @@
     // one-off upgrades of a saved setup (kept in memory until the next save writes them)
     migrate: function (c) {
       if (!c || c.calV >= 1) return;
-      // 3.18.0: calendars open in Month view (the old starter page said Week)
+      // 3.18.1: calendars open in Month view (the old starter page said Week)
       (c.pages || []).forEach(function (p) { (p.modules || []).forEach(function (m) { if (m.type === 'calendar' && m.view === 'week') m.view = 'month'; }); });
       c.calV = 1;
     },
@@ -342,9 +343,10 @@
       if (!pages.length) pages = [{ id: '_none', title: 'Nothing here', icon: '🔒', layout: 'single', modules: [], empty: true }];
       App.visible = pages;
       root.classList.toggle('ph-designing', !!App.draft);
+      root.classList.toggle('ph-portrait', PH.portrait());
       App.pages = pages.map(function (page, pi) {
         var L = PH.layoutOf(page);
-        var pageEl = U.el('section', 'ph-page');
+        var pageEl = U.el('section', 'ph-page' + (L.portrait ? ' stacked' : ''));
         pageEl.style.gridTemplateColumns = L.columns;
         if (L.rows) pageEl.style.gridTemplateRows = L.rows;
         pageEl.style.gridTemplateAreas = L.areas.map(function (a) { return '"' + a + '"'; }).join(' ');
