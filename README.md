@@ -110,9 +110,13 @@ With the Marauder theme, a home with no name of its own is called **MARAUDEROS**
   or shut from their door sensors (main door, kitchen door, terrace sliding door), and its **appliances** at work:
   the TV glows, the heating warms, the washer and dryer spin, and the robot vacuum wanders the living room while
   it cleans. Soft **sunlight** slants in from the drawn sun through each window on the sun's side of the house while its **shutter** is open
-  (shutters are `cover` entities; with none chosen the window counts as open). Entities named `replace_me_…` are placeholders: pick the real ones in 🔑 → Floors → Ground Floor.
+  (shutters are `cover` entities; with none chosen the window counts as open). The First Floor's windows get sunlight too.
+  Tap the washer or dryer to switch it on or off (power switches, set in 🔑 → Floors). The map stretches to fill
+  its space; switch that off in the page designer to keep its shape. Entities named `replace_me_…` are placeholders: pick the real ones in 🔑 → Floors → Ground Floor.
   Add more floors there too: upload a plan, drag to draw each room, then pick its lights, motion,
   temperature, humidity and smoke sensors.
+- **Admin**: open `http://<server>:8099/admin` (or 🔑 Grown-ups). A new home starts with one admin, PIN **1234**:
+  change it in 🔑 → 🔐 PIN & theme (the theme is there too), and add the family in 👪 People.
 - **🔌 Connections** (🔑 → Connections) is the one page for everything the frame talks to:
   - **Home Assistant**: the address (e.g. `http://192.168.68.122:8123`) and a **long-lived access token**
     (HA → your profile → Security → Long-lived access tokens → Create token). The token is kept on the
