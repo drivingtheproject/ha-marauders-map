@@ -73,6 +73,14 @@
       });
       [['light.living_room', 'on'], ['light.kitchen', 'off'], ['light.dining', 'off'], ['switch.porch_light', 'off'],
        ['binary_sensor.living_room_motion', 'off'], ['binary_sensor.kitchen_motion', 'off']].forEach(function (e) { put(S(e[0], e[1], { friendly_name: e[0].split('.')[1].replace(/_/g, ' ') })); });
+      put(S('sensor.house_power', 1240, { unit_of_measurement: 'W', friendly_name: 'House power' }));
+      put(S('sensor.solar_power', 860, { unit_of_measurement: 'W', friendly_name: 'Solar power' }));
+      put(S('sensor.energy_today', 7.4, { unit_of_measurement: 'kWh', friendly_name: 'Energy today' }));
+      put(S('sensor.energy_cost_today', 1.86, { unit_of_measurement: '£', friendly_name: 'Energy cost today' }));
+      put(S('binary_sensor.washing_machine_leak', 'off', { device_class: 'moisture', friendly_name: 'Washing machine leak' }));
+      put(S('binary_sensor.front_doorbell', 'off', { friendly_name: 'Front doorbell' }));
+      put(S('lock.front_door', 'unlocked', { friendly_name: 'Front door lock' }));
+      put(S('camera.front_door', 'idle', { friendly_name: 'Front door camera', entity_picture: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 180'><rect width='320' height='180' fill='%23384a5c'/><rect x='110' y='30' width='100' height='150' fill='%236b3e1f'/><circle cx='195' cy='110' r='5' fill='%23e0c060'/><circle cx='60' cy='95' r='18' fill='%23f1c27d'/><rect x='42' y='113' width='36' height='60' rx='10' fill='%23c0392b'/><rect x='70' y='120' width='30' height='22' fill='%23a0522d'/><text x='8' y='16' font-size='12' fill='white' font-family='monospace'>FRONT DOOR  LIVE</text></svg>" }));
       put(S('sensor.sam_travel_time', 18, { unit_of_measurement: 'min', friendly_name: 'Sam travel time home' }));
       put(S('sensor.recycling_collection', (function () { var d = new Date(); d.setDate(d.getDate() + (new Date().getHours() >= 16 ? 1 : 0)); return d.toISOString().slice(0, 10); })(), { friendly_name: 'Recycling collection' }));
       put(S('sensor.living_room_temperature', 22.4, { unit_of_measurement: '°C' }));
@@ -229,6 +237,10 @@
               if (/^(switch|light)\./.test(k)) { self.states[k] = S(k, lit ? 'on' : 'off', self.states[k].attributes); ch.push(k); }
             });
             self._emit(ch);
+          } else if (domain === 'lock' && /^(lock|unlock)$/.test(service)) {
+            self.set(id, service + 'ed');
+          } else if (domain === 'homeassistant' && service === 'turn_off' && st) {
+            self.set(id, 'off');
           } else if (domain === 'input_number' && service === 'set_value') {
             self.set(id, data.value);
           }
@@ -287,6 +299,11 @@
       { id: 'b2', icon: '🗑', name: 'General waste', color: '#4a4a4a', weekday: wk.getDay(), every: 2, start: D.dayKey(wk) },
       { id: 'b3', icon: '🌿', name: 'Garden', color: '#2f6b2a', weekday: (wk.getDay() + 2) % 7, every: 1 }
     ];
+    (cfg.pages || []).forEach(function (pg) { (pg.modules || []).forEach(function (m) {
+      if (m.type === 'energy') Object.assign(m, { power: 'sensor.house_power', solar: 'sensor.solar_power', today: 'sensor.energy_today', cost: 'sensor.energy_cost_today' });
+      if (m.type === 'marauders-map') m.energy = 'sensor.house_power';
+    }); });
+    cfg.settings.alerts = { auto: true, items: [{ entity: 'binary_sensor.front_doorbell', kind: 'doorbell', camera: 'camera.front_door', name: 'Front door' }] };
     cfg.settings.homeProfile = ids.sam;   // the frame rests on a parent
     cfg.settings.hass = { url: 'http://demo-home-assistant:8123' };
     var act = D.emptyActivity();
@@ -509,6 +526,9 @@
             btn('Robot cleans', function () { var v = G.devices.vacuum; conn.set(v, conn.states[v].state === 'cleaning' ? 'docked' : 'cleaning'); });
     }
     btn('Everyone walks', function () { each('motion', function (id) { conn.set(id, 'on'); setTimeout(function () { conn.set(id, 'off'); }, 7000); }); });
+    btn('Doorbell!', function () { conn.set('binary_sensor.front_doorbell', 'on'); setTimeout(function () { conn.set('binary_sensor.front_doorbell', 'off'); }, 3000); });
+    btn('Leak!', function () { conn.set('binary_sensor.washing_machine_leak', 'on'); setTimeout(function () { conn.set('binary_sensor.washing_machine_leak', 'off'); }, 8000); });
+    btn('Power spike', function () { conn.set('sensor.house_power', 3000 + Math.round(Math.random() * 2500), { unit_of_measurement: 'W', friendly_name: 'House power' }); });
     btn('Smoke!', function () { var id = conn.states['binary_sensor.smoke_sensor_158d0001d63f86'] ? 'binary_sensor.smoke_sensor_158d0001d63f86' : null; each('smoke', function (s) { id = id || s; }); if (id) { conn.set(id, 'on'); setTimeout(function () { conn.set(id, 'off'); }, 8000); } });
     root.appendChild(wrap);
   };

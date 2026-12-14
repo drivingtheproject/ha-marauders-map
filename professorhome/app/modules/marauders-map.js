@@ -382,6 +382,7 @@
       { key: 'intro', label: 'Ink the map in when it opens', type: 'bool', default: true },
       { key: 'spells', label: 'Show the spells (🔑 → Spells)', type: 'bool', default: true },
       { key: 'people', label: 'Show the family’s faces (home, or minutes to home)', type: 'bool', default: true },
+      { key: 'energy', label: 'Power now, shown above the map (a sensor in W or kW)', type: 'entity', domain: 'sensor' },
       { key: 'editable', label: 'Show the ✎ button (grown-ups move and add sensors on the map)', type: 'bool', default: true }
     ],
     create: function (el, cfg, ctx) {
@@ -1341,6 +1342,13 @@
           c.onclick = function () { ctx.toast((u.bin.icon || '🗑') + ' ' + u.bin.name + ' is collected ' + (u.days === 1 ? 'tomorrow' : 'today') + '.'); };
           news.appendChild(c);
         });
+        var pw = cfg.energy && ctx.state(cfg.energy), w = pw && parseFloat(pw.state);
+        if (isFinite(w)) {
+          if (/^kW/i.test(String((pw.attributes || {}).unit_of_measurement || ''))) w *= 1000;
+          var ch = U.el('span', 'mmap-chip mmap-power' + (w >= 3000 ? ' high' : ''), '⚡ ' + (w >= 1000 ? (w / 1000).toFixed(1) + ' kW' : Math.round(w) + ' W'));
+          ch.style.setProperty('--glow', Math.min(1, w / 4000).toFixed(2));
+          news.appendChild(ch);
+        }
         if (cfg.people === false) return;
         PH.presence.people(ctx).forEach(function (p) {
           if (!p.known) return;

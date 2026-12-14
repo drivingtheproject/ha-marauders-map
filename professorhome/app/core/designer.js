@@ -25,7 +25,9 @@
     routine: ['🌅', 'Morning and bedtime routine as big picture cards'],
     bins: ['🗑', 'Bin day: what goes out next, lit up the night before'],
     presence: ['🏠', 'Who’s home, and how long until the others are'],
-    riddle: ['🧩', 'A riddle a day (and more for the ones who solve it)']
+    riddle: ['🧩', 'A riddle a day (and more for the ones who solve it)'],
+    leaving: ['👋', 'Leaving home: what’s still open or on, and All off'],
+    energy: ['⚡', 'Power now, solar, today’s use and cost']
   };
   var ICONS = ['🏠', '⭐', '📅', '📜', '🗺', '🎨', '🍳', '🧹', '🎁', '🖼', '🎮', '📚', '🌙', '☀️', '🦄', '🦖', '⚽', '🎵', '🌱', '✨'];
 

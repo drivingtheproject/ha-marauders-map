@@ -299,7 +299,7 @@
     if (o.type === 'bool') { var c = check(v, o.label); c.input.onchange = function () { m[o.key] = c.input.checked; }; return c; }
     if (o.type === 'number') { input = num(v); get = function () { return input.value === '' ? undefined : +input.value; }; }
     else if (o.type === 'select') { input = select(typeof o.choices === 'function' ? o.choices(ctx) : o.choices, v); get = function () { return input.value; }; }
-    else if (o.type === 'entity') { input = entitySelect(ctx, [o.domain], v); get = function () { return input.value || undefined; }; }
+    else if (o.type === 'entity') { input = entitySelect(ctx, o.domains || [o.domain], v); get = function () { return input.value || undefined; }; }
     else if (o.type === 'list') { input = select(listChoices(ctx), v || 'todo'); get = function () { return input.value; }; }
     else if (o.type === 'calendar') { input = select([['', 'The house default']].concat(calChoices(ctx, true)), v || ''); get = function () { return input.value || undefined; }; }
     else if (o.type === 'calendars') {
@@ -347,7 +347,7 @@
     var isAdmin = D.canManage(me);   // every parent gets every page, settings included
     var tabs = [
       ['approvals', '✅ Approvals'], ['people', '👪 People'], ['tasks', '🧹 Tasks'],
-      ['rewards', '🎁 Rewards'], ['lists', '🛒 Lists'], ['bins', '🗑 Bins'], ['photos', '🖼 Photos'], ['log', '📜 Log']
+      ['rewards', '🎁 Rewards'], ['lists', '🛒 Lists'], ['bins', '🗑 Bins'], ['alerts', '🚨 Alerts'], ['photos', '🖼 Photos'], ['log', '📜 Log']
     ];
     tabs = tabs.concat([['me', '🔐 PIN & theme']]);
     if (isAdmin) tabs = [['home', '🏡 Home'], ['connections', '🔌 Connections']].concat(tabs).concat([['pages', '🗂 Pages'], ['calendars', '📅 Calendars'], ['floors', '🏠 Floors'], ['spells', '🪄 Spells'], ['settings', '⚙️ Settings']]);
@@ -518,6 +518,40 @@
             return { id: i.id, icon: i.icon.value.trim() || '🗑', name: i.name.value.trim(), color: i.color.value, weekday: +i.weekday.value, every: Math.max(1, +i.every.value || 1),
               start: i.start.value || undefined, entity: i.entity.value.trim() || undefined };
           }) });
+        });
+      })));
+  };
+
+  // ── alerts: smoke, leaks, the doorbell, full screen on every screen ──
+  A.tabs.alerts = function (main, S) {
+    var ctx = S.ctx, al = (ctx.store.config.settings || {}).alerts || {};
+    main.appendChild(el('h2', null, '🚨 Alerts'));
+    main.appendChild(el('p', 'ad-hint', 'When one of these goes off, every screen shows a big warning and sounds until someone taps OK. Needs Home Assistant.'));
+    var auto = check(al.auto !== false, 'Every smoke, gas, carbon monoxide and water-leak sensor in Home Assistant');
+    var sound = check(al.sound !== false, 'Sound');
+    main.appendChild(auto); main.appendChild(sound);
+    main.appendChild(el('h2', null, 'Doorbells and other sensors'));
+    var KIND = Object.keys(PH.alerts.KINDS).map(function (k) { return [k, PH.alerts.KINDS[k][0] + ' ' + PH.alerts.KINDS[k][1]]; });
+    var rows = [], list = el('div');
+    main.appendChild(list);
+    function add(x) {
+      var it = { entity: entitySelect(ctx, ['binary_sensor', 'event', 'sensor', 'input_boolean'], x.entity || ''), kind: select(KIND, x.kind || 'doorbell'),
+        camera: entitySelect(ctx, ['camera'], x.camera || ''), name: text(x.name || '', 'Shown on the warning, e.g. Front door') };
+      var box = el('div', 'ad-box');
+      box.appendChild(row(field('Sensor', it.entity), field('Kind', it.kind), btn('✕', 'ghost small', function () { box.remove(); rows.splice(rows.indexOf(it), 1); })));
+      box.appendChild(row(field('Camera to show (optional)', it.camera), field('Name', it.name)));
+      list.appendChild(box); rows.push(it);
+    }
+    (al.items || []).forEach(add);
+    main.appendChild(row(
+      btn('+ Add a doorbell or sensor', 'ghost small', function () { add({}); }),
+      btn('🔔 Try the doorbell', 'ghost small', function () { PH.alerts.test('doorbell'); }),
+      btn('Save alerts', '', function () {
+        S.save('changed the alerts', function (c) {
+          c.settings = Object.assign({}, c.settings, { alerts: { auto: auto.input.checked, sound: sound.input.checked,
+            items: rows.filter(function (i) { return i.entity.value.trim(); }).map(function (i) {
+              return { entity: i.entity.value.trim(), kind: i.kind.value, camera: i.camera.value.trim() || undefined, name: i.name.value.trim() || undefined };
+            }) } });
         });
       })));
   };
@@ -871,7 +905,8 @@
   PH.KNOWN_MODULES = [['marauders-map', 'Marauder’s Map'], ['clock', 'Clock'], ['calendar', 'Calendar'], ['family', 'Family board'],
     ['tasks', 'Tasks for today'], ['rewards', 'Rewards shop'], ['todo', 'To-do / shopping list'], ['photos', 'Photo album'], ['drawing', 'Drawing pad'], ['reminders', 'Reminders & timers'],
     ['reading', 'Reading & homework'], ['allowance', 'Pocket money'], ['games', 'Game zone'],
-    ['meals', 'Meal planner'], ['routine', 'Morning & bedtime routine'], ['bins', 'Bin day'], ['presence', 'Who’s home'], ['riddle', 'Riddle of the day']];
+    ['meals', 'Meal planner'], ['routine', 'Morning & bedtime routine'], ['bins', 'Bin day'], ['presence', 'Who’s home'], ['riddle', 'Riddle of the day'],
+    ['leaving', 'Leaving home check'], ['energy', 'Energy today']];
 
   // ── floors ───────────────────────────────────────────────────────────────
   A.tabs.floors = function (main, S) {
