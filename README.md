@@ -39,7 +39,7 @@ WebView at 1920×1080. The server is one Node file with no dependencies.
    `marauder/` folder copied next to the compose file.)
 2. Open `http://<synology-ip>:8099/` on the frame and use it as Fully Kiosk's **Start URL**. Phones and
    laptops can open the same address.
-3. Tap **🔑** and create the first admin (with a PIN).
+3. Open `/admin` (PIN **1234**) and add yourself as a parent with your own PIN.
 
 Other ways to run it: as a **Home Assistant add-on** (Settings → Add-ons → Add-on store → ⋮ →
 Repositories → add this repo's URL → install **ProfessorHome**), or anywhere with Node 18+:
@@ -115,8 +115,9 @@ With the Marauder theme, a home with no name of its own is called **MARAUDEROS**
   its space; switch that off in the page designer to keep its shape. Entities named `replace_me_…` are placeholders: pick the real ones in 🔑 → Floors → Ground Floor.
   Add more floors there too: upload a plan, drag to draw each room, then pick its lights, motion,
   temperature, humidity and smoke sensors.
-- **Admin**: open `http://<server>:8099/admin` (or 🔑 Grown-ups). A new home starts with one admin, PIN **1234**:
-  change it in 🔑 → 🔐 PIN & theme (the theme is there too), and add the family in 👪 People.
+- **Admin**: open `http://<server>:8099/admin` (or 🔑 Grown-ups) and type a parent's PIN. Every parent gets every
+  page, settings included. A new home starts with a starter "Admin", PIN **1234**: add yourself as a parent with
+  your own PIN in 👪 People and the starter Admin goes away.
 - **🔌 Connections** (🔑 → Connections) is the one page for everything the frame talks to:
   - **Home Assistant**: the address (e.g. `http://192.168.68.122:8123`) and a **long-lived access token**
     (HA → your profile → Security → Long-lived access tokens → Create token). The token is kept on the

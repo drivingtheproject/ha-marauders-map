@@ -119,7 +119,7 @@
 
   // who can see a page: roles and/or people; nothing ticked = everyone
   A.whoChoices = function (ctx) {
-    return [['admin', 'Admins'], ['parent', 'Parents'], ['kid', 'Kids']].concat(
+    return [['parent', 'Parents'], ['kid', 'Kids']].concat(
       F.members(ctx).map(function (m) { return [m.id, (m.emoji ? m.emoji + ' ' : '') + m.name]; }));
   };
   A.whoPicks = function (ctx, page) {
@@ -130,7 +130,7 @@
   A.whoText = function (ctx, page) {
     if (!page.who || !page.who.length) return 'Everyone';
     var names = {}; A.whoChoices(ctx).forEach(function (c) { names[c[0]] = c[1]; });
-    return page.who.map(function (w) { return names[w] || '?'; }).join(', ') + ' (and admins)';
+    return page.who.map(function (w) { return names[w] || '?'; }).join(', ') + ' (and parents)';
   };
   // the small form pieces, for the page designer
   A.ui = { field: field, text: text, num: num, check: check, select: select, btn: btn, row: row, picks: picks };
@@ -138,12 +138,12 @@
   // ── the shell ────────────────────────────────────────────────────────────
   A.open = function (ctx, me, tab) {
     var old = document.querySelector('.ph-admin'); if (old) old.remove();
-    var isAdmin = me.role === 'admin';
+    var isAdmin = D.canManage(me);   // every parent gets every page, settings included
     var tabs = [
       ['approvals', '✅ Approvals'], ['people', '👪 People'], ['tasks', '🧹 Tasks'],
       ['rewards', '🎁 Rewards'], ['lists', '🛒 Lists'], ['photos', '🖼 Photos'], ['log', '📜 Log']
     ];
-    tabs = tabs.concat([['me', isAdmin ? '🔐 PIN & theme' : '🔐 My PIN']]);
+    tabs = tabs.concat([['me', '🔐 PIN & theme']]);
     if (isAdmin) tabs = [['home', '🏡 Home'], ['connections', '🔌 Connections']].concat(tabs).concat([['pages', '🗂 Pages'], ['calendars', '📅 Calendars'], ['floors', '🏠 Floors'], ['spells', '🪄 Spells'], ['settings', '⚙️ Settings']]);
     if (tab === 'hass') tab = 'connections';      // the old Home Assistant tab
     if (me.setup) tab = 'people';
@@ -152,8 +152,8 @@
     var main = el('div', 'ad-main');
     var top = el('div', 'ad-top');
     top.appendChild(el('h1', null, 'The Grown-ups’ Room'));
-    top.appendChild(el('span', 'ad-me', me.setup ? 'First-time setup' : 'Signed in: ' + me.name + ' (' + me.role + ')'));
-    // a parent who needs the admin pages (or anyone handing over): sign in again as someone else
+    top.appendChild(el('span', 'ad-me', me.setup ? 'First-time setup' : 'Signed in: ' + me.name));
+    // handing over to the other parent: sign in again as someone else
     if (!me.setup) top.appendChild(btn('Switch person', 'ghost small', function () {
       close();
       F.grownUp(ctx, 'Who is it?').then(function (m) { if (m) A.open(ctx, m, tab); });
@@ -188,8 +188,8 @@
       [].forEach.call(side.children, function (b) { b.classList.toggle('on', b.dataset.tab === current); });
       main.textContent = '';
       main.scrollTop = 0;
-      if (me.setup && !(ctx.store.config.members || []).some(function (m) { return m.role === 'admin' && m.pin; })) {
-        main.appendChild(el('p', 'ad-banner', 'Welcome! Start by adding yourself as an admin with a PIN. Until then anyone can open these pages.'));
+      if (me.setup && !(ctx.store.config.members || []).some(function (m) { return D.canManage(m) && m.pin; })) {
+        main.appendChild(el('p', 'ad-banner', 'Welcome! Start by adding yourself as a parent with a PIN. Until then anyone can open these pages.'));
       }
       (A.tabs[current] || A.tabs.tasks)(main, S);
     }
@@ -242,15 +242,15 @@
     var ctx = S.ctx, cfg = ctx.store.config;
     var ms = F.members(ctx);
     main.appendChild(row(el('h2', 'ad-grow', 'People'), btn('+ Add a person', 'small', function () { edit(null); })));
-    main.appendChild(el('p', 'ad-hint', S.isAdmin ? 'Admins change everything. Parents look after kids, tasks, rewards and approvals. Kids tick their own tasks.' :
-      'You can add and change kids. An admin changes grown-ups.'));
+    main.appendChild(el('p', 'ad-hint', 'Parents run everything here: people, tasks, rewards, pages and settings. Kids tick their own tasks.' +
+      (D.hideStarter(cfg) ? '' : ' Add yourself as a parent with your own PIN and the starter “Admin” (PIN 1234) goes away.')));
     var grid = el('div', 'ad-people');
     ms.forEach(function (m) {
       var c = el('button', 'ad-person');
       c.appendChild(F.avatar(ctx, m, 64));
       var t = el('div');
       t.appendChild(el('b', null, m.name));
-      t.appendChild(el('div', 'ad-hint', m.role + ' · ⭐ ' + m.points + (m.pin ? ' · PIN' : '') + (m.person ? ' · ' + m.person : '')));
+      t.appendChild(el('div', 'ad-hint', (PH.App.ROLE_NAMES[m.role] || m.role) + ' · ⭐ ' + m.points + (m.pin ? ' · PIN' : '') + (m.person ? ' · ' + m.person : '')));
       c.appendChild(t);
       c.onclick = function () { edit(m); };
       grid.appendChild(c);
@@ -259,14 +259,13 @@
 
     function edit(m) {
       var canEdit = S.isAdmin || !m || m.role === 'kid';
-      if (!canEdit) { PH.toast('Only an admin can change ' + m.name); return; }
+      if (!canEdit) { PH.toast('Only a parent can change ' + m.name); return; }
       main.textContent = '';
       var isNew = !m;
-      m = m || { id: D.id(), name: '', role: S.me.setup ? 'admin' : 'kid', color: F.COLORS[ms.length % F.COLORS.length] };
+      m = m || { id: D.id(), name: '', role: S.me.setup ? 'parent' : 'kid', color: F.COLORS[ms.length % F.COLORS.length] };
       main.appendChild(el('h2', null, isNew ? 'Add a person' : m.name));
       var name = text(m.name, 'Name');
-      var roles = S.isAdmin ? [['kid', 'Kid'], ['parent', 'Parent'], ['admin', 'Admin']] : [['kid', 'Kid']];
-      var role = select(roles, m.role);
+      var role = select([['kid', 'Kid'], ['parent', 'Parent']], m.role === 'kid' ? 'kid' : 'parent');
       var emoji = text(m.emoji || '', 'e.g. 🦄 (optional)');
       var person = select([['', '— not linked —']].concat(entities(ctx, ['person'])), m.person || '');
       var cals = picks(calChoices(ctx), m.calendars || []);
@@ -319,8 +318,10 @@
               pin: clearPin.input.checked ? undefined : (p ? D.hashPin(p) : m.pin) };
             var i = c.members.map(function (x) { return x.id; }).indexOf(m.id);
             if (i >= 0) c.members[i] = rec; else c.members.push(rec);
+            // a real parent with a PIN now: the starter Admin goes
+            if (D.hideStarter(c)) c.members = c.members.filter(function (x) { return !D.starterAdmin(x); });
           }).then(function () {
-            if (S.me.setup && role.value === 'admin' && p) { PH.Admin.close(); PH.toast('Now sign in with your PIN'); }
+            if ((S.me.setup || D.starterAdmin(S.me)) && role.value !== 'kid' && p) { PH.Admin.close(); PH.toast('Now sign in with your PIN'); }
           });
         }),
         btn('Back', 'ghost', S.redraw),
@@ -489,7 +490,7 @@
         card.appendChild(row(icon, title, lay,
           btn('↑', 'ghost small', function () { if (pi) { pages.splice(pi - 1, 0, pages.splice(pi, 1)[0]); draw(); } }),
           btn('✕', 'ghost small danger', function () { pages.splice(pi, 1); draw(); })));
-        card.appendChild(field('Who can see it (nothing ticked = everyone; admins see every page, parents see kids’ pages)', A.whoPicks(ctx, p)));
+        card.appendChild(field('Who can see it (nothing ticked = everyone; parents see every page)', A.whoPicks(ctx, p)));
         var L = PH.layoutOf(p);
         card.appendChild(preview(L));
         (p.modules || []).forEach(function (m, mi) {

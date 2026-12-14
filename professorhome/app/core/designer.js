@@ -192,7 +192,7 @@
       lays.appendChild(b);
     });
     box.appendChild(ui.field('Layout', lays));
-    box.appendChild(ui.field('Who can see it (nothing ticked = everyone; admins see every page, parents see kids’ pages)', A.whoPicks(App.ctx, p)));
+    box.appendChild(ui.field('Who can see it (nothing ticked = everyone; parents see every page)', A.whoPicks(App.ctx, p)));
   }
 
   S.newPage = function () {

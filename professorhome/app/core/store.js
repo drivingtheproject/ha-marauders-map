@@ -136,7 +136,18 @@
     },
 
     member: function (cfg, id) { return (cfg.members || []).filter(function (m) { return m.id === id; })[0]; },
+    // parents run the house: every grown-up page, settings included ('admin' is the old name for a parent)
     canManage: function (m) { return !!m && (m.role === 'admin' || m.role === 'parent'); },
+    // the built-in "Admin" (PIN 1234) a new house starts with: it steps aside once a parent has their own PIN
+    starterAdmin: function (m) { return !!m && m.id === 'admin' && m.name === 'Admin' && !m.person; },
+    hideStarter: function (cfg) {
+      var D = this, ms = (cfg && cfg.members) || [];
+      return ms.some(function (m) { return D.canManage(m) && m.pin && !D.starterAdmin(m); });
+    },
+    members: function (cfg) {
+      var D = this, ms = (cfg && cfg.members) || [];
+      return D.hideStarter(cfg) ? ms.filter(function (m) { return !D.starterAdmin(m); }) : ms;
+    },
 
     // is the task due for this member on this day?
     dueOn: function (t, memberId, day, act) {
