@@ -726,3 +726,4 @@ html[data-theme="bluey"] .ph-admin { background: #f3f9ff; }
 .ph-alarm-bell { font-size: 72px; line-height: 1; animation: rm-bell .5s ease-in-out infinite alternate; transform-origin: 50% 10%; }
 .ph-alarm-stop { font-size: 28px; padding: 14px 56px; }
 @keyframes rm-bell { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+.mmap.theme-bluey .mmap-owl { display: none; }
