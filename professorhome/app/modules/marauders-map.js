@@ -1216,6 +1216,7 @@
         map.classList.remove('inking', 'inked');
       }
       function phrase(box, words) {
+        if (!words) return;   // Bluey: no words over the map (user)
         var p = U.el('div', 'mmap-phrase' + (cur && cur.builtin ? ' on-' + cur.builtin : ''));
         p.appendChild(U.el('span', null, words));
         box.appendChild(p);
@@ -1278,7 +1279,7 @@
         clearInk();
         lastInk = Date.now();
         var box = inkLayer(cur);
-        phrase(box, document.documentElement.dataset.theme === 'bluey' ? 'Here we go!' : SWEAR);
+        phrase(box, document.documentElement.dataset.theme === 'bluey' ? '' : SWEAR);
         map.appendChild(box);
         map.classList.add('inking');
         // the marks wait for the ink, then pop in one after another
@@ -1295,7 +1296,7 @@
         var paper = U.el(ca ? 'img' : 'div', 'mmap-paper' + (ca ? '' : ' plain'));
         if (ca) { paper.src = A(ca.paper); paper.alt = ''; }
         box.appendChild(paper);
-        phrase(box, document.documentElement.dataset.theme === 'bluey' ? 'All done!' : MANAGED);
+        phrase(box, document.documentElement.dataset.theme === 'bluey' ? '' : MANAGED);
         map.appendChild(box);
         inkT.push(setTimeout(function () { build(f); play(); }, 1100));
       }
