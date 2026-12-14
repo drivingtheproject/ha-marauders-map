@@ -150,7 +150,7 @@
   PH.seedConfig = function () {
     return {
       v: 2,
-      house: { name: 'ProfessorHome' },
+      house: { name: '' },   // empty = the theme's own name (Marauder: MARAUDEROS)
       members: [], tasks: [], rewards: PH.defaultRewards(),
       floors: [PH.builtinFloor ? PH.builtinFloor() : { id: 'first', name: 'First Floor', builtin: 'first-floor' }],
       pages: PH.defaultPages(),
@@ -332,6 +332,27 @@
       if (App.statusEl) root.appendChild(App.statusEl);
     },
 
+    // each theme's own default name and motto, used until the family types their own in 🔑 → Home
+    THEME_HOUSE: {
+      marauder: { name: 'MARAUDEROS', motto: 'I solemnly swear that I am up to date.' },
+      bluey: { name: 'ProfessorHome', motto: '' }
+    },
+    // names a new house was given before it had a theme default (so they still count as "not set")
+    SEED_NAMES: ['', 'ProfessorHome', 'Kinstead'],
+    themeHouse: function () {
+      var t = ((App.store && App.store.config.settings) || {}).theme === 'bluey' ? 'bluey' : 'marauder';
+      return App.THEME_HOUSE[t];
+    },
+    houseName: function () {
+      var n = String(((App.store && App.store.config.house) || {}).name || '').trim();
+      return App.SEED_NAMES.indexOf(n) >= 0 ? App.themeHouse().name : n;
+    },
+    houseMotto: function () {
+      var h = (App.store && App.store.config.house) || {};
+      if (h.motto) return h.motto;
+      return App.SEED_NAMES.indexOf(String(h.name || '').trim()) >= 0 ? App.themeHouse().motto : '';
+    },
+
     // the house theme (old saved names fall back to Marauder)
     THEMES: [['marauder', 'Marauder (parchment and ink)'], ['bluey', 'Bluey (sunny blue and orange)']],
     applyTheme: function () {
@@ -356,11 +377,11 @@
       var settings = App.store.config.settings || {};
       var mode = localStorage.getItem('ph.drawer') || settings.drawer || 'wide';
       var nav = U.el('nav', 'ph-drawer' + (mode === 'compact' ? ' compact' : ''));
-      var name = (App.store.config.house || {}).name || '';
+      var name = App.houseName();
       var house = U.el('div', 'ph-house');
       house.appendChild(U.el('span', 'ph-house-crest', (name.replace(/^the\s+/i, '').trim().charAt(0) || '✦').toUpperCase()));
       var nm = U.el('span', 'ph-house-name', name);
-      var motto = (App.store.config.house || {}).motto;
+      var motto = App.houseMotto();
       if (motto) nm.appendChild(U.el('small', 'ph-house-motto', motto));
       house.appendChild(nm);
       nav.appendChild(house);

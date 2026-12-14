@@ -513,8 +513,8 @@ html[data-theme="bluey"] .ph-admin { background: #f3f9ff; }
 .ph-mockpanel { left: auto; right: 12px; bottom: 10px; }
 .ph-toast { bottom: 30px; }
 @media (max-width: 760px) { .ph-drawer { width: 84px; } .ph-drawer .ph-dlabel, .ph-drawer .ph-house-name { display: none; } .ph-drawer button.ph-dbtn { justify-content: center; padding: 8px 0; } }
-.ph-house-name { overflow: hidden; text-overflow: ellipsis; }
-.ph-house-motto { display: block; font-size: 13px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ph-house-name { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ph-house-motto { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 13px; line-height: 1.25; opacity: .75; white-space: normal; overflow: hidden; margin-top: 2px; }
 
 /* ═════════ profiles ═════════ */
 .ph-drawer button.ph-profile { flex: 0 0 auto; min-height: 62px; margin-bottom: 6px; background: rgba(var(--parch-rgb), .1); }

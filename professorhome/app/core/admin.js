@@ -1059,9 +1059,11 @@
     var ctx = S.ctx, cfg = ctx.store.config, hs = Object.assign({}, cfg.house), st = Object.assign({}, cfg.settings);
     var place = Object.assign({}, hs.place);
     main.appendChild(el('h2', null, 'Our home'));
-    var name = text(hs.name, 'e.g. The Sharma House');
-    var motto = text(hs.motto, 'e.g. Mischief managed, homework done');
-    main.appendChild(row(field('Name of the home', name, 'Shown at the top of the side menu.'), field('Motto (optional)', motto, 'A line under the name.')));
+    var dflt = PH.App.themeHouse();
+    var name = text(PH.App.SEED_NAMES.indexOf(String(hs.name || '').trim()) >= 0 ? '' : hs.name, dflt.name);
+    var motto = text(hs.motto, dflt.motto || 'e.g. Mischief managed, homework done');
+    main.appendChild(row(field('Name of the home', name, 'Shown at the top of the side menu. Empty = the theme’s own name (' + dflt.name + ').'),
+      field('Motto (optional)', motto, 'A line under the name.' + (dflt.motto ? ' Empty, with no name either = the theme’s own line.' : ''))));
 
     var where = text(place.name ? [place.name, place.region, place.country].filter(Boolean).join(', ') : '', 'Type a town or city');
     var found = el('div', 'ad-picks');
@@ -1105,7 +1107,6 @@
     main.appendChild(row(field('Week starts on', week), field('Dates in', locale), field('Clock', h12)));
     main.appendChild(row(btn('Save home', '', function () {
       var nm = name.value.trim();
-      if (!nm) { PH.toast('Give the home a name'); return; }
       S.save('changed the home details', function (c) {
         c.house = Object.assign({}, c.house, { name: nm, motto: motto.value.trim() || undefined, place: place.lat != null ? place : undefined, timezone: tz.value || undefined });
         c.settings = Object.assign({}, c.settings, {

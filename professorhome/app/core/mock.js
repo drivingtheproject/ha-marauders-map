@@ -151,7 +151,7 @@
     var D = PH.data, today = D.dayKey();
     var cfg = PH.seedConfig({});
     var ids = { alex: 'm_alex', sam: 'm_sam', riya: 'm_riya', kabir: 'm_kabir' };
-    cfg.house.name = 'The Professor’s House';
+    cfg.house.name = '';   // the theme's own name: MARAUDEROS
     cfg.members = [
       { id: ids.alex, name: 'Alex', role: 'admin', person: 'person.alex', pin: D.hashPin('1234'), color: '#8d2a24', calendars: ['g:alex'] },
       { id: ids.sam, name: 'Sam', role: 'parent', person: 'person.sam', pin: D.hashPin('1234'), color: '#1f4a7a', calendars: ['g:sam'] },
