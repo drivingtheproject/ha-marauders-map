@@ -1136,7 +1136,8 @@
 
       var saved = localStorage.getItem('ph.floor');
       build(floors.filter(function (f) { return f.id === saved; })[0] || floors[0]);
-      ctx.every(function () { if (map) updateSky(); }, 60000);
+      // once a minute: the sky, and every room again (a safety net, so nothing stays drawn after its sensor changed)
+      ctx.every(function () { if (map) { updateSky(); Object.keys(R).forEach(updateRoom); } }, 60000);
 
       // the map is the Home Assistant module: say so when HA isn't there
       var badge = U.el('button', 'mmap-offline');

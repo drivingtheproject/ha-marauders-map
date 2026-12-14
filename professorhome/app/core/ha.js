@@ -169,7 +169,9 @@
         self._setStatus('connected');
         self._subscribeEntities();
         self._resubscribe.forEach(function (s) { s(); });
+        clearInterval(self._ping);
         self._ping = setInterval(function () { self._heartbeat(); }, 30000);
+        self._watchWake();
       } else if (m.type === 'auth_invalid') {
         self._setStatus('auth_invalid', m.message);
         self.ws.close();
@@ -185,10 +187,33 @@
       }
     },
 
-    _heartbeat: function () {
+    // a ping every 30 s, and straight away when the screen wakes up or the network comes back. No pong in time:
+    // the line is dead (a sleeping frame, Wi-Fi, the NAS) even if the browser still calls it open, so drop it now
+    // and reconnect; the fresh connection sends every state again, so nothing stays stuck (like footprints whose
+    // motion sensor went clear while the line was dead)
+    _heartbeat: function (wait) {
       var self = this, ws = self.ws;
-      var t = setTimeout(function () { if (self.ws === ws) ws.close(); }, 10000);
-      self.send({ type: 'ping' }).then(function () { clearTimeout(t); }, function () {});
+      if (!ws || self.status !== 'connected' || self._pinging) return;
+      self._pinging = true;
+      var t = setTimeout(function () { self._pinging = false; if (self.ws === ws) self._drop(); }, wait || 10000);
+      self.send({ type: 'ping' }).then(function () { clearTimeout(t); self._pinging = false; }, function () {});
+    },
+    _drop: function () {
+      var ws = this.ws;
+      if (!ws) return;
+      this.ws = null;
+      ws.onclose = ws.onmessage = null;
+      try { ws.close(); } catch (e) { /* already gone */ }
+      this._pinging = false;
+      this._onClose();
+    },
+    _watchWake: function () {
+      var self = this;
+      if (self._wake) return;
+      self._wake = function () { if (!document.hidden) self._heartbeat(5000); };
+      document.addEventListener('visibilitychange', self._wake);
+      window.addEventListener('online', self._wake);
+      window.addEventListener('focus', self._wake);
     },
 
     send: function (msg) {
@@ -276,6 +301,11 @@
       this._closed = true;
       clearTimeout(this._retry); clearInterval(this._ping);
       if (this.ws) { var ws = this.ws; this.ws = null; ws.close(); }
+      if (this._wake) {
+        document.removeEventListener('visibilitychange', this._wake);
+        window.removeEventListener('online', this._wake); window.removeEventListener('focus', this._wake);
+        this._wake = null;
+      }
       this._setStatus('off');
     },
 
