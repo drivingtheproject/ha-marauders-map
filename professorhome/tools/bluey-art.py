@@ -59,6 +59,59 @@ def floor_texture(kind, w, h):
     return t
 
 
+DUSK = np.array([[40, 26, 66], [92, 58, 118], [168, 92, 146], [226, 150, 178], [246, 206, 214]], np.float32)
+LANTERNS = [(255, 196, 214), (190, 236, 214), (255, 232, 160), (186, 214, 250), (232, 200, 246)]
+
+
+def night_img(day, spec, key):
+    a = np.array(day).astype(np.float32) / 255
+    lum = np.clip(a @ np.array([.3, .55, .15]), 0, 1) ** 1.6 * (len(DUSK) - 1) * .78
+    i = np.clip(lum.astype(int), 0, len(DUSK) - 2); f = (lum - i)[..., None]
+    dusk = DUSK[i] * (1 - f) + DUSK[i + 1] * f
+    img = dusk * .9 + a * 255 * .07
+    bg = (np.abs(a * 255 - np.array(BACK, np.float32)).sum(-1) < 12)
+    img[bg] = (118, 72, 126)          # the sky outside: deep plum
+    H, W = img.shape[:2]
+    x0, y0, x1, y1 = spec['house']
+    rng = np.random.default_rng(zlib.crc32((key + 'night').encode()))
+    glow = np.zeros((H, W, 3), np.float32)
+
+    def blob(cx, cy, r, col, k):
+        yy, xx = np.ogrid[max(0, cy - 3 * r):min(H, cy + 3 * r), max(0, cx - 3 * r):min(W, cx + 3 * r)]
+        d2 = ((xx - cx) ** 2 + (yy - cy) ** 2) / float(r * r)
+        glow[max(0, cy - 3 * r):min(H, cy + 3 * r), max(0, cx - 3 * r):min(W, cx + 3 * r)] += np.exp(-d2)[..., None] * np.array(col, np.float32) * k
+
+    # warm lamplight: a few soft pools inside the rooms
+    for kind, (a1, b1, c1, e1) in spec['rooms']:
+        if (c1 - a1) * (e1 - b1) < 20000: continue
+        blob(int(a1 + (c1 - a1) * rng.uniform(.25, .75)), int(b1 + (e1 - b1) * rng.uniform(.3, .7)), int(min(c1 - a1, e1 - b1) * .28), (255, 176, 96), .42)
+    img = np.clip(img + glow, 0, 255)
+
+    out = Image.fromarray(img.astype(np.uint8)).convert('RGBA')
+    over = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(over)
+    # star stickers, pale green-yellow, scattered on the floors
+    for _ in range(48):
+        cx, cy = rng.uniform(x0 + 20, x1 - 20), rng.uniform(y0 + 20, y1 - 20)
+        r, rot = rng.uniform(5, 9), rng.uniform(0, np.pi)
+        pts = [(cx + (r if j % 2 == 0 else r * .45) * np.cos(rot + j * np.pi / 5), cy + (r if j % 2 == 0 else r * .45) * np.sin(rot + j * np.pi / 5)) for j in range(10)]
+        d.polygon(pts, fill=(214, 240, 160, 150))
+    # strings of paper lanterns: along the top of the house, and along the bottom
+    halo = Image.new('RGBA', (W, H), (0, 0, 0, 0)); hd = ImageDraw.Draw(halo)
+    for (ya, sag) in ((y0 - 22, 16), (y1 + 22, 12)):
+        xs = np.linspace(x0 - 10, x1 + 10, 120)
+        ys = ya + sag * np.sin((xs - xs[0]) / (xs[-1] - xs[0]) * np.pi * 4) ** 2
+        d.line(list(zip(xs, ys)), fill=(70, 44, 70, 230), width=2)
+        for j, t in enumerate(np.linspace(0.03, .97, 16)):
+            k = int(t * (len(xs) - 1)); cx, cy = xs[k], ys[k] + 9
+            col = LANTERNS[j % len(LANTERNS)]
+            hd.ellipse((cx - 26, cy - 26, cx + 26, cy + 26), fill=col + (110,))
+            d.ellipse((cx - 10, cy - 10, cx + 10, cy + 10), fill=col + (255,), outline=(120, 80, 110, 255), width=2)
+            d.line((cx - 7, cy, cx + 7, cy), fill=(255, 255, 255, 150), width=2)
+    halo = halo.filter(ImageFilter.GaussianBlur(12))
+    out = Image.alpha_composite(Image.alpha_composite(out, halo), over)
+    return out.convert('RGB')
+
+
 def make(key, spec):
     src = cv2.imread(os.path.join(MAP, spec['src']))
     H, W = src.shape[:2]
@@ -160,11 +213,9 @@ def make(key, spec):
     base = os.path.join(MAP, spec['out'])
     out.save(base + '.jpg', quality=88)
 
-    # night: deep blue and dim, with the same shapes
-    a = np.array(out).astype(np.float32) / 255
-    lum = a @ np.array([.3, .55, .15])
-    night = np.stack([lum * .38 + .05, lum * .45 + .08, lum * .7 + .2], -1) * .85 + a * .12
-    Image.fromarray((np.clip(night, 0, 1) * 255).astype(np.uint8)).save(base + '-night.jpg', quality=85)
+    # night: a cosy purple-and-pink dusk (same shapes), paper lanterns strung along the walls,
+    # glow-in-the-dark star stickers on the floors and warm pools of lamplight
+    night_img(out, spec, key).save(base + '-night.jpg', quality=86)
 
     # the draw-in: the lines on their own, and the plain garden to draw them on
     paper = Image.new('RGB', (W, H), BACK)
