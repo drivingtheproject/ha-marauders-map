@@ -270,10 +270,14 @@ button { font-family: inherit; }
 .mmap.is-plain.is-night .mmap-base { filter: brightness(.55) saturate(.6) hue-rotate(190deg); }
 .mmap-room { position: absolute; transform: translate(-50%, -50%); font-variant: small-caps; letter-spacing: .08em; font-size: .9em; color: var(--ink); opacity: .75; white-space: nowrap; pointer-events: none; text-shadow: 0 0 3px var(--card-solid); }
 .mmap-zone { position: absolute; pointer-events: none; overflow: hidden; border-radius: 4px; }
+/* frost, heat, fog and lamplight wash over a room and fade out before its walls: no hard sides or corners */
+.mmap-zone i, .mmap-wash {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 22%, #000 78%, transparent), linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent);
+  -webkit-mask-composite: source-in; mask-composite: intersect; }
 .mmap-zone i { position: absolute; inset: 0; opacity: 0; transition: opacity 1.5s ease; }
 .mmap-zone .z-glow { background: radial-gradient(ellipse at 50% 50%, rgba(255, 214, 90, .55), rgba(255, 190, 60, .18) 60%, transparent 80%); }
-.mmap-zone .z-heat { background: radial-gradient(ellipse at 50% 100%, rgba(214, 80, 40, .4), rgba(214, 80, 40, .1) 70%); box-shadow: inset 0 0 30px rgba(214, 80, 40, .5); }
-.mmap-zone .z-frost { box-shadow: inset 0 0 34px rgba(120, 170, 230, .75); background: rgba(190, 220, 255, .18); }
+.mmap-zone .z-heat { background: radial-gradient(ellipse at 50% 60%, rgba(214, 80, 40, .42), rgba(214, 80, 40, .16) 75%); }
+.mmap-zone .z-frost { background: radial-gradient(ellipse at 50% 50%, rgba(150, 195, 245, .42), rgba(170, 210, 250, .2) 75%); }
 .mmap-zone .z-fog b { position: absolute; width: 70%; height: 60%; border-radius: 50%; background: rgba(255, 255, 255, .55); filter: blur(18px); animation: drift 16s ease-in-out infinite alternate; }
 .mmap-zone .z-fog b + b { left: 30%; top: 40%; animation-duration: 21s; animation-direction: alternate-reverse; }
 @keyframes drift { from { transform: translateX(-12%); } to { transform: translateX(18%); } }
@@ -688,7 +692,8 @@ html[data-theme="bluey"] .ph-admin { background: #f3f9ff; }
 .mmap-shutters { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .mmap-shutter { pointer-events: all; cursor: pointer; }
 .mmap-shutter .s-hit { fill: transparent; }
-.mmap-shutter .s-knob { fill: #f3dcb4; stroke: #3a2213; stroke-width: 2; opacity: .8; transition: opacity .2s; }
+.mmap-shutter .s-pad { fill: transparent; }
+.mmap-shutter .s-knob { fill: #f3dcb4; stroke: #3a2213; stroke-width: 2; opacity: .9; transition: opacity .2s; }
 .mmap-shutter .s-glyph { fill: #3a2213; opacity: .85; }
 .mmap-shutter:hover .s-knob, .mmap-shutter:active .s-knob { opacity: 1; }
 .mmap.is-night .mmap-shutter .s-knob { fill: #c9c2ae; }
