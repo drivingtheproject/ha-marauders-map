@@ -163,7 +163,7 @@
   // the built-in floors: their art, where things sit, and the entities they start with
   var ART = {
     'first-floor': { id: 'first', name: 'First Floor', w: W, h: H, base: 'floorplan.jpg', night: 'floorplan-night.jpg',
-      paper: 'floorplan-paper.jpg', ink: 'floorplan-ink.webp', sky: 'sky-',
+      paper: 'floorplan-paper.jpg', ink: 'floorplan-ink.webp', sky: 'sky-', view: [118, 250, 1330, 990],
       bluey: { view: [128, 250, 1272, 980], base: 'bluey-first.jpg', night: 'bluey-first-night.jpg', paper: 'bluey-first-paper.jpg', ink: 'bluey-first-ink.webp' },
       windows: FIRST_WINDOWS, shutters: FIRST_SHUTTERS, inside: [196, 362, 1007, 548],
       sunPath: { x0: 230, x1: 1170, y: 309, lift: 8, aim: [700, 1150] }, geometry: GEOMETRY, rooms: ROOMS, names: PH.MAP_NAMES },
