@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.17.0';
+  var VERSION = PH.VERSION = '3.18.0';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -107,8 +107,16 @@
     var areas = page.areas || l.areas || ['main'];
     var names = [];
     areas.join(' ').split(/\s+/).forEach(function (a) { if (a && names.indexOf(a) < 0) names.push(a); });
+    // a screen turned upright: the columns go one under the other (top strip first, side column last)
+    if (PH.portrait() && names.length > 1) {
+      var order = names.slice().sort(function (a, b) { return rank(a) - rank(b) || names.indexOf(a) - names.indexOf(b); });
+      return { columns: 'minmax(0, 1fr)', rows: order.map(function (a) { return a === 'top' ? 'auto' : 'minmax(0, 1fr)'; }).join(' '),
+               areas: order, names: names, portrait: true };
+    }
     return { columns: page.columns || l.columns || '1fr', rows: page.rows || l.rows, areas: areas, names: names };
+    function rank(a) { return a === 'top' ? 0 : a === 'side' ? 2 : 1; }
   };
+  PH.portrait = function () { return window.innerHeight > window.innerWidth * 1.1; };
 
   // ── what a new house starts with (until someone saves from the admin pages) ──
   PH.defaultPages = function () {
@@ -191,11 +199,24 @@
           if (params.has('setup')) return App.setup();
           store.on(function (kind) {
             if (kind === 'config') { App.migrate(store.config); App.startHass(); App.loadModules().then(App.render); }
-            else App.dataListeners.forEach(function (fn) { try { fn(kind); } catch (e) { console.error(e); } });
+            else {
+              // locked on another screen: this one lets go too
+              var kid = kind === 'activity' && App.profile();
+              if (kid && kid.role === 'kid' && App.lockedUntil(kid.id)) App.kidLocked(kid);
+            }
+            if (kind !== 'config') App.dataListeners.forEach(function (fn) { try { fn(kind); } catch (e) { console.error(e); } });
           });
           App.startHass();
           return App.loadModules().then(function () {
             App.render();
+            setInterval(App.screenTick, 20000);
+            // turning the screen: lay the pages out again (columns side by side, or one under the other)
+            App._portrait = PH.portrait();
+            window.addEventListener('resize', function () {
+              if (PH.portrait() === App._portrait) return;
+              App._portrait = PH.portrait();
+              if (!document.querySelector('.ph-admin,.ph-modal-back') && !App.draft) App.render();
+            });
             if (App.wantAdmin) App.openAdmin(params.get('admin') || null);
           });
         });
@@ -205,7 +226,7 @@
     // one-off upgrades of a saved setup (kept in memory until the next save writes them)
     migrate: function (c) {
       if (!c || c.calV >= 1) return;
-      // 3.17.0: calendars open in Month view (the old starter page said Week)
+      // 3.18.0: calendars open in Month view (the old starter page said Week)
       (c.pages || []).forEach(function (p) { (p.modules || []).forEach(function (m) { if (m.type === 'calendar' && m.view === 'week') m.view = 'month'; }); });
       c.calV = 1;
     },
@@ -549,10 +570,94 @@
       var who = PH.family.members(App.ctx);
       PH.family.pin(App.ctx, 'Who’s using the frame?', who).then(function (m) {
         if (!m) return;
+        var till = m.role === 'kid' && App.lockedUntil(m.id);
+        if (till) {
+          PH.toast((m.nick || m.name) + '’s screen time is used up until ' + App.untilText(till) + '. A grown-up can unlock it.');
+          return PH.family.grownUp(App.ctx, 'Unlock ' + m.name + ' now?', true).then(function (g) {
+            if (g) App.unlockKid(m, g).then(function () { App.setProfile(m); });
+          });
+        }
         // a grown-up who just typed their PIN can open the Grown-ups' Room without typing it again
         if (PH.data.canManage(m) && m.pin) PH.family.session = { member: m, until: Date.now() + 5 * 60000 };
         App.setProfile(m);
       });
+    },
+    // ── screen time: a kid uses the frame for their limit (default 15 min) in one go, then their profile is
+    // locked on every screen (default 2 hours) until the time is over or a parent unlocks it ──
+    kidLimit: function (m) {
+      var s = (App.store.config.settings || {});
+      return { min: m.screenMinutes != null ? +m.screenMinutes : s.kidLimitMinutes != null ? +s.kidLimitMinutes : 15,
+               hours: m.lockHours != null ? +m.lockHours : s.kidLockHours != null ? +s.kidLockHours : 2,
+               day: m.dailyMinutes != null ? +m.dailyMinutes : s.kidDailyMinutes != null ? +s.kidDailyMinutes : 60 };
+    },
+    // minutes a kid has used today, on all screens together
+    usedToday: function (id) {
+      var sc = ((App.store && App.store.activity) || {}).screen || {};
+      return (sc[PH.data.dayKey()] || {})[id] || 0;
+    },
+    untilText: function (t) {
+      var d = new Date(t), now = new Date();
+      return d.toDateString() === now.toDateString() ? U.time(d) : (d.getHours() || d.getMinutes() ? 'tomorrow ' + U.time(d) : 'tomorrow');
+    },
+    lockedUntil: function (id) {
+      var l = ((App.store && App.store.activity) || {}).locks; l = l && l[id];
+      return l && l > Date.now() ? l : 0;
+    },
+    _usage: function (u) {
+      if (u) { localStorage.setItem('ph.screen', JSON.stringify(u)); return u; }
+      try { return JSON.parse(localStorage.getItem('ph.screen') || '{}') || {}; } catch (e) { return {}; }
+    },
+    screenTick: function () {
+      var me = App.profile(), now = Date.now();
+      if (!me || me.role !== 'kid' || App.draft) return;
+      if (App.lockedUntil(me.id)) { App.kidLocked(me); return; }
+      var L = App.kidLimit(me);
+      if (document.hidden) return;
+      var u = App._usage(), r = u[me.id] || { ms: 0, last: now, pend: 0 };
+      if (now - r.last > Math.max(L.hours, 0.5) * 3600000) r.ms = 0;     // a long break: a fresh start
+      var step = Math.min(now - r.last, 60000);
+      r.ms += step; r.pend = (r.pend || 0) + step; r.last = now;
+      // the day's total is shared by every screen: a whole minute at a time
+      var mins = Math.floor(r.pend / 60000), day = PH.data.dayKey();
+      if (mins) {
+        r.pend -= mins * 60000;
+        App.store.edit('activity', function (a) {
+          var sc = a.screen = a.screen || {};
+          Object.keys(sc).sort().slice(0, -7).forEach(function (k) { delete sc[k]; });   // keep a week
+          sc[day] = sc[day] || {}; sc[day][me.id] = (sc[day][me.id] || 0) + mins;
+        });
+      }
+      u[me.id] = r; App._usage(u);
+      if (L.day && App.usedToday(me.id) >= L.day) {
+        var mid = new Date(); mid.setHours(24, 0, 0, 0);
+        delete u[me.id]; App._usage(u);
+        App.store.edit('activity', function (a) { a.locks = a.locks || {}; a.locks[me.id] = mid.getTime(); },
+          { who: me.name, what: 'used up today’s ' + L.day + ' minutes of screen time (locked until tomorrow)' });
+        App.kidLocked(me, mid.getTime());
+        return;
+      }
+      if (!L.min || r.ms < L.min * 60000) return;
+      var until = now + (L.hours || 0) * 3600000;
+      delete u[me.id]; App._usage(u);
+      if (!L.hours) { App.kidLocked(me, 0); return; }
+      App.store.edit('activity', function (a) { a.locks = a.locks || {}; a.locks[me.id] = until; },
+        { who: me.name, what: 'used up ' + L.min + ' minutes of screen time (locked until ' + U.time(new Date(until)) + ')' });
+      App.kidLocked(me, until);
+    },
+    kidLocked: function (me, until) {
+      var now = App.profile();
+      if (!now || now.id !== me.id) return;          // already sent away (another screen locked them)
+      until = until == null ? App.lockedUntil(me.id) : until;
+      localStorage.removeItem('ph.profile');
+      document.querySelectorAll('.ph-modal-back').forEach(function (b) { b.remove(); });
+      PH.toast('Screen time’s up, ' + (me.nick || me.name) + '! ' + (until ? 'Your profile is locked until ' + App.untilText(until) + '.' : 'Take a break.'));
+      App.currentId = null; App.current = 0;
+      App.render();
+    },
+    unlockKid: function (m, by) {
+      var u = App._usage(); delete u[m.id]; App._usage(u);
+      return App.store.edit('activity', function (a) { if (a.locks) delete a.locks[m.id]; },
+        { who: by ? by.name : '?', what: 'unlocked ' + m.name + '’s screen time' });
     },
     kidTimeUp: function () {
       var me = App.profile();

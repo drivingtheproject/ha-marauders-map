@@ -390,6 +390,13 @@
       // every floor at once: one map per floor, side by side or one above the other
       if (cfg.split && !cfg.floor && allFloors.length > 1) {
         el.classList.add('mmap-split', 'split-' + (cfg.split === 'stack' ? 'stack' : 'side'));
+        // side by side on a screen turned upright: put the floors one above the other instead
+        if (cfg.split !== 'stack') {
+          var upright = function () { el.classList.toggle('auto-stack', el.clientHeight > el.clientWidth * 1.05); };
+          if (window.ResizeObserver) new ResizeObserver(upright).observe(el);
+          window.addEventListener('resize', upright);
+          setTimeout(upright, 0);
+        }
         var def = PH.modules['marauders-map'];
         var subs = allFloors.map(function (f, i) {
           var pane = U.el('div', 'ph-marauders-map mmap-pane');
@@ -804,7 +811,13 @@
         var w = stage.clientWidth, h = stage.clientHeight;
         if (!w || !h) return;
         var mw = Math.min(w, h * ratio), mh = mw / ratio;
-        if (cfg.stretch !== false) { mw = w; mh = h; }      // fill the space; everything on the map is placed in percent
+        if (cfg.stretch !== false) {
+          // fill the space (everything on the map is placed in percent), but never squash or pull it out of
+          // shape by more than a quarter: on a screen turned upright the map keeps its look and sits in the middle
+          var nat = view ? (view[2] - view[0]) / (view[3] - view[1]) : ratio, sr = w / h, MAXS = 1.25;
+          var r2 = Math.max(nat / MAXS, Math.min(nat * MAXS, sr));
+          if (sr > r2) { mh = h; mw = h * r2; } else { mw = w; mh = w / r2; }
+        }
         var v = view;
         if (v) {
           // only part of the picture is shown (the house, without the empty margin round it): the whole map is
