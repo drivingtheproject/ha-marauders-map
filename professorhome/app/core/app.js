@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.7.1';
+  var VERSION = PH.VERSION = '3.8.0';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -269,10 +269,11 @@
         get hassStatus() { return App.hassStatus; },
         get states() { return App.hass ? App.hass.states : NONE; },
         state: function (id) { return id && App.hass ? App.hass.states[id] : undefined; },
-        call: function (domain, service, data, target) {
-          if (!ctx.hass) { PH.toast('Home Assistant is not connected'); return Promise.reject(new Error('Home Assistant is not connected')); }
-          return App.hass.callService(domain, service, data, target).catch(function (e) {
-            PH.toast('Home Assistant said no: ' + e.message); throw e;
+        // quiet: no toast when it fails (for background polling); returnResponse: actions that answer (like the robot's position)
+        call: function (domain, service, data, target, returnResponse, quiet) {
+          if (!ctx.hass) { if (!quiet) PH.toast('Home Assistant is not connected'); return Promise.reject(new Error('Home Assistant is not connected')); }
+          return App.hass.callService(domain, service, data, target, returnResponse).catch(function (e) {
+            if (!quiet) PH.toast('Home Assistant said no: ' + e.message); throw e;
           });
         },
         // tell Home Assistant something happened (for automations); quietly skipped without HA

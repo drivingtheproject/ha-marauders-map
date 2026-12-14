@@ -642,6 +642,91 @@
         art.power, 'power', function () { return ['switch', 'input_boolean']; });
       things('🔌 Appliances', 'They glow, shake or wander about the house while they are working.', art.devices, art.deviceEntities, 'devices',
         function (d) { return { tv: ['media_player', 'switch', 'binary_sensor'], vacuum: ['vacuum'], heater: ['climate', 'switch', 'binary_sensor', 'water_heater'] }[d.kind] || ['binary_sensor', 'sensor', 'switch']; });
+      if (art.devices && art.devices.vacuum) vacuumCalibration(f, art);
+    }
+
+    // the robot's live position: its own x/y (from Home Assistant) matched to spots on the floor picture
+    function vacuumCalibration(f, art) {
+      var c = f.vacuum = Object.assign({ points: [] }, f.vacuum);
+      var d = el('details', 'ad-details');
+      d.appendChild(el('summary', null, '🤖 Robot vacuum: live position'));
+      d.appendChild(el('p', 'ad-hint', 'With the Roborock integration the map asks Home Assistant where the robot is (roborock.get_vacuum_current_position) every few seconds while it cleans, and draws it there. ' +
+        'To line its coordinates up with this picture: park the robot somewhere easy to spot, press “📍 Robot is here”, then “🗺 Pick on map” and tap the same spot. ' +
+        'Do this in 3 places far apart (say two corners and the dock). Two points work too when the robot’s map is not turned. ' +
+        'Not a Roborock? Pick a map-extractor camera that has a vacuum_position attribute below. Without points the robot just wanders its drawn path.'));
+      var src = entitySelect(ctx, ['vacuum', 'camera', 'image', 'sensor'], c.source);
+      var every = num(c.every || 3, 1);
+      d.appendChild(row(field('Position from (empty = the robot vacuum above)', src), field('Ask every (seconds)', every)));
+      var rows = [];
+      for (var i = 0; i < 3; i++) (function (i) {
+        var q = c.points[i] || {};
+        var rx = num(q.rx), ry = num(q.ry), mx = num(q.x), my = num(q.y);
+        var here = btn('📍 Robot is here', 'ghost small', function () {
+          var vac = (f.devices && f.devices.vacuum) || (art.deviceEntities || {}).vacuum;
+          PH.toast('Asking where the robot is…');
+          PH.vacuumPosition(ctx, vac, src.value || '').then(function (p) {
+            rx.value = Math.round(p.x); ry.value = Math.round(p.y); PH.toast('Robot at ' + rx.value + ', ' + ry.value);
+          }, function (e) { PH.toast('Could not get the position: ' + e.message); });
+        });
+        var pickBtn = btn('🗺 Pick on map', 'ghost small', function () {
+          pickOnMap(art, mx.value !== '' ? [+mx.value, +my.value] : null).then(function (p) { if (p) { mx.value = p[0]; my.value = p[1]; } });
+        });
+        var r = el('div', 'ad-vacpt');
+        r.appendChild(field('Point ' + (i + 1) + ': robot x', rx)); r.appendChild(field('robot y', ry)); r.appendChild(here);
+        r.appendChild(field('map x (px)', mx)); r.appendChild(field('map y (px)', my)); r.appendChild(pickBtn);
+        d.appendChild(r);
+        rows.push([rx, ry, mx, my]);
+      })(i);
+      var check = el('p', 'ad-hint');
+      d.appendChild(row(btn('Test: where is it now?', 'ghost small', function () {
+        var pts = readPts(), xf = PH.mapVacuumTransform(pts);
+        if (!xf) { check.textContent = 'Fill in at least 2 points (3 is better).'; return; }
+        var vac = (f.devices && f.devices.vacuum) || (art.deviceEntities || {}).vacuum;
+        PH.vacuumPosition(ctx, vac, src.value || '').then(function (p) {
+          var m = xf(p.x, p.y);
+          check.textContent = 'The robot is at ' + Math.round(p.x) + ', ' + Math.round(p.y) + ' → map ' + Math.round(m[0]) + ', ' + Math.round(m[1]) + ' px.';
+          pickOnMap(art, [Math.round(m[0]), Math.round(m[1])], true);
+        }, function (e) { check.textContent = 'Could not get the position: ' + e.message; });
+      })));
+      d.appendChild(check);
+      function readPts() {
+        return rows.map(function (r) {
+          var v = r.map(function (i) { return i.value === '' ? NaN : +i.value; });
+          return { rx: v[0], ry: v[1], x: v[2], y: v[3] };
+        }).filter(function (q) { return [q.rx, q.ry, q.x, q.y].every(isFinite); });
+      }
+      collectors.push(function () {
+        f.vacuum = { source: src.value || undefined, every: Math.max(1, +every.value || 3), points: readPts() };
+      });
+      main.appendChild(d);
+    }
+    // show the floor picture; a tap gives the pixel spot (look=true: just show where the pin is)
+    function pickOnMap(art, at, look) {
+      return new Promise(function (resolve) {
+        var back = el('div', 'ph-modal-back'), box = el('div', 'ph-modal parchment');
+        box.style.maxWidth = '90vw';
+        box.appendChild(el('h2', null, look ? 'The robot is here' : 'Tap the robot’s spot'));
+        var wrap = el('div', 'ad-pickmap'), pic = el('img'), pin = el('i', 'pin');
+        pic.src = 'map/' + art.base; pic.draggable = false;
+        wrap.appendChild(pic); wrap.appendChild(pin);
+        function put(p) { pin.style.display = p ? '' : 'none'; if (p) { pin.style.left = p[0] / art.w * 100 + '%'; pin.style.top = p[1] / art.h * 100 + '%'; } }
+        put(at);
+        var chosen = at;
+        if (!look) wrap.onclick = function (e) {
+          var b = pic.getBoundingClientRect();
+          chosen = [Math.round((e.clientX - b.left) / b.width * art.w), Math.round((e.clientY - b.top) / b.height * art.h)];
+          put(chosen);
+        };
+        box.appendChild(wrap);
+        var r = el('div', 'ph-modal-buttons');
+        r.style.marginTop = '12px';
+        function done(v) { back.remove(); resolve(v); }
+        if (!look) r.appendChild(btn('Use this spot', '', function () { done(chosen); }));
+        r.appendChild(btn(look ? 'Close' : 'Cancel', 'ghost', function () { done(null); }));
+        box.appendChild(r);
+        back.appendChild(box);
+        document.body.appendChild(back);
+      });
     }
 
     function customFloor(f) {

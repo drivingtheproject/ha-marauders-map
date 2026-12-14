@@ -122,7 +122,7 @@
   var GROUND_DOORS = {
     main_door:    { name: 'Main door', kind: 'swing', hinge: [368, 861], length: 61, closed: 0, open: -90 },
     kitchen_door: { name: 'Kitchen door', kind: 'swing', hinge: [268, 546], length: 55, closed: -90, open: 0 },
-    slide_door:   { name: 'Terrace sliding door', kind: 'slide', track: [706, 260, 958, 272], slide: 118 }
+    slide_door:   { name: 'Terrace sliding door', kind: 'slide', track: [706, 260, 958, 272], slide: 118, shutter: 'terrace_door' }
   };
   var GROUND_DOOR_SENSORS = { main_door: 'binary_sensor.replace_me_main_door', kitchen_door: 'binary_sensor.replace_me_kitchen_door',
     slide_door: 'binary_sensor.replace_me_terrace_door' };
@@ -195,6 +195,49 @@
       list.unshift(PH.builtinFloor(null, 'ground-floor'));
     }
     return list;
+  };
+  // the robot vacuum's own coordinates (from its map) -> pixels of the floor art, from calibration points
+  // [{rx, ry, x, y}]: 3 or more points fit any turn, flip or stretch; 2 points assume the axes line up
+  PH.mapVacuumTransform = function (points) {
+    var p = (points || []).filter(function (q) { return q && [q.rx, q.ry, q.x, q.y].every(function (v) { return typeof v === 'number' && isFinite(v); }); });
+    function solve(m, v) {      // 3x3 Cramer's rule
+      function det(a) { return a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0]) + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]); }
+      var d = det(m);
+      if (Math.abs(d) < 1e-9) return null;
+      return [0, 1, 2].map(function (c) { return det(m.map(function (r, i) { return r.map(function (x, j) { return j === c ? v[i] : x; }); })) / d; });
+    }
+    if (p.length >= 3) {
+      // least squares: x = a·rx + b·ry + c (and the same for y); work around the mean so big numbers stay accurate
+      var mx = 0, my = 0;
+      p.forEach(function (q) { mx += q.rx / p.length; my += q.ry / p.length; });
+      var M = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], vx = [0, 0, 0], vy = [0, 0, 0];
+      p.forEach(function (q) {
+        var r = [q.rx - mx, q.ry - my, 1];
+        for (var i = 0; i < 3; i++) { vx[i] += r[i] * q.x; vy[i] += r[i] * q.y; for (var j = 0; j < 3; j++) M[i][j] += r[i] * r[j]; }
+      });
+      var ax = solve(M, vx), ay = solve(M, vy);
+      if (ax && ay) return function (rx, ry) { var u = rx - mx, v = ry - my; return [ax[0] * u + ax[1] * v + ax[2], ay[0] * u + ay[1] * v + ay[2]]; };
+    }
+    if (p.length >= 2) {
+      var a = p[0], b = p[p.length - 1];
+      if (a.rx === b.rx || a.ry === b.ry) return null;
+      var sx = (b.x - a.x) / (b.rx - a.rx), sy = (b.y - a.y) / (b.ry - a.ry);
+      return function (rx, ry) { return [a.x + (rx - a.rx) * sx, a.y + (ry - a.ry) * sy]; };
+    }
+    return null;
+  };
+  // where the robot is now, in its own coordinates: from an attribute (map-extractor cameras give vacuum_position)
+  // or by asking the Roborock integration (roborock.get_vacuum_current_position answers with x and y)
+  PH.vacuumPosition = function (ctx, vacuum, source, quiet) {
+    var src = source || vacuum, st = ctx.state(src), a = st && st.attributes || {};
+    var vp = a.vacuum_position || a.robot_position || a.position;
+    if (vp && typeof vp === 'object' && vp.x != null) return Promise.resolve({ x: +vp.x, y: +vp.y });
+    if (!/^vacuum\./.test(src || '')) return Promise.reject(new Error(src ? src + ' has no vacuum_position' : 'no robot vacuum chosen'));
+    return ctx.call('roborock', 'get_vacuum_current_position', {}, { entity_id: src }, true, quiet).then(function (r) {
+      var res = r && r.response || r || {}, q = res[src] || res[Object.keys(res)[0]];
+      if (!q || q.x == null) throw new Error('no position in the answer');
+      return { x: +q.x, y: +q.y };
+    });
   };
   PH.seedFloors = function () { return [PH.builtinFloor(null, 'ground-floor'), PH.builtinFloor()]; };
 
@@ -362,6 +405,8 @@
             o.hit = svgEl('rect', { 'class': 'd-hit', x: x0, y: y0 - 20, width: x1 - x0, height: y1 - y0 + 40 }, g);
           }
           o.hit.addEventListener('click', function () {
+            var win = d.shutter && art.windows && art.windows[d.shutter], sid = win && pick(floor.shutters, art.shutters, d.shutter);
+            if (sid) { shutterPanel(d.name, sid, o.id); return; }
             tellState(d.name, o.id, function (st) { return st.state === 'on' ? 'is open' : 'is shut'; });
           });
           doors.push(o);
@@ -379,6 +424,7 @@
           if (d.kind === 'vacuum') {
             o.el = img('vacuum.svg', X(d.dock[0]), Y(d.dock[1]), 2.3, 'mmap-tap mmap-vacuum');
             o.path = d.path.map(function (p) { return { left: X(p[0]) + '%', top: Y(p[1]) + '%' }; });
+            o.live = vacuumLive(floor, art, o);
           } else {
             o.el = U.el('div', 'mmap-dev dev-' + d.kind);
             var b = d.box;
@@ -397,6 +443,7 @@
           o.el.classList.add('mmap-tap');
           o.el.addEventListener('click', function () {
             if (o.power) { switchPower(o); return; }
+            if (d.kind === 'tv' && /^(media_player|switch|light|input_boolean|remote)\./.test(id || '')) { switchTv(o); return; }
             tellState(d.name, id, function (st) {
               var s = String(st.state).replace(/_/g, ' '), a = st.attributes || {};
               if (d.kind === 'heater' && a.current_temperature != null) s += ', ' + a.current_temperature + '° now' + (a.temperature != null ? ', set to ' + a.temperature + '°' : '');
@@ -471,6 +518,145 @@
         });
       }
 
+      // ── shutters: a small handle on each window; a tap brings up ▲ ■ ▼ ──
+      function buildShutters(floor, art) {
+        if (!art || !art.windows) return;
+        var svg = svgEl('svg', { viewBox: '0 0 ' + art.w + ' ' + art.h, 'class': 'mmap-shutters', preserveAspectRatio: 'none' });
+        var doorWins = {};
+        Object.keys(art.doors || {}).forEach(function (k) { if (art.doors[k].shutter) doorWins[art.doors[k].shutter] = 1; });
+        Object.keys(art.windows).forEach(function (k) {
+          var w = art.windows[k], id = pick(floor.shutters, art.shutters, k);
+          if (!id) return;
+          var len = Math.hypot(w.to[0] - w.from[0], w.to[1] - w.from[1]), horiz = w.inward[1] !== 0;
+          var x = Math.min(w.from[0], w.to[0]), y = Math.min(w.from[1], w.to[1]);
+          var g = svgEl('g', { 'class': 'mmap-shutter' }, svg);
+          // the whole window strip is tappable (the sliding door's own tap covers its strip)
+          if (!doorWins[k]) svgEl('rect', { 'class': 's-hit', x: x - (horiz ? 0 : 16), y: y - (horiz ? 16 : 0), width: horiz ? len : 32, height: horiz ? 32 : len }, g);
+          // a little handle just outside the wall
+          var mx = (w.from[0] + w.to[0]) / 2 - w.inward[0] * 17, my = (w.from[1] + w.to[1]) / 2 - w.inward[1] * 17;
+          if (doorWins[k]) mx += 40;
+          svgEl('circle', { 'class': 's-knob', cx: mx, cy: my, r: 10 }, g);
+          svgEl('path', { 'class': 's-glyph', d: 'M' + (mx - 4) + ' ' + (my - 1.5) + 'l4 -5l4 5zM' + (mx - 4) + ' ' + (my + 1.5) + 'l4 5l4 -5z' }, g);
+          g.addEventListener('click', function () { shutterPanel(w.name, id); });
+        });
+        map.appendChild(svg);
+      }
+      var panel = null;       // the open shutter controls, kept up to date while open
+      function shutterWords(id) {
+        var st = ctx.state(id);
+        if (U.missing(st)) return id + ' is not in Home Assistant yet';
+        var pos = (st.attributes || {}).current_position, s = String(st.state);
+        return 'Shutter ' + (s === 'opening' ? 'going up' : s === 'closing' ? 'going down' : s === 'open' ? 'up' : s === 'closed' ? 'down' : s) +
+          (pos != null && s !== 'closed' && s !== 'open' ? ' · ' + pos + '% open' : pos != null && s === 'open' && pos < 100 ? ' · ' + pos + '% open' : '');
+      }
+      function shutterPanel(name, id, doorId) {
+        if (panel) panel.close();
+        var back = U.el('div', 'ph-modal-back'), box = U.el('div', 'ph-modal parchment mmap-shutterbox');
+        box.appendChild(U.el('h2', null, name));
+        var line = U.el('p', 'sb-state'), door = doorId ? U.el('p', 'sb-door') : null;
+        box.appendChild(line);
+        if (door) box.appendChild(door);
+        var bar = U.el('div', 'sb-bar'), fill = U.el('i');
+        bar.appendChild(fill);
+        box.appendChild(bar);
+        var row = U.el('div', 'ph-modal-buttons sb-buttons');
+        function go(svc, label, words) {
+          var b = U.el('button', 'ph-btn sb-' + svc, label);
+          b.onclick = function (e) {
+            e.stopPropagation();
+            if (U.missing(ctx.state(id))) { ctx.toast(id + ' is not in Home Assistant yet'); return; }
+            ctx.call('cover', svc + '_cover', {}, { entity_id: id }).then(function () {
+              if (!words) return;
+              var me = ctx.me;
+              ctx.store.edit('activity', function () {}, { who: me ? me.name : 'Someone', what: words + ' the ' + name.toLowerCase() + ' shutter' });
+            }, function () {});
+          };
+          row.appendChild(b);
+        }
+        go('open', '▲ Up', 'raised'); go('stop', '■ Stop'); go('close', '▼ Down', 'lowered');
+        var done = U.el('button', 'ph-btn ghost', 'Close');
+        row.appendChild(done);
+        box.appendChild(row);
+        back.appendChild(box);
+        function close() { back.remove(); if (panel && panel.id === id) panel = null; }
+        done.onclick = close;
+        back.onclick = function (e) { if (e.target === back) close(); };
+        document.body.appendChild(back);
+        panel = { id: id, door: doorId, close: close, paint: function () {
+          line.textContent = shutterWords(id);
+          var st = ctx.state(id), pos = st ? parseFloat((st.attributes || {}).current_position) : NaN;
+          if (isNaN(pos)) pos = st && st.state === 'closed' ? 0 : 100;
+          fill.style.width = (U.missing(st) ? 0 : pos) + '%';
+          box.classList.toggle('moving', !!st && (st.state === 'opening' || st.state === 'closing'));
+          if (door) { var ds = ctx.state(doorId); door.textContent = U.missing(ds) ? '' : 'Door ' + (ds.state === 'on' ? 'open' : 'shut') + since(ds); }
+        } };
+        panel.paint();
+      }
+
+      // the TV: a tap asks, then turns it on or off
+      function switchTv(o) {
+        var st = ctx.state(o.id);
+        if (U.missing(st)) { ctx.toast(o.d.name + ': ' + o.id + ' is not in Home Assistant yet'); return; }
+        var isOn = working('tv', st), dom = o.id.split('.')[0];
+        PH.ask(o.d.name + (isOn ? ' is on' : ' is off'), isOn ? 'Turn it off?' : 'Turn it on?',
+          [{ label: isOn ? 'Turn off' : 'Turn on', value: true, cls: isOn ? 'danger' : '' }]).then(function (yes) {
+          if (!yes) return;
+          var svc = isOn ? 'turn_off' : 'turn_on';
+          ctx.call(dom === 'media_player' || dom === 'remote' ? dom : 'homeassistant', svc, {}, { entity_id: o.id }).then(function () {
+            var me = ctx.me;
+            ctx.store.edit('activity', function () {}, { who: me ? me.name : 'Someone', what: 'turned the TV ' + (isOn ? 'off' : 'on') });
+          }, function () {});
+        });
+      }
+
+      // ── the robot vacuum's live position (when it has been calibrated in 🔑 → Floors) ──
+      function vacuumLive(floor, art, o) {
+        var c = floor.vacuum || {}, xf = PH.mapVacuumTransform(c.points);
+        if (!xf || !o.id) return null;
+        var svg = svgEl('svg', { viewBox: '0 0 ' + art.w + ' ' + art.h, 'class': 'mmap-vtrail', preserveAspectRatio: 'none' });
+        var line = svgEl('polyline', { points: '' }, svg);
+        map.insertBefore(svg, o.el);
+        return { xf: xf, src: c.source || o.id, every: Math.max(1, +c.every || 3) * 1000, art: art, line: line, pts: [], last: 0, failed: 0, busy: false };
+      }
+      var PARKED = { docked: 1, charging: 1, unavailable: 1, unknown: 1 };
+      function vacuumTick(force) {
+        devices.forEach(function (o) {
+          var L = o.live;
+          if (!L) return;
+          var st = ctx.state(o.id), parked = U.missing(st) || PARKED[st.state];
+          if (parked) {
+            if (L.pts.length) { L.pts = []; L.line.setAttribute('points', ''); }
+            if (L.on) { L.on = false; o.el.classList.remove('live'); o.el.style.left = o.path[0].left; o.el.style.top = o.path[0].top; }
+            return;
+          }
+          var now = Date.now();
+          if (L.busy || (now - L.failed < 60000) || (!force && now - L.last < L.every)) return;
+          L.busy = true; L.last = now;
+          PH.vacuumPosition(ctx, o.id, L.src, true).then(function (q) {
+            L.busy = false;
+            var p = L.xf(q.x, q.y), a = L.art;
+            p = [Math.max(0, Math.min(a.w, p[0])), Math.max(0, Math.min(a.h, p[1]))];
+            if (o.anim) { o.anim.cancel(); o.anim = null; }
+            if (!L.on) { L.on = true; o.el.classList.add('live'); }
+            o.el.style.transitionDuration = Math.min(L.every, 6000) + 'ms';
+            o.el.style.left = (p[0] / a.w * 100) + '%'; o.el.style.top = (p[1] / a.h * 100) + '%';
+            var lp = L.pts[L.pts.length - 1];
+            if (!lp || Math.hypot(lp[0] - p[0], lp[1] - p[1]) > 4) {
+              L.pts.push(p);
+              if (L.pts.length > 800) L.pts.shift();
+              L.line.setAttribute('points', L.pts.map(function (z) { return z[0].toFixed(0) + ',' + z[1].toFixed(0); }).join(' '));
+            }
+          }, function (e) {
+            // not a Roborock (or HA too old): wander the drawn path instead, and try again in a minute
+            L.busy = false; L.failed = Date.now();
+            if (L.on) { L.on = false; o.el.classList.remove('live'); }
+            console.warn('robot position:', e && e.message);
+            updateThings();
+          });
+        });
+      }
+      ctx.every(function () { if (map) vacuumTick(); }, 1000);
+
       // washer and dryer: a tap asks, then turns the power switch on or off
       function switchPower(o) {
         var st = ctx.state(o.power);
@@ -496,6 +682,8 @@
       }
       function updateThings() {
         updateSun();
+        if (panel) panel.paint();
+        vacuumTick();
         doors.forEach(function (o) {
           var st = ctx.state(o.id), miss = U.missing(st), open = !miss && st.state === 'on';
           o.g.classList.toggle('open', open);
@@ -514,7 +702,7 @@
           if (o.drum) o.drum.classList.toggle('on', on);
           if (o.d.kind === 'vacuum') {
             o.el.classList.toggle('error', !miss && st.state === 'error');
-            if (on && !o.anim && o.el.animate) {
+            if (on && !o.anim && o.el.animate && !(o.live && (o.live.on || Date.now() - o.live.failed > 60000))) {
               o.anim = o.el.animate(o.path, { duration: 46000, iterations: Infinity, easing: 'linear' });
             } else if (!on && o.anim) { o.anim.cancel(); o.anim = null; }
           }
@@ -612,10 +800,14 @@
         });
         buildDoors(floor, art);
         buildDevices(floor, art);
+        buildShutters(floor, art);
         owl = full(null, 'mmap-owl');
         watch = { 'sun.sun': ['_sky'] };
         doors.concat(devices).concat(sunlit ? sunlit.wins : []).forEach(function (d) { if (d.id) (watch[d.id] = watch[d.id] || []).push('_things'); });
-        devices.forEach(function (d) { if (d.power) (watch[d.power] = watch[d.power] || []).push('_things'); });
+        devices.forEach(function (d) {
+          if (d.power) (watch[d.power] = watch[d.power] || []).push('_things');
+          if (d.live && d.live.src !== d.id) (watch[d.live.src] = watch[d.live.src] || []).push('_things');
+        });
         keys.forEach(function (k) {
           var c = R[k].cfg;
           [c.motion, c.temperature, c.humidity, c.smoke].concat(c.lights || []).forEach(function (id) {
@@ -901,7 +1093,7 @@
           fit();
           if (entered && Date.now() - lastInk > 4000) play();
         },
-        destroy: function () { devices.forEach(function (o) { if (o.anim) o.anim.cancel(); }); clearInk(); if (ro) ro.disconnect(); window.removeEventListener('resize', fit); }
+        destroy: function () { if (panel) panel.close(); devices.forEach(function (o) { if (o.anim) o.anim.cancel(); }); clearInk(); if (ro) ro.disconnect(); window.removeEventListener('resize', fit); }
       };
     }
   });

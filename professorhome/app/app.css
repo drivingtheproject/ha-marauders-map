@@ -652,3 +652,29 @@ html[data-theme="bluey"] .ph-admin { background: #f3f9ff; }
 .mmap-lampzone .z-glow { background: radial-gradient(ellipse at 50% 50%, rgba(255, 214, 90, .6), rgba(255, 190, 60, .2) 55%, transparent 78%); }
 .mmap-door .d-arrow { fill: none; stroke: #3a2213; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
 .mmap.is-night .mmap-door .d-arrow { stroke: #1a2238; }
+
+/* v3.8: shutter handles + controls, the robot's live position and its trail */
+.mmap-shutters { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.mmap-shutter { pointer-events: all; cursor: pointer; }
+.mmap-shutter .s-hit { fill: transparent; }
+.mmap-shutter .s-knob { fill: #f3dcb4; stroke: #3a2213; stroke-width: 2; opacity: .8; transition: opacity .2s; }
+.mmap-shutter .s-glyph { fill: #3a2213; opacity: .85; }
+.mmap-shutter:hover .s-knob, .mmap-shutter:active .s-knob { opacity: 1; }
+.mmap.is-night .mmap-shutter .s-knob { fill: #c9c2ae; }
+.mmap.inking .mmap-shutter { pointer-events: none; opacity: 0; }
+.mmap-shutterbox { min-width: 460px; }
+.mmap-shutterbox .sb-state { margin-bottom: 4px; }
+.mmap-shutterbox .sb-door { font-size: 16px; opacity: .75; margin: 0 0 10px; }
+.mmap-shutterbox .sb-bar { height: 14px; border: 2px solid #3a2213; border-radius: 8px; margin: 6px 0 18px; overflow: hidden;
+  background: repeating-linear-gradient(90deg, #6b4526 0 8px, #8a5a34 8px 10px); }
+.mmap-shutterbox .sb-bar i { display: block; height: 100%; background: #f6e7c4; transition: width .6s ease; }
+.mmap-shutterbox.moving .sb-bar i { background: #ffe39a; }
+.mmap-shutterbox .sb-buttons .ph-btn { min-width: 96px; font-size: 20px; }
+.mmap-vacuum.live { transition-property: left, top; transition-timing-function: linear; }
+.mmap-vtrail { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.mmap-vtrail polyline { fill: none; stroke: rgba(141, 42, 36, .38); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 2 9; }
+.ad-vacpt { display: grid; grid-template-columns: repeat(2, 1fr) auto repeat(2, 1fr) auto; gap: 8px; align-items: end; margin-bottom: 8px; }
+.ad-vacpt input { width: 100%; }
+.ad-pickmap { position: relative; max-width: 80vw; cursor: crosshair; }
+.ad-pickmap img { display: block; width: 100%; user-select: none; }
+.ad-pickmap .pin { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 3px solid #8d2a24; background: rgba(255, 220, 120, .7); pointer-events: none; }
