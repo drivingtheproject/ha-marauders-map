@@ -308,6 +308,14 @@
     // night screen, phone pings, quiet times
     cfg.settings.night = { on: true, from: '22:00', to: '06:30', look: 'clock', idleMin: 1, wakeMin: 2, dim: true, motion: ['binary_sensor.living_room_motion'] };
     cfg.settings.notify = { on: true, targets: ['mobile_app_sams_phone'], approvals: true, unlocks: true };
+    cfg.settings.rota = [
+      { id: 'ro1', name: 'Empty the dishwasher', icon: '🍽', points: 3, every: 'day', kids: [ids.riya, ids.kabir] },
+      { id: 'ro2', name: 'Feed the fish', icon: '🐠', points: 2, every: 'day', kids: [ids.riya, ids.kabir] },
+      { id: 'ro3', name: 'Take the recycling out', icon: '♻️', points: 5, every: 'week', kids: [ids.riya, ids.kabir] }
+    ];
+    var bagFor = {}; bagFor.every = ['Lunch box', 'Water bottle', 'Reading book']; bagFor['2'] = ['PE kit']; bagFor['5'] = ['Library book'];
+    var bagK = { every: ['Lunch box', 'Water bottle'], '3': ['Swimming kit'], '5': ['Show and tell toy'] };
+    cfg.settings.bag = {}; cfg.settings.bag[ids.riya] = bagFor; cfg.settings.bag[ids.kabir] = bagK;
     cfg.settings.quiet = [
       { id: 'q1', name: 'Bedtime', icon: '🌙', kind: 'lock', from: '19:30', to: '07:00', days: [], kids: [] },
       { id: 'q2', name: 'School', icon: '🏫', kind: 'lock', from: '08:30', to: '15:00', days: [1, 2, 3, 4, 5], kids: [] },
@@ -331,6 +339,11 @@
     });
     act.money = {}; act.money[ids.riya] = 3.5; act.money[ids.kabir] = 1;
     act.moneyLog = [{ member: ids.riya, delta: 2, why: 'swapped 20 points', by: 'Alex', at: Date.now() - 86400e3 }];
+    act.goals = {}; act.goals[ids.riya] = { name: 'Roller skates', icon: '🛼', cost: 12, kind: 'money', at: Date.now() };
+    act.goals[ids.kabir] = { name: 'Dino Lego', icon: '🦖', cost: 40, kind: 'points', at: Date.now() };
+    act.goalsDone = [{ member: ids.riya, name: 'Art set', icon: '🎨', cost: 5, kind: 'money', at: Date.now() - 20 * 864e5 }];
+    // last week's points, for the star of the week
+    [[ids.riya, 18, 8], [ids.kabir, 25, 9], [ids.riya, 6, 10]].forEach(function (x) { act.ledger.push({ at: Date.now() - x[2] * 864e5, member: x[0], delta: x[1], reason: 'Last week' }); });
     act.requests.push({ id: 'r1', member: ids.kabir, reward: cfg.rewards[0].id, name: cfg.rewards[0].name, cost: cfg.rewards[0].cost, at: Date.now() });
     D.addLog(act, { who: 'Riya', what: 'finished “Make your bed” +2' });
     D.addLog(act, { who: 'Kabir', what: 'asked for “' + cfg.rewards[0].name + '”' });

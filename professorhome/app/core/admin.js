@@ -347,7 +347,7 @@
     var isAdmin = D.canManage(me);   // every parent gets every page, settings included
     var tabs = [
       ['approvals', '✅ Approvals'], ['people', '👪 People'], ['tasks', '🧹 Tasks'],
-      ['rewards', '🎁 Rewards'], ['lists', '🛒 Lists'], ['bins', '🗑 Bins'], ['alerts', '🚨 Alerts'], ['night', '🌙 Night & bedtime'], ['phones', '📱 Phone pings'], ['photos', '🖼 Photos'], ['log', '📜 Log']
+      ['rewards', '🎁 Rewards'], ['rota', '🔄 Chore rota'], ['bag', '🎒 School bag'], ['lists', '🛒 Lists'], ['bins', '🗑 Bins'], ['alerts', '🚨 Alerts'], ['night', '🌙 Night & bedtime'], ['phones', '📱 Phone pings'], ['photos', '🖼 Photos'], ['log', '📜 Log']
     ];
     tabs = tabs.concat([['me', '🔐 PIN & theme']]);
     if (isAdmin) tabs = [['home', '🏡 Home'], ['connections', '🔌 Connections']].concat(tabs).concat([['pages', '🗂 Pages'], ['calendars', '📅 Calendars'], ['floors', '🏠 Floors'], ['spells', '🪄 Spells'], ['settings', '⚙️ Settings']]);
@@ -670,6 +670,71 @@
             targets: targets ? targets.value() : (n.targets || []), link: location.origin + location.pathname.replace(/admin\/?$/, '') } });
         });
       })));
+  };
+
+  // ── chore rota: jobs that take turns ──
+  A.tabs.rota = function (main, S) {
+    var ctx = S.ctx, st = ctx.store.config.settings || {};
+    main.appendChild(el('h2', null, '🔄 Chore rota'));
+    main.appendChild(el('p', 'ad-hint', 'Jobs that take turns between the kids you pick, every day or every week. The Chore rota card shows whose turn it is, and the kid ticks it off for the points.'));
+    var kids = F.members(ctx).filter(function (m) { return m.role === 'kid'; }).map(function (m) { return [m.id, m.name]; });
+    var rows = [], list = el('div');
+    main.appendChild(list);
+    function add(c) {
+      var it = { id: c.id || D.id(), icon: text(c.icon || '🧽', ''), name: text(c.name || '', 'e.g. Empty the dishwasher'), points: num(c.points == null ? 3 : c.points, 0),
+        every: select([['day', 'Every day'], ['week', 'Every week']], c.every || 'day'), kids: picks(kids, c.kids || kids.map(function (k) { return k[0]; })) };
+      it.icon.className = 'ad-small'; it.points.className = 'ad-small ad-pts';
+      var box = el('div', 'ad-box');
+      box.appendChild(row(it.icon, it.name, field('Points', it.points), field('Turns', it.every), btn('✕', 'ghost small', function () { box.remove(); rows.splice(rows.indexOf(it), 1); })));
+      box.appendChild(field('Takes turns between', it.kids));
+      rows.push(it); list.appendChild(box);
+    }
+    (st.rota || []).forEach(add);
+    main.appendChild(row(
+      btn('+ Add a job', 'ghost small', function () { add({}); }),
+      btn('Save rota', '', function () {
+        S.save('changed the chore rota', function (c) {
+          c.settings = Object.assign({}, c.settings, { rota: rows.filter(function (i) { return i.name.value.trim() && i.kids.value().length; }).map(function (i) {
+            return { id: i.id, icon: i.icon.value.trim() || '🧽', name: i.name.value.trim(), points: Math.max(0, +i.points.value || 0), every: i.every.value, kids: i.kids.value() };
+          }) });
+        });
+      })));
+  };
+
+  // ── school bag: what each kid packs, by weekday ──
+  A.tabs.bag = function (main, S) {
+    var ctx = S.ctx, bag = (ctx.store.config.settings || {}).bag || {};
+    main.appendChild(el('h2', null, '🎒 School bag'));
+    main.appendChild(el('p', 'ad-hint', 'One thing per line. “Every school day” is packed Monday to Friday; add extras on the days they’re needed. From the afternoon the School bag card shows tomorrow’s bag.'));
+    var kids = F.members(ctx).filter(function (m) { return m.role === 'kid'; });
+    if (!kids.length) main.appendChild(el('p', 'ph-muted', 'Add kids in People first.'));
+    var DAYS5 = [['every', 'Every school day'], ['1', 'Monday'], ['2', 'Tuesday'], ['3', 'Wednesday'], ['4', 'Thursday'], ['5', 'Friday'], ['6', 'Saturday'], ['0', 'Sunday']];
+    var areas = {};
+    kids.forEach(function (m) {
+      var b = bag[m.id] || {}, box = el('div', 'ad-box');
+      box.appendChild(el('h3', null, m.name));
+      var grid = el('div', 'ad-baggrid');
+      areas[m.id] = {};
+      DAYS5.forEach(function (d) {
+        var t = el('textarea', 'ad-bag'); t.rows = d[0] === 'every' ? 3 : 2; t.value = (b[d[0]] || []).join('\n');
+        t.placeholder = d[0] === 'every' ? 'Lunch box\nWater bottle\nReading book' : d[0] === '6' || d[0] === '0' ? '' : 'e.g. PE kit';
+        areas[m.id][d[0]] = t;
+        grid.appendChild(field(d[1], t));
+      });
+      box.appendChild(grid);
+      main.appendChild(box);
+    });
+    main.appendChild(row(btn('Save bags', '', function () {
+      S.save('changed the school bags', function (c) {
+        var out = {};
+        Object.keys(areas).forEach(function (id) {
+          var o = {};
+          Object.keys(areas[id]).forEach(function (k) { var l = areas[id][k].value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); if (l.length) o[k] = l; });
+          if (Object.keys(o).length) out[id] = o;
+        });
+        c.settings = Object.assign({}, c.settings, { bag: out });
+      });
+    })));
   };
 
   // ── people ───────────────────────────────────────────────────────────────
@@ -1026,7 +1091,8 @@
     ['reading', 'Reading & homework'], ['allowance', 'Pocket money'], ['games', 'Game zone'],
     ['meals', 'Meal planner'], ['routine', 'Morning & bedtime routine'], ['bins', 'Bin day'], ['presence', 'Who’s home'], ['riddle', 'Riddle of the day'],
     ['leaving', 'Leaving home check'], ['energy', 'Energy today'],
-    ['messages', 'Message board'], ['countdown', 'Birthdays & countdowns'], ['outfit', 'Weather & what to wear'], ['photoday', 'Photo of the day']];
+    ['messages', 'Message board'], ['countdown', 'Birthdays & countdowns'], ['outfit', 'Weather & what to wear'], ['photoday', 'Photo of the day'],
+    ['goals', 'Savings goals'], ['rota', 'Chore rota'], ['schoolbag', 'School bag']];
 
   // ── floors ───────────────────────────────────────────────────────────────
   A.tabs.floors = function (main, S) {
