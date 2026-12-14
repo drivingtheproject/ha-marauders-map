@@ -34,6 +34,8 @@ const MAX_JSON = 8 * 1024 * 1024;
 const GOOGLE_REDIRECT = 'http://127.0.0.1:53682/';
 const GOOGLE_TOKEN = process.env.GOOGLE_TOKEN_URL || 'https://oauth2.googleapis.com/token';      // overridable for tests
 const GEOCODE = process.env.GEOCODE_URL || 'https://geocoding-api.open-meteo.com/v1/search';
+const WEATHER = process.env.WEATHER_URL || 'https://api.open-meteo.com/v1/forecast';
+let weatherCache = { key: '', at: 0, data: null };
 const GOOGLE_API = process.env.GOOGLE_API_URL || 'https://www.googleapis.com/calendar/v3';
 const GOOGLE_SCOPES = 'https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events';
 
@@ -107,7 +109,7 @@ async function readJSONBody(req) {
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp', '.gif': 'image/gif', '.ico': 'image/x-icon', '.yaml': 'text/plain; charset=utf-8', '.woff2': 'font/woff2'
+  '.webp': 'image/webp', '.gif': 'image/gif', '.ico': 'image/x-icon', '.webm': 'audio/webm', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.yaml': 'text/plain; charset=utf-8', '.woff2': 'font/woff2'
 };
 function serveFile(req, res, root, rel, cache) {
   const file = path.join(root, rel);
@@ -147,10 +149,11 @@ function listPhotos() {
     return { name: n, url: '/photos/' + encodeURIComponent(n), at: st.mtimeMs, size: st.size };
   }).sort((a, b) => b.at - a.at);
 }
-function freeName(name, dir) {
+function freeName(name, dir, want) {
   dir = dir || PHOTOS;
   let base = path.basename(name).replace(/[^\w .()-]+/g, '_').slice(0, 100) || 'photo.jpg';
-  if (!PHOTO_RE.test(base)) base = base.replace(/\.[^.]*$/, '') + '.jpg';
+  if (want) base = base.replace(/\.[^.]*$/, '') + want;             // the type the file really is
+  else if (!PHOTO_RE.test(base)) base = base.replace(/\.[^.]*$/, '') + '.jpg';
   const ext = path.extname(base), stem = base.slice(0, -ext.length);
   let n = base, i = 1;
   while (fs.existsSync(path.join(dir, n))) n = stem + '-' + (i++) + ext;
@@ -380,9 +383,11 @@ async function route(req, res) {
   }
   if (p === '/api/uploads' && m === 'POST') {
     const type = (req.headers['content-type'] || '').toLowerCase();
-    if (!/^image\/(jpeg|png|webp|gif|svg\+xml)/.test(type)) return fail(res, 415, 'pictures only');
+    if (!/^(image\/(jpeg|png|webp|gif|svg\+xml)|audio\/(webm|ogg|mp4|mpeg))/.test(type)) return fail(res, 415, 'pictures or voice notes only');
     const body = await readBody(req, MAX_PHOTO);
-    const name = freeName(u.searchParams.get('name') || 'picture.jpg', UPLOADS);
+    const EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif', 'image/svg+xml': '.svg',
+      'audio/webm': '.webm', 'audio/ogg': '.ogg', 'audio/mp4': '.m4a', 'audio/mpeg': '.mp3' };
+    const name = freeName(u.searchParams.get('name') || 'picture.jpg', UPLOADS, EXT[type.split(';')[0].trim()] || '.jpg');
     fs.writeFileSync(path.join(UPLOADS, name), body);
     return send(res, 200, { name: name, url: '/uploads/' + encodeURIComponent(name) });
   }
@@ -410,6 +415,24 @@ async function route(req, res) {
         lat: x.latitude, lon: x.longitude, timezone: x.timezone || ''
       })));
     } catch (e) { return fail(res, 502, 'Could not search places right now'); }
+  }
+  if (p === '/api/weather' && m === 'GET') {
+    // today's and tomorrow's weather for the house (Open-Meteo, free, no key), kept for 20 minutes
+    const conf = store.docs.config && store.docs.config.value, place = (conf && conf.house && conf.house.place) || {};
+    const lat = +(u.searchParams.get('lat') || place.lat), lon = +(u.searchParams.get('lon') || place.lon);
+    if (!isFinite(lat) || !isFinite(lon) || (!lat && !lon)) return fail(res, 409, 'Set the home’s place in 🔑 → Home first');
+    const key = lat.toFixed(2) + ',' + lon.toFixed(2);
+    if (weatherCache.key === key && Date.now() - weatherCache.at < 20 * 60000) return send(res, 200, weatherCache.data);
+    try {
+      const r = await fetch(WEATHER + '?latitude=' + lat + '&longitude=' + lon + '&timezone=auto&forecast_days=2' +
+        '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m' +
+        '&hourly=temperature_2m,precipitation_probability,weather_code' +
+        '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,weather_code,sunrise,sunset');
+      if (!r.ok) throw new Error('weather ' + r.status);
+      const data = await r.json();
+      weatherCache = { key, at: Date.now(), data };
+      return send(res, 200, data);
+    } catch (e) { return fail(res, 502, 'Could not get the weather right now'); }
   }
   if (p.startsWith('/api/')) return fail(res, 404, 'not found');
 

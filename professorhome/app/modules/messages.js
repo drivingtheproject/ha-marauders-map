@@ -1,0 +1,132 @@
+/* Message board: short notes on the wall, like "Back at 6, dinner in the fridge". Typed, or spoken as a
+ * voice note from any screen with a microphone (a phone or tablet; the frame itself has none, so it only plays
+ * them). Notes are kept in the lists document (lists.notes) and voice files on the app server.
+ * Options: title, days (notes older than this are hidden, 7). */
+(function () {
+  'use strict';
+  var U = PH.util, D = PH.data;
+  var COLORS = ['#fff3a8', '#ffd6e0', '#c9f2d0', '#cfe6ff', '#ffe0b8'];
+
+  function notes(ctx) { return ((ctx.store.lists || {}).notes) || []; }
+  function who(ctx) { return ctx.me ? (ctx.me.nick || ctx.me.name) : 'Someone'; }
+  function canRecord() { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder); }
+  function ago(t) {
+    var m = Math.round((Date.now() - t) / 60000);
+    return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago';
+  }
+
+  PH.register('messages', {
+    label: 'Message board',
+    options: [
+      { key: 'title', label: 'Title', type: 'text' },
+      { key: 'days', label: 'Hide notes older than (days)', type: 'number' }
+    ],
+    create: function (el, cfg, ctx) {
+      el.classList.add('ph-messages');
+      var playing = null;
+      function draw() {
+        el.textContent = '';
+        var head = U.el('div', 'ms-head');
+        head.appendChild(U.el('h2', 'ph-title', cfg.title || '📌 Messages'));
+        var write = U.el('button', 'ph-btn small', '✏️ Note');
+        write.onclick = function () { typeNote(); };
+        head.appendChild(write);
+        var talk = U.el('button', 'ph-btn small ghost', '🎙 Voice');
+        talk.onclick = function () { canRecord() ? record() : ctx.toast('This screen has no microphone. Use a phone or tablet to leave a voice note.'); };
+        head.appendChild(talk);
+        el.appendChild(head);
+        var keep = (+cfg.days || 7) * 86400000;
+        var list = notes(ctx).filter(function (n) { return Date.now() - n.at < keep; }).sort(function (a, b) { return b.at - a.at; });
+        var board = U.el('div', 'ms-board ph-scroll');
+        if (!list.length) board.appendChild(U.el('p', 'ph-muted', 'No messages. Leave one for the family!'));
+        list.forEach(function (n, i) {
+          var c = U.el('div', 'ms-note');
+          c.style.background = n.color || COLORS[i % COLORS.length];
+          c.style.setProperty('--tilt', ((i % 3) - 1) * 1.2 + 'deg');
+          if (n.text) c.appendChild(U.el('p', 'ms-text', n.text));
+          if (n.audio) {
+            var b = U.el('button', 'ph-btn small ms-play', '▶ Play' + (n.secs ? ' (' + n.secs + ' s)' : ''));
+            b.onclick = function () { play(n, b); };
+            c.appendChild(b);
+          }
+          var foot = U.el('div', 'ms-foot');
+          foot.appendChild(U.el('span', null, '— ' + (n.by || '?') + ', ' + ago(n.at)));
+          var x = U.el('button', 'ms-x', '✕');
+          x.title = 'Take it down';
+          x.onclick = function () { ctx.store.edit('lists', function (l) { l.notes = (l.notes || []).filter(function (y) { return y.id !== n.id; }); }, { who: who(ctx), what: 'took down a message' }); };
+          foot.appendChild(x);
+          c.appendChild(foot);
+          board.appendChild(c);
+        });
+        el.appendChild(board);
+      }
+      function save(note) {
+        note.id = D.id(); note.by = who(ctx); note.at = Date.now();
+        note.color = COLORS[Math.floor(Math.random() * COLORS.length)];
+        return ctx.store.edit('lists', function (l) {
+          l.notes = (l.notes || []).filter(function (n) { return Date.now() - n.at < 30 * 86400000; });
+          l.notes.push(note);
+        }, { who: note.by, what: note.audio ? 'left a voice note' : 'left a note: ' + note.text.slice(0, 40) });
+      }
+      function typeNote() {
+        var back = U.el('div', 'ph-modal-back'), box = U.el('div', 'ph-modal parchment rm-form');
+        box.appendChild(U.el('h2', null, 'A note for the family'));
+        var t = U.el('textarea', 'ms-input'); t.rows = 3; t.maxLength = 200; t.placeholder = 'e.g. Back at 6, dinner is in the fridge';
+        box.appendChild(t);
+        var quick = U.el('div', 'ms-quick');
+        ['Back soon!', 'Dinner is in the fridge', 'Love you ❤️', 'Don’t forget your PE kit', 'Gone to the shops'].forEach(function (q) {
+          var b = U.el('button', 'ph-btn small ghost', q); b.onclick = function () { t.value = q; }; quick.appendChild(b);
+        });
+        box.appendChild(quick);
+        var r = U.el('div', 'ph-modal-buttons'), go = U.el('button', 'ph-btn', 'Pin it up'), no = U.el('button', 'ph-btn ghost', 'Cancel');
+        r.appendChild(go); r.appendChild(no); box.appendChild(r);
+        back.appendChild(box); document.body.appendChild(back);
+        no.onclick = function () { back.remove(); };
+        go.onclick = function () { var v = t.value.trim(); if (!v) return; save({ text: v }); back.remove(); };
+        setTimeout(function () { t.focus(); }, 50);
+      }
+      function record() {
+        var back = U.el('div', 'ph-modal-back'), box = U.el('div', 'ph-modal parchment ms-rec');
+        box.appendChild(U.el('h2', null, '🎙 Voice note'));
+        var status = U.el('p', 'ms-recstatus', 'Getting the microphone…');
+        box.appendChild(status);
+        var r = U.el('div', 'ph-modal-buttons'), stop = U.el('button', 'ph-btn', '■ Stop and pin it up'), no = U.el('button', 'ph-btn ghost', 'Cancel');
+        stop.disabled = true;
+        r.appendChild(stop); r.appendChild(no); box.appendChild(r);
+        back.appendChild(box); document.body.appendChild(back);
+        var rec = null, stream = null, chunks = [], started = 0, tick = null, cancelled = false;
+        function end() { clearInterval(tick); if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); back.remove(); }
+        no.onclick = function () { cancelled = true; if (rec && rec.state !== 'inactive') rec.stop(); end(); };
+        navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) {
+          stream = s; rec = new MediaRecorder(s);
+          rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+          rec.onstop = function () {
+            if (cancelled) return;
+            var secs = Math.round((Date.now() - started) / 1000), blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+            end();
+            ctx.toast('Pinning it up…');
+            ctx.server.uploadVoice(blob).then(function (r2) { save({ text: '', audio: r2.url, secs: secs }); }, function (e) { ctx.toast('Could not save the voice note: ' + e.message); });
+          };
+          rec.start(); started = Date.now(); stop.disabled = false;
+          tick = setInterval(function () {
+            var s2 = Math.round((Date.now() - started) / 1000);
+            status.textContent = '● Recording… ' + s2 + ' s';
+            if (s2 >= 60) rec.stop();
+          }, 250);
+          stop.onclick = function () { if (rec.state !== 'inactive') rec.stop(); };
+        }, function () { status.textContent = 'No microphone here (or it was not allowed).'; });
+      }
+      function play(n, b) {
+        if (playing) { playing.pause(); playing = null; }
+        var a = new Audio(n.audio);
+        playing = a; b.textContent = '♪ Playing…';
+        a.onended = a.onerror = function () { b.textContent = '▶ Play' + (n.secs ? ' (' + n.secs + ' s)' : ''); };
+        a.play().catch(function () { ctx.toast('Could not play it'); });
+      }
+      draw();
+      var off = ctx.onData(function (k) { if (k === 'lists') draw(); });
+      ctx.every(draw, 5 * 60000);
+      return { destroy: function () { off(); if (playing) playing.pause(); } };
+    }
+  });
+})();

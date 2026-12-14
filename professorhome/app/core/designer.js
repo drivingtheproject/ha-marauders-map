@@ -27,7 +27,11 @@
     presence: ['🏠', 'Who’s home, and how long until the others are'],
     riddle: ['🧩', 'A riddle a day (and more for the ones who solve it)'],
     leaving: ['👋', 'Leaving home: what’s still open or on, and All off'],
-    energy: ['⚡', 'Power now, solar, today’s use and cost']
+    energy: ['⚡', 'Power now, solar, today’s use and cost'],
+    messages: ['📌', 'Notes and voice messages for the family'],
+    countdown: ['⏳', 'Birthdays and days until holidays'],
+    outfit: ['🌤', 'Today’s weather and what to wear'],
+    photoday: ['📅', 'Photo of the day, with “on this day” memories']
   };
   var ICONS = ['🏠', '⭐', '📅', '📜', '🗺', '🎨', '🍳', '🧹', '🎁', '🖼', '🎮', '📚', '🌙', '☀️', '🦄', '🦖', '⚽', '🎵', '🌱', '✨'];
 
@@ -134,7 +138,7 @@
           p.modules = p.modules || [];
           var m = { type: t, area: area };
           if (t === 'todo') m.list = 'todo';
-          if (['calendar', 'todo', 'photos', 'drawing', 'tasks', 'rewards', 'reminders', 'marauders-map', 'reading', 'allowance', 'games', 'meals', 'routine'].indexOf(t) >= 0) m.grow = true;
+          if (['calendar', 'todo', 'photos', 'drawing', 'tasks', 'rewards', 'reminders', 'marauders-map', 'reading', 'allowance', 'games', 'meals', 'routine', 'messages', 'photoday'].indexOf(t) >= 0) m.grow = true;
           p.modules.push(m);
           changed();
         });

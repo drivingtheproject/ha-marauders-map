@@ -264,7 +264,7 @@
     cfg.members = [
       { id: ids.alex, name: 'Alex', role: 'admin', person: 'person.alex', pin: D.hashPin('1234'), color: '#8d2a24', calendars: ['g:alex'] },
       { id: ids.sam, name: 'Sam', role: 'parent', person: 'person.sam', eta: 'sensor.sam_travel_time', pin: D.hashPin('1234'), color: '#1f4a7a', calendars: ['g:sam'] },
-      { id: ids.riya, name: 'Riya', nick: 'Riri', role: 'kid', person: 'person.riya', color: '#2f6b2a', emoji: '🦄' },
+      { id: ids.riya, name: 'Riya', nick: 'Riri', role: 'kid', person: 'person.riya', birthday: (function () { var d = new Date(); d.setDate(d.getDate() + 3); d.setFullYear(d.getFullYear() - 9); return D.dayKey(d); })(), color: '#2f6b2a', emoji: '🦄' },
       { id: ids.kabir, name: 'Kabir', role: 'kid', person: 'person.kabir', color: '#8a5a12', emoji: '🦖' }
     ];
     function t(id, title, icon, pts, who, part, extra) { return Object.assign({ id: id, title: title, icon: icon, points: pts, assignees: who, part: part, repeat: { type: 'daily' } }, extra); }
@@ -327,6 +327,10 @@
     D.addLog(act, { who: 'Riya', what: 'finished “Make your bed” +2' });
     D.addLog(act, { who: 'Kabir', what: 'asked for “' + cfg.rewards[0].name + '”' });
     var lists = D.emptyLists(), n = 0;
+    var hol = new Date(); hol.setDate(hol.getDate() + 12);
+    lists.countdowns = [{ id: 'cd1', name: 'Holiday in Spain', icon: '✈️', date: D.dayKey(hol) }, { id: 'cd2', name: 'Christmas', icon: '🎄', date: new Date().getFullYear() + '-12-25', yearly: true }];
+    lists.notes = [{ id: 'n1', text: 'Back at 6. Dinner is in the fridge!', by: 'Alex', at: Date.now() - 2 * 3600e3, color: '#fff3a8' },
+      { id: 'n2', text: 'Don’t forget your PE kit tomorrow 👟', by: 'Sam', at: Date.now() - 26 * 3600e3, color: '#cfe6ff' }];
     lists.meals = { recipes: [
       { id: 'mr1', name: 'Spaghetti bolognese', icon: '🍝', items: ['Spaghetti', 'Mince', 'Tomatoes', 'Onion', 'Garlic'] },
       { id: 'mr2', name: 'Paneer tikka', icon: '🍢', items: ['Paneer', 'Peppers', 'Yoghurt', 'Tikka paste'] },
@@ -422,6 +426,24 @@
     },
     stream: function (h) { var self = this; this._h = h; setTimeout(function () { self._setStatus('connected'); }, 50); return { close: function () {} }; },
     photos: function () { var p = this.photos_; return this._later(function () { return p.slice(); }); },
+    // a made-up forecast in Open-Meteo's shape: mild, rain in the afternoon
+    weather: function () {
+      return this._later(function () {
+        var now = new Date(), t0 = new Date(now); t0.setHours(0, 0, 0, 0);
+        var times = [], temp = [], rain = [], code = [];
+        for (var h = 0; h < 48; h++) {
+          var d = new Date(+t0 + h * 3600000), hr = h % 24;
+          times.push(d.toISOString().slice(0, 16)); temp.push(+(7 + 5 * Math.sin((hr - 9) / 24 * Math.PI * 2)).toFixed(1));
+          rain.push(hr >= 15 && hr <= 18 ? 70 : 10); code.push(hr >= 15 && hr <= 18 ? 61 : 3);
+        }
+        return { current: { temperature_2m: 9.2, apparent_temperature: 6.8, weather_code: 3, wind_speed_10m: 18 },
+          hourly: { time: times, temperature_2m: temp, precipitation_probability: rain, weather_code: code },
+          daily: { time: [times[0].slice(0, 10), times[24].slice(0, 10)], temperature_2m_max: [12, 10], temperature_2m_min: [3, 2], precipitation_probability_max: [70, 20], uv_index_max: [2, 1], weather_code: [61, 3] } };
+      });
+    },
+    uploadVoice: function (blob) {
+      return new Promise(function (res) { var r = new FileReader(); r.onload = function () { res({ url: r.result }); }; r.readAsDataURL(blob); });
+    },
     uploadPhoto: function (blob, name) {
       var self = this;
       return new Promise(function (res) {
@@ -462,7 +484,8 @@
       }, 150);
     },
     outlook: function (what) { return this._later(function () { if (what === 'status') return { configured: false, signedIn: false }; throw new Error('Outlook is not in the demo'); }); },
-    immich: function (what) { return this._later(function () { if (what === 'status') return { configured: false }; if (what === 'photos') return []; throw new Error('Immich is not in the demo'); }); },
+    immich: function (what) { var self = this; return this._later(function () { if (what === 'status') return { configured: false }; if (what === 'photos') return [];
+      if (what === 'onthisday') return self.photos_.slice(0, 3).map(function (p, i) { return { url: p.url, title: p.name, year: new Date().getFullYear() - (i + 2) }; }); throw new Error('Immich is not in the demo'); }); },
     geocode: function (q) { return this._later(function () { return [{ name: 'Leeds', region: 'England', country: 'United Kingdom', countryCode: 'GB', lat: 53.8, lon: -1.55, timezone: 'Europe/London' }, { name: 'Pune', region: 'Maharashtra', country: 'India', countryCode: 'IN', lat: 18.52, lon: 73.86, timezone: 'Asia/Kolkata' }].filter(function (x) { return x.name.toLowerCase().indexOf(q.toLowerCase().slice(0, 2)) === 0; }); }); },
     hass: function (what) { return this._later(function () { if (what === 'status') return { url: 'http://demo-home-assistant:8123', shared: false }; throw new Error('Home Assistant is pretend in the demo'); }); },
     hassToken: function () { return Promise.reject(new Error('Not in the demo')); }

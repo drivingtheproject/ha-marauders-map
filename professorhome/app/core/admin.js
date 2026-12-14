@@ -603,6 +603,7 @@
         btn('Remove picture', 'ghost small', function () { photo = ''; paintFace(); }));
       var person = select([['', '— not linked —']].concat(entities(ctx, ['person'])), m.person || '');
       var eta = entitySelect(ctx, ['sensor'], m.eta || '');
+      var bday = text(m.birthday || '', ''); bday.type = 'date';
       var cals = picks(calChoices(ctx), m.calendars || []);
       var colors = el('div', 'ad-swatches'), color = m.color;
       F.COLORS.forEach(function (c) {
@@ -622,6 +623,7 @@
       emoji.onchange = paintFace;
       paintFace();
       main.appendChild(field('Home Assistant person (optional)', person, 'With the Home Assistant module: shows home or away, and their HA picture.'));
+      main.appendChild(field('Birthday (optional)', bday, 'For the Birthdays & countdowns card: “Riri turns 9 in 3 sleeps”.'));
       main.appendChild(field('Travel time home (optional)', eta, 'A Home Assistant sensor with minutes to home, like Waze travel time or Google travel time. Shows “Home in 12 min” when they are away.'));
       main.appendChild(field('Their calendars', cals, 'Events in these show in their colour, and \u201C+ Event\u201D for them goes there. A kid sees every calendar but adds, changes and deletes events only in these.'));
       main.appendChild(field('PIN', pin, 'Grown-ups need a PIN to open these pages. A kid’s PIN is asked only if “kids use PINs” is on in Settings.'));
@@ -671,7 +673,7 @@
           S.save((isNew ? 'added ' : 'changed ') + nm + ' (' + role.value + ')', function (c) {
             c.members = c.members || [];
             var rec = { id: m.id, name: nm, nick: nick.value.trim() || undefined, role: role.value, color: color, emoji: emoji.value || undefined, icon: emoji.icon || undefined,
-              picture: photo || undefined, person: person.value || undefined, eta: eta.value.trim() || undefined,
+              picture: photo || undefined, person: person.value || undefined, eta: eta.value.trim() || undefined, birthday: bday.value || undefined,
               calendars: cals.value().length ? cals.value() : undefined,
               screenMinutes: lim.value === '' ? undefined : +lim.value, lockHours: lockH.value === '' ? undefined : +lockH.value,
               dailyMinutes: dayLim.value === '' ? undefined : +dayLim.value,
@@ -906,7 +908,8 @@
     ['tasks', 'Tasks for today'], ['rewards', 'Rewards shop'], ['todo', 'To-do / shopping list'], ['photos', 'Photo album'], ['drawing', 'Drawing pad'], ['reminders', 'Reminders & timers'],
     ['reading', 'Reading & homework'], ['allowance', 'Pocket money'], ['games', 'Game zone'],
     ['meals', 'Meal planner'], ['routine', 'Morning & bedtime routine'], ['bins', 'Bin day'], ['presence', 'Who’s home'], ['riddle', 'Riddle of the day'],
-    ['leaving', 'Leaving home check'], ['energy', 'Energy today']];
+    ['leaving', 'Leaving home check'], ['energy', 'Energy today'],
+    ['messages', 'Message board'], ['countdown', 'Birthdays & countdowns'], ['outfit', 'Weather & what to wear'], ['photoday', 'Photo of the day']];
 
   // ── floors ───────────────────────────────────────────────────────────────
   A.tabs.floors = function (main, S) {

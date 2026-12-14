@@ -5,6 +5,7 @@ module.exports = function (h) {
   const { secrets, saveSecrets, readJSONBody, send, fail, setting } = h;
   function s() { return (secrets().immich = secrets().immich || {}); }
   let cache = { key: '', at: 0, list: [] };
+  let otd = { day: '', list: [] };
 
   async function api(p) {
     const c = s();
@@ -48,6 +49,25 @@ module.exports = function (h) {
         cache = { key, at: Date.now(), list: out };
       }
       return send(res, 200, cache.list);
+    }
+    // "on this day": photos taken on today's date in earlier years (kept for the day)
+    if (rest === 'onthisday' && m === 'GET') {
+      if (!s().url || !s().apiKey) return send(res, 200, []);
+      const now = new Date(), day = now.toISOString().slice(0, 10);
+      if (otd.day === day) return send(res, 200, otd.list);
+      const out = [];
+      for (let y = 1; y <= 15; y++) {
+        const a = new Date(now.getFullYear() - y, now.getMonth(), now.getDate()), b = new Date(a.getTime() + 86400000);
+        try {
+          const r = await fetch(s().url + '/api/search/metadata', { method: 'POST', headers: { 'x-api-key': s().apiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ takenAfter: a.toISOString(), takenBefore: b.toISOString(), type: 'IMAGE', size: 12 }) });
+          if (!r.ok) continue;
+          const j = await r.json();
+          ((j.assets && j.assets.items) || []).forEach(x => out.push({ url: '/api/immich/img/' + x.id, title: x.originalFileName || '', year: a.getFullYear(), at: x.fileCreatedAt || x.localDateTime || '' }));
+        } catch (e) { /* that year: nothing */ }
+      }
+      otd = { day, list: out };
+      return send(res, 200, out);
     }
     const im = rest.match(/^img\/([\w-]{8,64})$/);
     if (im && m === 'GET') {
