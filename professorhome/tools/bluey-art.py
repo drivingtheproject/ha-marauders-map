@@ -227,8 +227,8 @@ def make(key, spec):
     for (a, b, c2, e) in spec.get('windows', []):
         d.rounded_rectangle((a, b, c2, e), radius=3, fill=(176, 226, 246), outline=WALL_EDGE, width=3)
 
-    # the title: a rounded coral badge
-    if FONT:
+    # the title: a rounded coral badge (off: the floor buttons above the map already name the floor)
+    if FONT and spec.get('badge'):
         bx0, by0, bx1, by1 = spec['banner']
         d.rounded_rectangle((bx0 + 4, by0 + 8, bx1 + 4, by1 + 8), radius=(by1 - by0) // 2, fill=(196, 104, 80))
         d.rounded_rectangle((bx0, by0, bx1, by1), radius=(by1 - by0) // 2, fill=(242, 139, 110), outline=(255, 250, 235), width=6)

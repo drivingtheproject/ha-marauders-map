@@ -69,7 +69,7 @@ when off, dashed with a ? when Home Assistant can't reach the light.
 example *Lumos* (lights on) or *Nox* (all off). Casting shows the spell's name with a golden ring and rising stars,
 sends HA the event `professorhome_spell` and goes in the log.
 
-Pages are listed in a **side menu** on the left: wide (icons and names) or compact (icons only), switched with « on each screen.
+Pages are listed in a slim **side menu** on the left, like a phone app's: each button is an icon with its name underneath.
 
 - **Page designer.** Tap **✎ Design pages** in the side menu (grown-ups, PIN). The page you are on gets tools:
   **＋ Add here** in each box opens a picker of modules, and each module has ⚙ (its settings), ↑ ↓ (order),

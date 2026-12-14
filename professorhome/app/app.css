@@ -260,7 +260,9 @@ button { font-family: inherit; }
 /* map floors (generic rooms drawn in CSS) */
 .ph-marauders-map { flex-direction: column; position: relative; }
 .mmap-stage { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
-.mmap-floors { position: absolute; top: 10px; right: 12px; display: flex; gap: 6px; z-index: 3; }
+.mmap-bar { width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 8px 12px 4px; z-index: 3; }
+.mmap-bar:has(.mmap-spells[style*="none"]):has(.mmap-floors:empty) { display: none; }
+.mmap-floors { display: flex; gap: 6px; margin-left: auto; flex-shrink: 0; }
 .mmap-tab { position: relative; font: inherit; font-style: italic; font-size: 17px; padding: 7px 16px; border-radius: 18px; border: 1px solid var(--parch-edge); background: rgba(var(--parch-rgb), .92); color: var(--ink); cursor: pointer; box-shadow: 0 2px 6px rgba(0, 0, 0, .3); }
 .mmap-tab.on { background: var(--wax); color: var(--on-wax); border-color: #4a0f0c; }
 .mmap-tab.moving::after { content: ''; position: absolute; top: -3px; right: -3px; width: 12px; height: 12px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 8px var(--gold); animation: twinkle 1s ease-in-out infinite alternate; }
@@ -505,16 +507,24 @@ html[data-theme="bluey"] .ph-admin { background: #f3f9ff; }
 .ph-drawer button.ph-dbtn.active { background: var(--drawer-on); color: var(--drawer-on-ink); box-shadow: 0 4px 14px rgba(0, 0, 0, .25); }
 .ph-drawer-foot { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid rgba(var(--edge-rgb), .3); padding-top: 8px; }
 .ph-drawer .ph-dbtn.has-pending .ph-dicon { animation: nudge 2.4s ease-in-out infinite; }
-.ph-drawer.compact { width: 84px; }
-.ph-drawer.compact .ph-dlabel, .ph-drawer.compact .ph-house-name { display: none; }
-.ph-drawer.compact .ph-house { padding: 4px 6px 14px; justify-content: center; }
-.ph-drawer.compact button.ph-dbtn { justify-content: center; padding: 8px 0; position: relative; }
-.ph-drawer.compact .ph-dbadge { position: absolute; top: 2px; right: 2px; margin: 0; min-width: 22px; height: 22px; font-size: 13px; }
 .ph-mockpanel { left: auto; right: 12px; bottom: 10px; }
 .ph-toast { bottom: 30px; }
-@media (max-width: 760px) { .ph-drawer { width: 84px; } .ph-drawer .ph-dlabel, .ph-drawer .ph-house-name { display: none; } .ph-drawer button.ph-dbtn { justify-content: center; padding: 8px 0; } }
 .ph-house-name { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .ph-house-motto { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 13px; line-height: 1.25; opacity: .75; white-space: normal; overflow: hidden; margin-top: 2px; }
+
+/* the drawer is a slim rail: icon on top, name underneath (like a phone app's navigation) */
+.ph-drawer { width: 112px; padding: 14px 8px 10px; gap: 4px; }
+.ph-drawer .ph-house { justify-content: center; padding: 2px 0 12px; }
+.ph-drawer .ph-house-name { display: none; }
+.ph-drawer button.ph-dbtn { position: relative; flex-direction: column; justify-content: center; gap: 4px; min-height: 76px; padding: 8px 4px;
+  font-size: 14px; line-height: 1.15; text-align: center; white-space: normal; }
+.ph-drawer .ph-dbtn .ph-dicon { flex: 0 0 auto; width: 44px; height: 44px; line-height: 44px; font-size: 26px; border-radius: 14px; }
+.ph-drawer .ph-dbtn .ph-dlabel { max-width: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+.ph-drawer .ph-dbtn .ph-dbadge { position: absolute; top: 4px; right: 10px; margin: 0; min-width: 22px; height: 22px; font-size: 13px; padding: 0 5px; }
+.ph-drawer button.ph-profile { min-height: 84px; }
+.ph-drawer .ph-profile .ph-dlabel b { font-size: 15px; }
+.ph-drawer .ph-profile .ph-dlabel small { font-size: 11px; }
+.ph-drawer .ph-navpage.limited .ph-dlabel::after { content: ' 🔒'; font-size: 11px; }
 
 /* ═════════ profiles ═════════ */
 .ph-drawer button.ph-profile { flex: 0 0 auto; min-height: 62px; margin-bottom: 6px; background: rgba(var(--parch-rgb), .1); }
@@ -590,8 +600,8 @@ html[data-theme="bluey"] .ph-admin { background: #f3f9ff; }
 
 .mmap-candle { padding: .35em; box-sizing: content-box; }
 
-.mmap-spells { position: absolute; left: 12px; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; max-width: 72%; }
-.mmap-spell { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 18px 6px 10px; border-radius: 26px; border: 1px solid var(--parch-edge);
+.mmap-spells { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.mmap-spell { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 18px 6px 10px; border-radius: 26px; border: 1px solid var(--parch-edge);
   background: rgba(var(--parch-rgb), .94); color: var(--ink); font: inherit; font-style: italic; font-size: 19px; box-shadow: 0 3px 10px rgba(0, 0, 0, .35); cursor: pointer; }
 .mmap-spell:active { transform: scale(.95); }
 .mmap-spell:disabled { opacity: .6; }

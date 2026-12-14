@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.11.0';
+  var VERSION = PH.VERSION = '3.12.0';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -380,12 +380,10 @@
       App.instances.forEach(function (inst) { if (inst._page === i && inst.onShow) inst.onShow(entered); });
     },
 
-    // side drawer: wide (icon + name) or compact (icons only); each screen remembers its own choice
+    // side drawer: a slim rail like a phone app's, each button an icon with its name underneath
     renderNav: function (root, pages) {
       root.classList.add('has-nav');
-      var settings = App.store.config.settings || {};
-      var mode = localStorage.getItem('ph.drawer') || settings.drawer || 'wide';
-      var nav = U.el('nav', 'ph-drawer' + (mode === 'compact' ? ' compact' : ''));
+      var nav = U.el('nav', 'ph-drawer');
       var name = App.houseName();
       var house = U.el('div', 'ph-house');
       house.appendChild(U.el('span', 'ph-house-crest', (name.replace(/^the\s+/i, '').trim().charAt(0) || '✦').toUpperCase()));
@@ -409,8 +407,8 @@
         face.classList.add('ph-dface');
         var who = item(face, '', 'ph-profile' + (me && me.role === 'kid' ? ' kid' : ''));
         var lab = who.querySelector('.ph-dlabel');
-        lab.appendChild(U.el('b', null, me ? me.name : 'Who’s here?'));
-        lab.appendChild(U.el('small', null, me ? (App.ROLE_NAMES[me.role] || me.role) + ' · tap to switch' : 'Tap to pick yourself'));
+        lab.appendChild(U.el('b', null, me ? (me.nick || me.name) : 'Who?'));
+        lab.appendChild(U.el('small', null, me ? (App.ROLE_NAMES[me.role] || me.role) : 'Tap'));
         who.title = me ? me.name + ' (tap to switch)' : 'Who’s here?';
         who.onclick = App.switchProfile;
         nav.appendChild(who);
@@ -429,7 +427,7 @@
       nav.appendChild(list);
       var foot = U.el('div', 'ph-drawer-foot');
       if (!App.draft && (!me || PH.data.canManage(me) || !people.length)) {
-        var des = item('✎', 'Design pages', 'ph-design');
+        var des = item('✎', 'Design', 'ph-design');
         des.onclick = function () { App.design(); };
         foot.appendChild(des);
       }
@@ -444,16 +442,7 @@
       }
       key.onclick = function () { App.openAdmin(pending() ? 'approvals' : null); };
       pending();
-      var fold = item(mode === 'compact' ? '»' : '«', 'Make smaller');
-      fold.onclick = function () {
-        var small = !nav.classList.contains('compact');
-        nav.classList.toggle('compact', small);
-        fold.querySelector('.ph-dicon').textContent = small ? '»' : '«';
-        localStorage.setItem('ph.drawer', small ? 'compact' : 'wide');
-        setTimeout(function () { App.instances.forEach(function (i) { if (i._page === App.current && i.onShow) i.onShow(); }); }, 300);
-      };
       if (!App.draft) foot.appendChild(key);
-      foot.appendChild(fold);
       nav.appendChild(foot);
       root.appendChild(nav);
       App.dataListeners.push(pending);
