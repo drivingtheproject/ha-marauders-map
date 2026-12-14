@@ -20,7 +20,12 @@
     reminders: ['⏰', 'Reminders and kitchen timers that ring when time is up'],
     reading: ['📚', 'Reading and homework minutes, with streaks'],
     allowance: ['💰', 'Pocket money: swap points for money'],
-    games: ['🎮', 'Game zone: noughts & crosses, four in a row, memory, sudoku']
+    games: ['🎮', 'Game zone: noughts & crosses, four in a row, memory, sudoku'],
+    meals: ['🍽', 'This week’s dinners; ingredients go to the shopping list'],
+    routine: ['🌅', 'Morning and bedtime routine as big picture cards'],
+    bins: ['🗑', 'Bin day: what goes out next, lit up the night before'],
+    presence: ['🏠', 'Who’s home, and how long until the others are'],
+    riddle: ['🧩', 'A riddle a day (and more for the ones who solve it)']
   };
   var ICONS = ['🏠', '⭐', '📅', '📜', '🗺', '🎨', '🍳', '🧹', '🎁', '🖼', '🎮', '📚', '🌙', '☀️', '🦄', '🦖', '⚽', '🎵', '🌱', '✨'];
 
@@ -127,7 +132,7 @@
           p.modules = p.modules || [];
           var m = { type: t, area: area };
           if (t === 'todo') m.list = 'todo';
-          if (['calendar', 'todo', 'photos', 'drawing', 'tasks', 'rewards', 'reminders', 'marauders-map', 'reading', 'allowance', 'games'].indexOf(t) >= 0) m.grow = true;
+          if (['calendar', 'todo', 'photos', 'drawing', 'tasks', 'rewards', 'reminders', 'marauders-map', 'reading', 'allowance', 'games', 'meals', 'routine'].indexOf(t) >= 0) m.grow = true;
           p.modules.push(m);
           changed();
         });

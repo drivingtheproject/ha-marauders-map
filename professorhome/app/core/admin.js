@@ -347,7 +347,7 @@
     var isAdmin = D.canManage(me);   // every parent gets every page, settings included
     var tabs = [
       ['approvals', '✅ Approvals'], ['people', '👪 People'], ['tasks', '🧹 Tasks'],
-      ['rewards', '🎁 Rewards'], ['lists', '🛒 Lists'], ['photos', '🖼 Photos'], ['log', '📜 Log']
+      ['rewards', '🎁 Rewards'], ['lists', '🛒 Lists'], ['bins', '🗑 Bins'], ['photos', '🖼 Photos'], ['log', '📜 Log']
     ];
     tabs = tabs.concat([['me', '🔐 PIN & theme']]);
     if (isAdmin) tabs = [['home', '🏡 Home'], ['connections', '🔌 Connections']].concat(tabs).concat([['pages', '🗂 Pages'], ['calendars', '📅 Calendars'], ['floors', '🏠 Floors'], ['spells', '🪄 Spells'], ['settings', '⚙️ Settings']]);
@@ -489,6 +489,39 @@
     });
   };
 
+  // ── bins: what goes out on which day (or a Home Assistant waste-collection sensor) ──
+  A.tabs.bins = function (main, S) {
+    var ctx = S.ctx, st = ctx.store.config.settings || {};
+    main.appendChild(el('h2', null, '🗑 Bins'));
+    main.appendChild(el('p', 'ad-hint', 'Each bin: the day it goes, every how many weeks, and one date it was (or will be) collected, so the app knows which week. Or pick a Home Assistant sensor that knows the next date. The evening before, it lights up on the Bin day card and the map.'));
+    var DAYS = [['1', 'Monday'], ['2', 'Tuesday'], ['3', 'Wednesday'], ['4', 'Thursday'], ['5', 'Friday'], ['6', 'Saturday'], ['0', 'Sunday']];
+    var rows = [], list = el('div');
+    main.appendChild(list);
+    function add(b) {
+      var it = { id: b.id || D.id(), icon: text(b.icon || '🗑', ''), name: text(b.name || '', 'e.g. Recycling'), color: text(b.color || '', '#2f6b2a'),
+        weekday: select(DAYS, String(b.weekday == null ? 1 : b.weekday)), every: num(b.every || 1, 1), start: text(b.start || '', ''), entity: entitySelect(ctx, ['sensor', 'calendar'], b.entity || '') };
+      it.icon.className = 'ad-small'; it.color.className = 'ad-small'; it.color.type = 'color'; it.color.value = b.color || '#2f6b2a';
+      it.start.type = 'date'; it.every.className = 'ad-small ad-pts';
+      var box = el('div', 'ad-box');
+      box.appendChild(row(it.icon, it.name, it.color, btn('✕', 'ghost small', function () { box.remove(); rows.splice(rows.indexOf(it), 1); })));
+      box.appendChild(row(field('Day', it.weekday), field('Every … weeks', it.every), field('A collection date', it.start)));
+      box.appendChild(field('Or from Home Assistant (optional)', it.entity));
+      it.el = box; rows.push(it); list.appendChild(box);
+      return it;
+    }
+    (st.bins || []).forEach(add);
+    main.appendChild(row(
+      btn('+ Add a bin', 'ghost small', function () { add({}); }),
+      btn('Save bins', '', function () {
+        S.save('changed the bins', function (c) {
+          c.settings = Object.assign({}, c.settings, { bins: rows.filter(function (i) { return i.name.value.trim(); }).map(function (i) {
+            return { id: i.id, icon: i.icon.value.trim() || '🗑', name: i.name.value.trim(), color: i.color.value, weekday: +i.weekday.value, every: Math.max(1, +i.every.value || 1),
+              start: i.start.value || undefined, entity: i.entity.value.trim() || undefined };
+          }) });
+        });
+      })));
+  };
+
   // ── people ───────────────────────────────────────────────────────────────
   A.tabs.people = function (main, S) {
     var ctx = S.ctx, cfg = ctx.store.config;
@@ -535,6 +568,7 @@
       var photoRow = row(face, up, btn('📷 Upload a picture', 'ghost small', function () { up.click(); }),
         btn('Remove picture', 'ghost small', function () { photo = ''; paintFace(); }));
       var person = select([['', '— not linked —']].concat(entities(ctx, ['person'])), m.person || '');
+      var eta = entitySelect(ctx, ['sensor'], m.eta || '');
       var cals = picks(calChoices(ctx), m.calendars || []);
       var colors = el('div', 'ad-swatches'), color = m.color;
       F.COLORS.forEach(function (c) {
@@ -554,6 +588,7 @@
       emoji.onchange = paintFace;
       paintFace();
       main.appendChild(field('Home Assistant person (optional)', person, 'With the Home Assistant module: shows home or away, and their HA picture.'));
+      main.appendChild(field('Travel time home (optional)', eta, 'A Home Assistant sensor with minutes to home, like Waze travel time or Google travel time. Shows “Home in 12 min” when they are away.'));
       main.appendChild(field('Their calendars', cals, 'Events in these show in their colour, and \u201C+ Event\u201D for them goes there. A kid sees every calendar but adds, changes and deletes events only in these.'));
       main.appendChild(field('PIN', pin, 'Grown-ups need a PIN to open these pages. A kid’s PIN is asked only if “kids use PINs” is on in Settings.'));
       if (m.pin) main.appendChild(clearPin);
@@ -602,7 +637,7 @@
           S.save((isNew ? 'added ' : 'changed ') + nm + ' (' + role.value + ')', function (c) {
             c.members = c.members || [];
             var rec = { id: m.id, name: nm, nick: nick.value.trim() || undefined, role: role.value, color: color, emoji: emoji.value || undefined, icon: emoji.icon || undefined,
-              picture: photo || undefined, person: person.value || undefined,
+              picture: photo || undefined, person: person.value || undefined, eta: eta.value.trim() || undefined,
               calendars: cals.value().length ? cals.value() : undefined,
               screenMinutes: lim.value === '' ? undefined : +lim.value, lockHours: lockH.value === '' ? undefined : +lockH.value,
               dailyMinutes: dayLim.value === '' ? undefined : +dayLim.value,
@@ -835,7 +870,8 @@
   // modules that ship with the app, so they can be added before they are loaded
   PH.KNOWN_MODULES = [['marauders-map', 'Marauder’s Map'], ['clock', 'Clock'], ['calendar', 'Calendar'], ['family', 'Family board'],
     ['tasks', 'Tasks for today'], ['rewards', 'Rewards shop'], ['todo', 'To-do / shopping list'], ['photos', 'Photo album'], ['drawing', 'Drawing pad'], ['reminders', 'Reminders & timers'],
-    ['reading', 'Reading & homework'], ['allowance', 'Pocket money'], ['games', 'Game zone']];
+    ['reading', 'Reading & homework'], ['allowance', 'Pocket money'], ['games', 'Game zone'],
+    ['meals', 'Meal planner'], ['routine', 'Morning & bedtime routine'], ['bins', 'Bin day'], ['presence', 'Who’s home'], ['riddle', 'Riddle of the day']];
 
   // ── floors ───────────────────────────────────────────────────────────────
   A.tabs.floors = function (main, S) {
