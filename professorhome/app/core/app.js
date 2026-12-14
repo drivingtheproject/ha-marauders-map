@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.18.1';
+  var VERSION = PH.VERSION = '3.19.0';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -136,6 +136,9 @@
           { type: 'rewards', area: 'side', grow: true },
           { type: 'reminders', area: 'side', grow: true }
         ] },
+      { id: 'learn', title: 'Learn & earn', icon: '📚', layout: 'two',
+        modules: [{ type: 'reading', area: 'left', grow: true }, { type: 'allowance', area: 'right', grow: true }] },
+      { id: 'games', title: 'Game zone', icon: '🎮', layout: 'single', modules: [{ type: 'games', area: 'main', grow: true }] },
       { id: 'calendar', title: 'Calendar', icon: '\uD83D\uDCC5', layout: 'single',
         modules: [{ type: 'calendar', area: 'main', view: 'month', grow: true }] },
       { id: 'lists', title: 'Lists', icon: '\uD83D\uDCDC', layout: 'three',
@@ -155,7 +158,7 @@
       ['30 minutes of screen time', 10, '🎮'], ['Pick the dessert', 15, '🍨'],
       ['Stay up 30 minutes later', 25, '🌙'], ['Choose the family film', 30, '🎬'],
       ['A new book', 60, '📚'], ['Day out of your choice', 150, '🎡']
-    ].map(function (r) { return { id: D.id(), name: r[0], cost: r[1], icon: r[2] }; });
+    ].map(function (r, i) { return { id: D.id(), name: r[0], cost: r[1], icon: r[2], screen: i === 0 ? 30 : undefined }; });
   };
   // what a new house starts with, until the first admin saves from the Grown-ups' Room
   PH.seedConfig = function () {
@@ -226,10 +229,26 @@
 
     // one-off upgrades of a saved setup (kept in memory until the next save writes them)
     migrate: function (c) {
+      App.addPages(c);
       if (!c || c.calV >= 1) return;
-      // 3.18.1: calendars open in Month view (the old starter page said Week)
+      // 3.19.0: calendars open in Month view (the old starter page said Week)
       (c.pages || []).forEach(function (p) { (p.modules || []).forEach(function (m) { if (m.type === 'calendar' && m.view === 'week') m.view = 'month'; }); });
       c.calV = 1;
+    },
+    // new built-in pages, added once to a house that already has its own pages
+    NEW_PAGES: [[1, ['learn', 'games']]],
+    addPages: function (c) {
+      if (!c || !c.pages || !c.pages.length) return;
+      var v = c.pagesV || 0, defs = PH.defaultPages();
+      App.NEW_PAGES.forEach(function (n) {
+        if (v >= n[0]) return;
+        n[1].forEach(function (id) {
+          if (c.pages.some(function (p) { return p.id === id; })) return;
+          var p = defs.filter(function (d) { return d.id === id; })[0];
+          if (p) c.pages.push(JSON.parse(JSON.stringify(p)));
+        });
+        c.pagesV = n[0];
+      });
     },
 
     // ── the Home Assistant module: connected only when an address is set and this screen is signed in ──
@@ -590,7 +609,13 @@
       var s = (App.store.config.settings || {});
       return { min: m.screenMinutes != null ? +m.screenMinutes : s.kidLimitMinutes != null ? +s.kidLimitMinutes : 15,
                hours: m.lockHours != null ? +m.lockHours : s.kidLockHours != null ? +s.kidLockHours : 2,
-               day: m.dailyMinutes != null ? +m.dailyMinutes : s.kidDailyMinutes != null ? +s.kidDailyMinutes : 60 };
+               day: m.dailyMinutes != null ? +m.dailyMinutes : s.kidDailyMinutes != null ? +s.kidDailyMinutes : 60,
+               bonus: App.screenBonus(m.id) };
+    },
+    // extra minutes today from the rewards shop
+    screenBonus: function (id) {
+      var b = ((App.store && App.store.activity) || {}).screenBonus || {};
+      return (b[PH.data.dayKey()] || {})[id] || 0;
     },
     // minutes a kid has used today, on all screens together
     usedToday: function (id) {
@@ -630,7 +655,7 @@
         });
       }
       u[me.id] = r; App._usage(u);
-      if (L.day && App.usedToday(me.id) >= L.day) {
+      if (L.day && App.usedToday(me.id) >= L.day + L.bonus) {
         var mid = new Date(); mid.setHours(24, 0, 0, 0);
         delete u[me.id]; App._usage(u);
         App.store.edit('activity', function (a) { a.locks = a.locks || {}; a.locks[me.id] = mid.getTime(); },

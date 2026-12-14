@@ -290,6 +290,14 @@
       var d = new Date(); d.setDate(d.getDate() - i); var k = D.dayKey(d);
       D.tasksFor(cfg, act, ids.riya, k).forEach(function (tk) { D.setStatus(act, k, tk.id, ids.riya, { state: 'done', at: +d, pts: tk.points }); });
     }
+    // reading minutes for the last week, and some pocket money
+    act.reading = [];
+    [[0, ids.kabir, 15], [1, ids.kabir, 25], [2, ids.kabir, 20], [3, ids.kabir, 30], [0, ids.riya, 20], [1, ids.riya, 20], [2, ids.riya, 10], [4, ids.riya, 25]].forEach(function (r, j) {
+      var d = new Date(); d.setDate(d.getDate() - r[0]);
+      act.reading.push({ id: 'rd' + j, member: r[1], kind: j % 3 ? 'reading' : 'homework', minutes: r[2], day: D.dayKey(d), at: +d });
+    });
+    act.money = {}; act.money[ids.riya] = 3.5; act.money[ids.kabir] = 1;
+    act.moneyLog = [{ member: ids.riya, delta: 2, why: 'swapped 20 points', by: 'Alex', at: Date.now() - 86400e3 }];
     act.requests.push({ id: 'r1', member: ids.kabir, reward: cfg.rewards[0].id, name: cfg.rewards[0].name, cost: cfg.rewards[0].cost, at: Date.now() });
     D.addLog(act, { who: 'Riya', what: 'finished “Make your bed” +2' });
     D.addLog(act, { who: 'Kabir', what: 'asked for “' + cfg.rewards[0].name + '”' });

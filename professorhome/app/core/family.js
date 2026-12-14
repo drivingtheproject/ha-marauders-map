@@ -197,6 +197,13 @@
     return ctx.store.edit('activity', function (a) {
       D.addPoints(a, member.id, -reward.cost, '🎁 ' + reward.name + (approver ? ' (OK’d by ' + approver.name + ')' : ''));
       a.requests = (a.requests || []).filter(function (r) { return !(r.member === member.id && r.reward === reward.id); });
+      // a screen-time reward: more minutes today, and any screen-time lock is lifted
+      if (reward.screen > 0) {
+        var day = D.dayKey(), b = a.screenBonus = a.screenBonus || {};
+        Object.keys(b).sort().slice(0, -7).forEach(function (k) { delete b[k]; });
+        b[day] = b[day] || {}; b[day][member.id] = (b[day][member.id] || 0) + +reward.screen;
+        if (a.locks) delete a.locks[member.id];
+      }
     }, { who: approver ? approver.name : member.name, what: 'gave ' + member.name + ' \u201C' + reward.name + '\u201D \u2212' + reward.cost }).then(function () {
       ctx.toast(member.name + ' gets: ' + reward.name + '!');
       ctx.fire('professorhome_reward', { member: member.name, reward: reward.name, cost: reward.cost });
