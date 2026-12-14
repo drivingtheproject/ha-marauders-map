@@ -143,7 +143,8 @@
       ['approvals', '✅ Approvals'], ['people', '👪 People'], ['tasks', '🧹 Tasks'],
       ['rewards', '🎁 Rewards'], ['lists', '🛒 Lists'], ['photos', '🖼 Photos'], ['log', '📜 Log']
     ];
-    if (isAdmin) tabs = [['home', '🏡 Home']].concat(tabs).concat([['pages', '🗂 Pages'], ['calendars', '📅 Calendars'], ['floors', '🏠 Floors'], ['hass', '🏰 Home Assistant'], ['settings', '⚙️ Settings']]);
+    if (isAdmin) tabs = [['home', '🏡 Home'], ['connections', '🔌 Connections']].concat(tabs).concat([['pages', '🗂 Pages'], ['calendars', '📅 Calendars'], ['floors', '🏠 Floors'], ['spells', '🪄 Spells'], ['settings', '⚙️ Settings']]);
+    if (tab === 'hass') tab = 'connections';      // the old Home Assistant tab
     if (me.setup) tab = 'people';
     var root = el('div', 'ph-admin');
     var side = el('nav', 'ad-tabs');
@@ -839,39 +840,10 @@
       });
     };
     main.appendChild(row(field('Add photos', up), bar));
+    main.appendChild(el('p', 'ad-hint', 'Photos from Immich: connect it in 🔌 Connections.'));
     var grid = el('div', 'ad-photos');
     main.appendChild(grid);
 
-    // Immich: albums from the family's own photo server
-    main.appendChild(el('h2', null, 'Immich'));
-    var ib = el('div', 'ad-box');
-    main.appendChild(ib);
-    function immich() {
-      ib.textContent = '';
-      ctx.server.immich('status').then(function (st) {
-        var url = text(st.url, 'http://192.168.68.10:2283');
-        var key = text('', st.configured ? 'API key is saved · paste to change' : 'API key (Immich → Account settings → API keys)');
-        ib.appendChild(row(field('Immich address', url), field('API key', key)));
-        ib.appendChild(row(btn(st.configured ? 'Save' : 'Connect', 'small', function () {
-          ctx.server.immich('setup', { url: url.value.trim(), apiKey: key.value.trim() || undefined }).then(function () { PH.toast('Immich is connected'); immich(); }, function (e) { PH.toast(e.message); });
-        }), st.configured ? btn('Disconnect', 'ghost small', function () { ctx.server.immich('forget').then(immich); }) : null));
-        if (!st.configured) return;
-        var chosen = (((ctx.store.config.settings || {}).immich) || {}).albums || [];
-        ib.appendChild(el('p', null, 'Albums to show:'));
-        var pk = el('div', 'ad-picks');
-        ib.appendChild(pk);
-        ctx.server.immich('albums').then(function (as) {
-          var old = pk;
-          pk = picks(as.map(function (a) { return [a.id, a.name + ' (' + a.count + ')']; }), chosen);
-          ib.replaceChild(pk, old);
-          ib.appendChild(row(btn('Save albums', 'small', function () {
-            var v = pk.value();
-            S.save('chose Immich albums', function (c) { c.settings = Object.assign({}, c.settings, { immich: { albums: v } }); });
-          })));
-        }, function (e) { ib.appendChild(el('p', 'ph-error', e.message)); });
-      });
-    }
-    immich();
     ctx.server.photos().then(function (ps) {
       if (!ps.length) grid.appendChild(el('p', 'ad-hint', 'No photos yet.'));
       ps.forEach(function (p) {
@@ -915,8 +887,105 @@
     drawList();
     main.appendChild(row(btn('Save calendars', '', function () { S.save('changed the calendars', function (c) { c.calendars = cals; }); })));
 
+    main.appendChild(el('p', 'ad-hint', 'Google Calendar and Outlook are connected in 🔌 Connections; their calendars then show up here to name and colour.'));
+  };
+
+  // ── connections: Home Assistant, Immich, Google and Outlook, all in one place ──
+  A.tabs.connections = function (main, S) {
+    var ctx = S.ctx;
+    main.appendChild(el('h2', null, '🔌 Connections'));
+    main.appendChild(el('p', 'ad-hint', 'Everything the frame talks to. Keys and tokens are kept on the ProfessorHome server (in its data folder), never in a browser or in the code.'));
+
+    // Home Assistant: the address and one long-lived token, kept on the server for every screen
+    main.appendChild(el('h2', null, '🏰 Home Assistant'));
+    main.appendChild(el('p', 'ad-hint', 'For the Marauder’s Map, the spells and home/away on the family board. Everything else works without it.'));
+    var hb = el('div', 'ad-box');
+    main.appendChild(hb);
+    function hassBox() {
+      hb.textContent = '';
+      hb.appendChild(el('p', 'ad-hint', 'Checking…'));
+      ctx.server.hass('status').then(function (st) {
+        hb.textContent = '';
+        var url = text(st.url || PH.App.hassUrl(), 'http://192.168.68.122:8123');
+        var tok = text('', st.shared ? 'Token is saved · paste a new one to change it' : 'Long-lived access token');
+        tok.type = 'password'; tok.autocomplete = 'off';
+        hb.appendChild(field('Address', url));
+        hb.appendChild(field('Long-lived access token', tok, 'In Home Assistant: your profile (bottom left) → Security → Long-lived access tokens → Create token. Copy it here; HA shows it only once.'));
+        var line = st.shared ? (st.ok ? '✅ Connected to ' + (st.name || 'Home Assistant') + (st.version ? ' ' + st.version : '') + '. Every screen uses it.' : '⚠ ' + (st.error || 'Home Assistant did not answer'))
+          : 'No token saved yet.';
+        hb.appendChild(el('p', null, line));
+        var now = { connected: 'connected', connecting: 'connecting…', disconnected: 'can’t reach it right now', auth_invalid: 'refused', signed_out: 'not connected', off: 'not set up' }[PH.App.hassStatus] || PH.App.hassStatus;
+        hb.appendChild(el('p', 'ad-hint', 'This screen: ' + now + (PH.Auth.load() ? ' (it has its own sign-in, which it uses first)' : '')));
+        hb.appendChild(row(
+          btn(st.shared ? 'Save and test' : 'Connect', 'small', function () {
+            var u = url.value.trim().replace(/\/+$/, '');
+            if (!/^https?:\/\/[^/]+$/.test(u)) { PH.toast('Like http://192.168.68.122:8123'); return; }
+            PH.toast('Asking Home Assistant…');
+            ctx.server.hass('setup', { url: u, token: tok.value.trim() || undefined }).then(function (r) {
+              PH.toast('Home Assistant is connected' + (r.version ? ' (' + r.version + ')' : ''));
+              ctx.store.log(S.me.name, 'connected Home Assistant');
+              S.save('set the Home Assistant address', function (c) { c.settings = Object.assign({}, c.settings, { hass: Object.assign({}, (c.settings || {}).hass, { url: u, shared: true }) }); })
+                .then(function () { PH.App._hassKey = null; PH.App.startHass(); hassBox(); });
+            }, function (e) { PH.toast(e.message); });
+          }),
+          st.shared ? btn('Remove the token', 'ghost small danger', function () {
+            PH.ask('Remove the Home Assistant token?', 'Screens without their own sign-in stop showing Home Assistant.', [{ label: 'Remove', value: true, cls: 'danger' }]).then(function (ok) {
+              if (!ok) return;
+              ctx.server.hass('forget').then(function () {
+                S.save('removed the Home Assistant token', function (c) { c.settings = Object.assign({}, c.settings, { hass: Object.assign({}, (c.settings || {}).hass, { shared: false }) }); })
+                  .then(function () { PH.App._hassKey = null; PH.App.startHass(); hassBox(); });
+              });
+            });
+          }) : null));
+        var more = el('details', 'ad-details');
+        more.appendChild(el('summary', null, 'Sign in just this screen instead'));
+        more.appendChild(el('p', 'ad-hint', 'Optional: this screen signs in with HA’s own login page and keeps that in this browser only.'));
+        more.appendChild(row(
+          btn('Sign this screen in', 'ghost small', function () { location.href = location.pathname + '?setup' + (PH.App.mock ? '&mock' : ''); }),
+          btn('Sign this screen out', 'ghost small', function () { PH.Auth.clear(); PH.App._hassKey = null; PH.App.startHass(); hassBox(); })));
+        hb.appendChild(more);
+      }, function (e) { hb.textContent = ''; hb.appendChild(el('p', 'ph-error', 'The app server did not answer: ' + e.message)); });
+    }
+    hassBox();
+
+    // Immich: photos from the family's own photo server
+    main.appendChild(el('h2', null, '🖼 Immich photos'));
+    // Immich: albums from the family's own photo server
+    var ib = el('div', 'ad-box');
+    main.appendChild(ib);
+    function immich() {
+      ib.textContent = '';
+      ctx.server.immich('status').then(function (st) {
+        var url = text(st.url, 'http://192.168.68.10:2283');
+        var key = text('', st.configured ? 'API key is saved · paste to change' : 'API key (Immich → Account settings → API keys)');
+        ib.appendChild(row(field('Immich address', url), field('API key', key)));
+        ib.appendChild(row(btn(st.configured ? 'Save' : 'Connect', 'small', function () {
+          ctx.server.immich('setup', { url: url.value.trim(), apiKey: key.value.trim() || undefined }).then(function () { PH.toast('Immich is connected'); immich(); }, function (e) { PH.toast(e.message); });
+        }), st.configured ? btn('Disconnect', 'ghost small', function () { ctx.server.immich('forget').then(immich); }) : null));
+        if (!st.configured) return;
+        var chosen = (((ctx.store.config.settings || {}).immich) || {}).albums || [];
+        ib.appendChild(el('p', null, 'Albums to show:'));
+        var pk = el('div', 'ad-picks');
+        ib.appendChild(pk);
+        ctx.server.immich('albums').then(function (as) {
+          var old = pk;
+          pk = picks(as.map(function (a) { return [a.id, a.name + ' (' + a.count + ')']; }), chosen);
+          ib.replaceChild(pk, old);
+          ib.appendChild(row(btn('Save albums', 'small', function () {
+            var v = pk.value();
+            S.save('chose Immich albums', function (c) { c.settings = Object.assign({}, c.settings, { immich: { albums: v } }); });
+          })));
+        }, function (e) { ib.appendChild(el('p', 'ph-error', e.message)); });
+      });
+    }
+    immich();
+
+    // Google Calendar and Outlook: sign in, then pick which calendars to show
+    var cals = JSON.parse(JSON.stringify(PH.cal.sources(ctx)));
+    function drawList() {}
+    function saveCals() { return S.save('changed the calendars', function (c) { c.calendars = cals; }); }
     var g = el('div', 'ad-box');
-    main.appendChild(el('h2', null, 'Google Calendar'));
+    main.appendChild(el('h2', null, '📅 Google Calendar'));
     main.appendChild(g);
     function google() {
       g.textContent = '';
@@ -941,7 +1010,8 @@
               };
               picks2.appendChild(b);
             });
-            g.appendChild(el('p', 'ad-hint', 'Then tap “Save calendars” above. Link a calendar to a person in 👪 People so it shows in their colour.'));
+            g.appendChild(row(btn('Save calendars', 'small', saveCals)));
+            g.appendChild(el('p', 'ad-hint', 'Name and colour them in 📅 Calendars. Link a calendar to a person in 👪 People so it shows in their colour.'));
           }, function (e) { g.appendChild(el('p', 'ph-error', e.message)); });
           g.appendChild(row(btn('Sign out of Google', 'ghost small', function () { ctx.server.google('signout').then(google); })));
           return;
@@ -975,7 +1045,7 @@
 
     // Outlook / Microsoft 365: a code typed on any phone
     var o = el('div', 'ad-box');
-    main.appendChild(el('h2', null, 'Outlook / Microsoft 365'));
+    main.appendChild(el('h2', null, '📆 Outlook / Microsoft 365'));
     main.appendChild(o);
     var timer = null;
     function outlook() {
@@ -1001,7 +1071,7 @@
               };
               pk.appendChild(b);
             });
-            o.appendChild(el('p', 'ad-hint', 'Then tap “Save calendars” above.'));
+            o.appendChild(row(btn('Save calendars', 'small', saveCals)));
           }, function (e) { o.appendChild(el('p', 'ph-error', e.message)); });
           o.appendChild(row(btn('Sign out of Outlook', 'ghost small', function () { ctx.server.outlook('signout').then(outlook); })));
           return;
@@ -1025,26 +1095,9 @@
     outlook();
   };
 
-  // ── Home Assistant (only the map and presence use it) ────────────────────
-  A.tabs.hass = function (main, S) {
-    var ctx = S.ctx, st = (ctx.store.config.settings || {}).hass || {};
-    main.appendChild(el('h2', null, 'Home Assistant'));
-    main.appendChild(el('p', 'ad-hint', 'Home Assistant is one module: the Marauder’s Map (lights, motion, temperature) and home/away on the family board. Everything else works without it.'));
-    var url = text(st.url, 'http://192.168.68.122:8123');
-    main.appendChild(field('Address', url));
-    var status = { connected: '✅ Connected on this screen', connecting: 'Connecting…', disconnected: 'Can’t reach it right now', auth_invalid: '⚠ It refused this screen’s sign-in', signed_out: 'This screen is not signed in', off: 'Not set up' }[PH.App.hassStatus] || PH.App.hassStatus;
-    main.appendChild(el('p', null, status));
-    main.appendChild(row(
-      btn('Save address', '', function () {
-        var u = url.value.trim().replace(/\/+$/, '');
-        if (u && !/^https?:\/\/[^/]+$/.test(u)) { PH.toast('Like http://192.168.1.10:8123'); return; }
-        S.save('set the Home Assistant address', function (c) { c.settings = Object.assign({}, c.settings, { hass: { url: u } }); });
-      }),
-      btn('Sign this screen in', 'ghost', function () { location.href = location.pathname + '?setup' + (PH.App.mock ? '&mock' : ''); }),
-      btn('Sign this screen out', 'ghost small', function () { PH.Auth.clear(); PH.App._hassKey = null; PH.App.startHass(); S.redraw(); })));
-    main.appendChild(el('p', 'ad-hint', 'Each screen signs in once (HA’s login page or a long-lived token). The sign-in stays in that browser.'));
-
-    // ── spells: scenes and scripts as buttons beside the map ──
+  // ── spells: Home Assistant scenes and scripts as buttons beside the map ──
+  A.tabs.spells = function (main, S) {
+    var ctx = S.ctx;
     main.appendChild(el('h2', null, '🪄 Spells'));
     main.appendChild(el('p', 'ad-hint', 'Buttons beside the map that run a Home Assistant scene, script or automation. Casting one also tells HA (event “professorhome_spell”) and goes in the log.'));
     var spells = JSON.parse(JSON.stringify((ctx.store.config.settings || {}).spells || []));

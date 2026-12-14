@@ -235,7 +235,7 @@
       { key: 'thresholds', label: 'Hot above / cold below (°C), humid above (%)', type: 'thresholds' },
       { key: 'followMotion', label: 'Switch to the floor where someone moves', type: 'bool', default: true },
       { key: 'intro', label: 'Ink the map in when it opens', type: 'bool', default: true },
-      { key: 'spells', label: 'Show the spells (🔑 → Home Assistant)', type: 'bool', default: true }
+      { key: 'spells', label: 'Show the spells (🔑 → Spells)', type: 'bool', default: true }
     ],
     create: function (el, cfg, ctx) {
       var base = cfg.assets || 'map/';
@@ -722,12 +722,12 @@
       // the map is the Home Assistant module: say so when HA isn't there
       var badge = U.el('button', 'mmap-offline');
       el.appendChild(badge);
-      badge.onclick = function () { PH.App.openAdmin('hass'); };
+      badge.onclick = function () { PH.App.openAdmin('connections'); };
       function hassBadge() {
         var st = ctx.hassStatus;
         badge.style.display = st === 'connected' ? 'none' : '';
-        badge.textContent = st === 'off' ? '🏰 Connect Home Assistant to bring the map to life'
-          : st === 'signed_out' ? '🏰 Sign this screen in to Home Assistant'
+        badge.textContent = st === 'off' ? '🏰 Connect Home Assistant (🔑 → Connections) to bring the map to life'
+          : st === 'signed_out' ? '🏰 Add a Home Assistant token in 🔑 → Connections'
           : st === 'auth_invalid' ? '🏰 Home Assistant refused the sign-in' : '🏰 Reaching Home Assistant…';
       }
       hassBadge();

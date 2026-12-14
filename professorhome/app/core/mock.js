@@ -346,6 +346,7 @@
     outlook: function (what) { return this._later(function () { if (what === 'status') return { configured: false, signedIn: false }; throw new Error('Outlook is not in the demo'); }); },
     immich: function (what) { return this._later(function () { if (what === 'status') return { configured: false }; if (what === 'photos') return []; throw new Error('Immich is not in the demo'); }); },
     geocode: function (q) { return this._later(function () { return [{ name: 'Leeds', region: 'England', country: 'United Kingdom', countryCode: 'GB', lat: 53.8, lon: -1.55, timezone: 'Europe/London' }, { name: 'Pune', region: 'Maharashtra', country: 'India', countryCode: 'IN', lat: 18.52, lon: 73.86, timezone: 'Asia/Kolkata' }].filter(function (x) { return x.name.toLowerCase().indexOf(q.toLowerCase().slice(0, 2)) === 0; }); }); },
+    hass: function (what) { return this._later(function () { if (what === 'status') return { url: 'http://demo-home-assistant:8123', shared: false }; throw new Error('Home Assistant is pretend in the demo'); }); },
     hassToken: function () { return Promise.reject(new Error('Not in the demo')); }
   });
 

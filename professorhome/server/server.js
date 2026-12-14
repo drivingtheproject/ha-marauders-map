@@ -12,9 +12,10 @@
  *   /api/immich/...             photos from an Immich server (immich.js)
  *   POST /api/hass/token        passes a Home Assistant sign-in to the HA address in settings
  *                               (HA does not answer cross-site token requests from a browser)
+ *   /api/hass/...               one long-lived HA token kept here, HA relayed to every screen (hass.js)
  *
  * Data lives in DATA_DIR (default ../data; /data in the add-on): store.json, secrets.json, photos/.
- * secrets.json (the Google key and sign-in) is never sent to a browser. */
+ * secrets.json (Google, Outlook, Immich and Home Assistant keys) is never sent to a browser. */
 'use strict';
 const http = require('http');
 const fs = require('fs');
@@ -300,8 +301,19 @@ async function googleRoute(req, res, rest, q) {
 // ── Home Assistant sign-in relay ────────────────────────────────────────────
 function hassUrl() {
   const c = store.docs.config && store.docs.config.value;
-  const u = c && c.settings && c.settings.hass && c.settings.hass.url;
+  const u = (c && c.settings && c.settings.hass && c.settings.hass.url) || (secrets.hass && secrets.hass.url);
   return u ? String(u).replace(/\/+$/, '') : '';
+}
+// the address goes in the settings every screen reads; "shared" tells screens to come through this server
+function setHassUrl(url, shared) {
+  secrets.hass = Object.assign({}, secrets.hass, { url: url });
+  saveSecrets();
+  const cur = store.docs.config;
+  if (!cur || !cur.value) return;
+  const v = JSON.parse(JSON.stringify(cur.value));
+  v.settings = v.settings || {};
+  v.settings.hass = Object.assign({}, v.settings.hass, { url: url, shared: !!shared });
+  putDoc('config', v, cur.rev, 'server');
 }
 async function hassToken(req, res) {
   const b = await readJSONBody(req);
@@ -326,6 +338,7 @@ const helpers = {
 };
 const outlookRoute = require('./outlook')(helpers);
 const immichRoute = require('./immich')(helpers);
+const hass = require('./hass')(Object.assign({ hassUrl, setHassUrl }, helpers));
 
 // ── router ──────────────────────────────────────────────────────────────────
 async function route(req, res) {
@@ -384,6 +397,7 @@ async function route(req, res) {
   if (p.startsWith('/api/outlook/')) return outlookRoute(req, res, p.slice(13), u.searchParams);
   if (p.startsWith('/api/immich/')) return immichRoute(req, res, p.slice(12), u.searchParams);
   if (p === '/api/hass/token' && m === 'POST') return hassToken(req, res);
+  if (p.startsWith('/api/hass/')) return hass.route(req, res, p.slice(10));
   if (p === '/api/geocode' && m === 'GET') {
     // place search for 🔑 → Home (Open-Meteo, free, no key)
     const q = (u.searchParams.get('q') || '').trim().slice(0, 80);
@@ -411,5 +425,9 @@ const server = http.createServer((req, res) => {
     if (!res.headersSent) fail(res, e.status || 500, e.message || 'error');
     else res.end();
   });
+});
+server.on('upgrade', (req, sock, head) => {
+  if (new URL(req.url, 'http://x').pathname === '/api/hass/websocket') return hass.upgrade(req, sock, head);
+  sock.destroy();
 });
 server.listen(PORT, () => console.log('ProfessorHome on http://0.0.0.0:' + PORT + '  (data: ' + DATA_DIR + ')'));
