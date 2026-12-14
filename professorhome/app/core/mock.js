@@ -271,7 +271,7 @@
     cfg.tasks = [
       t('t1', 'Make your bed', '🛏', 2, [ids.riya, ids.kabir], 'morning'),
       t('t2', 'Brush teeth', '🪥', 1, [ids.riya, ids.kabir], 'morning'),
-      t('t3', 'Homework', '📚', 5, [ids.riya], 'afternoon', { repeat: { type: 'weekly', days: [1, 2, 3, 4, 5] } }),
+      t('t3', 'Homework', '📚', 5, [ids.riya], 'afternoon', { repeat: { type: 'weekly', days: [1, 2, 3, 4, 5] }, homework: true }),
       t('t4', 'Feed the fish', '🐠', 2, [ids.kabir], 'any'),
       t('t5', 'Set the table', '🍽', 3, [ids.riya, ids.kabir], 'evening'),
       t('t6', 'Tidy your room', '🧸', 5, [ids.riya, ids.kabir], 'evening', { approval: true }),
@@ -305,6 +305,14 @@
     }); });
     cfg.settings.alerts = { auto: true, items: [{ entity: 'binary_sensor.front_doorbell', kind: 'doorbell', camera: 'camera.front_door', name: 'Front door' }] };
     cfg.settings.homeProfile = ids.sam;   // the frame rests on a parent
+    // night screen, phone pings, quiet times
+    cfg.settings.night = { on: true, from: '22:00', to: '06:30', look: 'clock', idleMin: 1, wakeMin: 2, dim: true, motion: ['binary_sensor.living_room_motion'] };
+    cfg.settings.notify = { on: true, targets: ['mobile_app_sams_phone'], approvals: true, unlocks: true };
+    cfg.settings.quiet = [
+      { id: 'q1', name: 'Bedtime', icon: '🌙', kind: 'lock', from: '19:30', to: '07:00', days: [], kids: [] },
+      { id: 'q2', name: 'School', icon: '🏫', kind: 'lock', from: '08:30', to: '15:00', days: [1, 2, 3, 4, 5], kids: [] },
+      { id: 'q3', name: 'Homework first', icon: '📚', kind: 'homework', from: '15:00', to: '19:30', days: [1, 2, 3, 4, 5], kids: [], earn: 'both', readMin: 20 }
+    ];
     cfg.settings.hass = { url: 'http://demo-home-assistant:8123' };
     var act = D.emptyActivity();
     act.points[ids.riya] = 34; act.points[ids.kabir] = 12; act.points[ids.alex] = 0;
@@ -418,6 +426,7 @@
       return this._later(function () {
         var cur = self.docs_[key] || { rev: 0, value: null };
         if (cur.rev !== rev) { var e = new Error('conflict'); e.status = 409; e.body = JSON.parse(JSON.stringify(cur)); throw e; }
+        if (key === 'activity' && PH.quiet) { try { PH.quiet.preview(cur.value, value); } catch (e) { console.error(e); } }
         self.docs_[key] = { rev: rev + 1, value: JSON.parse(JSON.stringify(value)) };
         self._save(key);
         if (self._h) self._h.doc({ key: key, rev: rev + 1, value: JSON.parse(JSON.stringify(value)), by: by });
@@ -441,6 +450,8 @@
           daily: { time: [times[0].slice(0, 10), times[24].slice(0, 10)], temperature_2m_max: [12, 10], temperature_2m_min: [3, 2], precipitation_probability_max: [70, 20], uv_index_max: [2, 1], weather_code: [61, 3] } };
       });
     },
+    notifyServices: function () { return this._later(function () { return ['mobile_app_sams_phone', 'mobile_app_priyas_phone']; }); },
+    notifyTest: function () { return this._later(function () { PH.toast('📱 To phones: ProfessorHome – Pings work!'); return { ok: true }; }); },
     uploadVoice: function (blob) {
       return new Promise(function (res) { var r = new FileReader(); r.onload = function () { res({ url: r.result }); }; r.readAsDataURL(blob); });
     },
@@ -552,6 +563,7 @@
     btn('Doorbell!', function () { conn.set('binary_sensor.front_doorbell', 'on'); setTimeout(function () { conn.set('binary_sensor.front_doorbell', 'off'); }, 3000); });
     btn('Leak!', function () { conn.set('binary_sensor.washing_machine_leak', 'on'); setTimeout(function () { conn.set('binary_sensor.washing_machine_leak', 'off'); }, 8000); });
     btn('Power spike', function () { conn.set('sensor.house_power', 3000 + Math.round(Math.random() * 2500), { unit_of_measurement: 'W', friendly_name: 'House power' }); });
+    btn('Night screen', function () { PH.night.test(); });
     btn('Smoke!', function () { var id = conn.states['binary_sensor.smoke_sensor_158d0001d63f86'] ? 'binary_sensor.smoke_sensor_158d0001d63f86' : null; each('smoke', function (s) { id = id || s; }); if (id) { conn.set(id, 'on'); setTimeout(function () { conn.set(id, 'off'); }, 8000); } });
     root.appendChild(wrap);
   };

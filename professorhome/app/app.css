@@ -1151,3 +1151,17 @@ html[data-theme="bluey"] .gm-tile { background: #fff; border-color: #bcd9f0; }
 .pd-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 14px 10px; color: #fff; font-size: 18px; background: linear-gradient(transparent, rgba(0, 0, 0, .7)); }
 .pd-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, .45); color: #fff; font-size: 26px; cursor: pointer; }
 .pd-nav.prev { left: 8px; } .pd-nav.next { right: 8px; }
+
+/* ── night screen ── */
+.ph-night { position: fixed; inset: 0; z-index: 60; background: #000; display: flex; align-items: center; justify-content: center; cursor: none; }
+.ph-night-clock { text-align: center; color: rgba(var(--parch-rgb), .32); font-family: var(--serif); transition: transform 3s ease; }
+.ph-night-clock b { display: block; font-size: 18vmin; font-weight: 400; line-height: 1; }
+.ph-night-clock span { display: block; margin-top: 1.4vmin; font-size: 3.4vmin; font-style: italic; }
+.ph-night.black .ph-night-clock { display: none; }
+html.ph-dim #app { filter: brightness(.62); }
+html.ph-dim .ph-admin { filter: none; }
+.ad-time { width: 10em; }
+/* game zone locked: homework first */
+.gm-lock:empty { display: none; }
+.gm-lock { margin: 0 0 10px; padding: 10px 12px; border-radius: var(--radius); background: rgba(var(--wax-rgb), .12); color: var(--wax); font-weight: 600; }
+.ph-games.locked .gm-tiles { opacity: .45; filter: grayscale(.6); }

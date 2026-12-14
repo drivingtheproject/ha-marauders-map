@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.22.0';
+  var VERSION = PH.VERSION = '3.23.0';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -239,7 +239,7 @@
     migrate: function (c) {
       App.addPages(c);
       if (!c || c.calV >= 1) return;
-      // 3.22.0: calendars open in Month view (the old starter page said Week)
+      // 3.23.0: calendars open in Month view (the old starter page said Week)
       (c.pages || []).forEach(function (p) { (p.modules || []).forEach(function (m) { if (m.type === 'calendar' && m.view === 'week') m.view = 'month'; }); });
       c.calV = 1;
     },
@@ -295,6 +295,7 @@
         if (App.debug) App.debugStates(changed);
         App.instances.forEach(function (i) { if (i.update) { try { i.update(changed); } catch (e) { console.error(e); } } });
         // smoke, leaks, the doorbell: full screen on every screen
+        if (PH.night) { try { PH.night.states(changed); } catch (e) { console.error(e); } }
         if (PH.alerts) { try { if (!conn._primed) { conn._primed = true; PH.alerts.prime(); } else PH.alerts.check(changed); } catch (e) { console.error(e); } }
       });
       conn.onStatus(function (st, detail) {
@@ -556,7 +557,7 @@
     },
 
     pendingCount: function () {
-      var a = App.store.activity || {}, n = (a.requests || []).length;
+      var a = App.store.activity || {}, n = (a.requests || []).length + (a.unlockAsks || []).length;
       Object.keys(a.done || {}).forEach(function (d) {
         Object.keys(a.done[d]).forEach(function (t) {
           Object.keys(a.done[d][t]).forEach(function (m) { if (a.done[d][t][m].state === 'pending') n++; });
@@ -601,12 +602,10 @@
       var who = PH.family.members(App.ctx);
       PH.family.pin(App.ctx, 'Who’s using the frame?', who).then(function (m) {
         if (!m) return;
-        var till = m.role === 'kid' && App.lockedUntil(m.id);
-        if (till) {
-          PH.toast((m.nick || m.name) + '’s screen time is used up until ' + App.untilText(till) + '. A grown-up can unlock it.');
-          return PH.family.grownUp(App.ctx, 'Unlock ' + m.name + ' now?', true).then(function (g) {
-            if (g) App.unlockKid(m, g).then(function () { App.setProfile(m); });
-          });
+        var till = m.role === 'kid' && App.lockedUntil(m.id), q = !till && PH.quiet.locked(m);
+        if (till || q) {
+          var why = till ? (m.nick || m.name) + '’s screen time is used up until ' + App.untilText(till) + '.' : PH.quiet.text(q);
+          return PH.quiet.blocked(App.ctx, m, why).then(function (ok) { if (ok) App.setProfile(m); });
         }
         // a grown-up who just typed their PIN can open the Grown-ups' Room without typing it again
         if (PH.data.canManage(m) && m.pin) PH.family.session = { member: m, until: Date.now() + 5 * 60000 };
@@ -648,6 +647,8 @@
       var me = App.profile(), now = Date.now();
       if (!me || me.role !== 'kid' || App.draft) return;
       if (App.lockedUntil(me.id)) { App.kidLocked(me); return; }
+      var q = PH.quiet.locked(me);
+      if (q) { App.kidLocked(me, q.until, PH.quiet.text(q)); return; }
       var L = App.kidLimit(me);
       if (document.hidden) return;
       var u = App._usage(), r = u[me.id] || { ms: 0, last: now, pend: 0 };
@@ -681,19 +682,19 @@
         { who: me.name, what: 'used up ' + L.min + ' minutes of screen time (locked until ' + U.time(new Date(until)) + ')' });
       App.kidLocked(me, until);
     },
-    kidLocked: function (me, until) {
+    kidLocked: function (me, until, why) {
       var now = App.profile();
       if (!now || now.id !== me.id) return;          // already sent away (another screen locked them)
       until = until == null ? App.lockedUntil(me.id) : until;
       localStorage.removeItem('ph.profile');
       document.querySelectorAll('.ph-modal-back').forEach(function (b) { b.remove(); });
-      PH.toast('Screen time’s up, ' + (me.nick || me.name) + '! ' + (until ? 'Your profile is locked until ' + App.untilText(until) + '.' : 'Take a break.'));
+      PH.toast(why ? (me.nick || me.name) + ': ' + why : 'Screen time’s up, ' + (me.nick || me.name) + '! ' + (until ? 'Your profile is locked until ' + App.untilText(until) + '.' : 'Take a break.'));
       App.currentId = null; App.current = 0;
       App.render();
     },
     unlockKid: function (m, by) {
       var u = App._usage(); delete u[m.id]; App._usage(u);
-      return App.store.edit('activity', function (a) { if (a.locks) delete a.locks[m.id]; },
+      return App.store.edit('activity', function (a) { PH.quiet.letOff(a, m); },
         { who: by ? by.name : '?', what: 'unlocked ' + m.name + '’s screen time' });
     },
     kidTimeUp: function () {
