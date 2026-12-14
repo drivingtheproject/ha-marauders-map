@@ -20,6 +20,11 @@
     window.dispatchEvent(new CustomEvent('ph-draw'));
   }
 
+  function artist(ctx, id) {
+    var m = id && PH.family.members(ctx).filter(function (x) { return x.id === id; })[0];
+    return m ? (m.nick || m.name) : '';
+  }
+
   // one stroke onto a canvas: points run from 0 to 1, the brush grows with the pad
   function stroke(g, s, W, H, R, from) {
     var p = s.pts, k = W / 900;
@@ -80,14 +85,28 @@
     var rub = U.el('button', 'draw-tool', '🧽'); rub.title = 'Rubber'; rub.type = 'button';
     rub.onclick = function () { erase = !erase; paintBar(); };
     sizes.appendChild(rub);
+    // who is drawing: the person using this screen, unless someone picks another name
+    var who = U.el('select', 'draw-artist'); who.title = 'Who is drawing';
+    function fillWho() {
+      who.textContent = '';
+      var o0 = U.el('option', null, '✏️ Who is drawing?'); o0.value = ''; who.appendChild(o0);
+      PH.family.members(ctx).forEach(function (m) {
+        var o = U.el('option', null, '✏️ by ' + (m.emoji ? m.emoji + ' ' : '') + (m.nick || m.name)); o.value = m.id; who.appendChild(o);
+      });
+      if (!d.by && ctx.me) d.by = ctx.me.id;
+      who.value = d.by || '';
+    }
+    who.onchange = function () { d.by = who.value || null; d.saved = d.saved && !d.strokes.length; store(d); };
+    fillWho();
     var tools = U.el('div', 'draw-group draw-end');
+    tools.appendChild(who);
     var undo = U.el('button', 'draw-tool', '↶'); undo.title = 'Undo'; undo.type = 'button';
     undo.onclick = function () { d.strokes.pop(); d.saved = false; changed(); };
     var clear = U.el('button', 'draw-tool', '🗑'); clear.title = 'Start again'; clear.type = 'button';
     clear.onclick = function () {
       if (!d.strokes.length) return;
       (d.saved ? Promise.resolve(true) : ctx.ask('Start again?', 'This drawing is not kept yet.', [{ label: 'Start again', value: true, cls: 'danger' }]))
-        .then(function (ok) { if (ok) { d.strokes = []; d.saved = true; changed(); } });
+        .then(function (ok) { if (ok) { d.strokes = []; d.saved = true; d.by = ctx.me ? ctx.me.id : null; fillWho(); changed(); } });
     };
     var keep = U.el('button', 'ph-btn small draw-keep', 'Keep it');
     keep.onclick = save;
@@ -125,6 +144,7 @@
     cv.addEventListener('pointerdown', function (e) {
       if (cur || !dim) return;
       cv.setPointerCapture(e.pointerId);
+      if (!d.strokes.length && !d.by && ctx.me) { d.by = ctx.me.id; who.value = d.by; }
       cur = { color: ink, size: size * (erase ? 2.5 : 1), erase: erase, pts: [at(e)], id: e.pointerId };
       d.strokes.push(cur); d.saved = false;
       stroke(g, cur, dim.W, dim.H, dim.R);
@@ -152,9 +172,10 @@
       var people = PH.family.members(ctx);
       var choices = people.map(function (m) { return { label: (m.emoji ? m.emoji + ' ' : '') + m.name, value: m }; });
       choices.push({ label: 'Just keep it', value: 'anon', cls: 'ghost' });
-      var me = ctx.me;
-      (me && me.role === 'kid' ? Promise.resolve(me) : ctx.ask('Who drew it?', null, choices)).then(function (who) {
+      var picked = d.by && people.filter(function (m) { return m.id === d.by; })[0];
+      (picked ? Promise.resolve(picked) : ctx.ask('Who drew it?', null, choices)).then(function (who) {
         if (!who) return;
+        if (who !== 'anon' && who.id !== d.by) { d.by = who.id; store(d); }
         var out = document.createElement('canvas');
         out.width = 1600; out.height = 1200;
         var o = out.getContext('2d');
@@ -163,7 +184,7 @@
         var lg = layer.getContext('2d');
         d.strokes.forEach(function (s) { stroke(lg, s, 1600, 1200, 1); });
         o.drawImage(layer, 0, 0);
-        var name = who === 'anon' ? 'Drawing' : who.name;
+        var name = who === 'anon' ? 'Drawing' : (who.nick || who.name);
         out.toBlob(function (blob) {
           keep.disabled = true;
           ctx.server.uploadPhoto(blob, 'Drawing by ' + name + ' ' + PH.data.dayKey() + '.png').then(function () {
@@ -176,7 +197,7 @@
     }
 
     // another pad on this screen (the post-it's pop-up, the Draw page) changed the drawing
-    function fresh() { if (!cur) { d = load(); redraw(); } }
+    function fresh() { if (!cur) { d = load(); who.value = d.by || ''; redraw(); } }
     window.addEventListener('ph-draw', fresh);
     var ro = window.ResizeObserver ? new ResizeObserver(fit) : null;
     if (ro) ro.observe(wrap); else window.addEventListener('resize', fit);
@@ -214,6 +235,8 @@
         n.appendChild(cv);
         var hint = U.el('span', 'draw-hint');
         n.appendChild(hint);
+        var by = U.el('span', 'draw-by');
+        n.appendChild(by);
         n.onclick = open;
         body.appendChild(n);
         function paint() {
@@ -225,6 +248,9 @@
           }
           n.classList.toggle('empty', !d.strokes.length);
           hint.textContent = d.strokes.length ? '✏️' : '✏️ Tap to draw';
+          var a = d.strokes.length ? artist(ctx, d.by) : '';
+          by.textContent = a ? 'by ' + a : '';
+          by.style.display = a ? '' : 'none';
         }
         setTimeout(paint, 0);
         return { paint: paint, destroy: function () { n.remove(); } };
