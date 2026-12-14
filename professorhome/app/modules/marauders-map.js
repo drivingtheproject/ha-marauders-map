@@ -129,9 +129,9 @@
     slide_door: 'binary_sensor.replace_me_terrace_door' };
   // windows the sun shines in through (inside edge of the wall, and which way is in), each with a shutter
   var GROUND_WINDOWS = {
-    kitchen_south: { name: 'Kitchen window (terrace side)', from: [322, 274], to: [604, 274], inward: [0, 1] },
-    terrace_door:  { name: 'Terrace sliding door', from: [706, 274], to: [958, 274], inward: [0, 1] },
-    living_south:  { name: 'Living room window', from: [1063, 274], to: [1349, 274], inward: [0, 1] }
+    kitchen_south: { name: 'Kitchen window (terrace side)', from: [322, 274], to: [604, 274], inward: [0, 1], wall: 8 },
+    terrace_door:  { name: 'Terrace sliding door', from: [706, 274], to: [958, 274], inward: [0, 1], wall: 8 },
+    living_south:  { name: 'Living room window', from: [1063, 274], to: [1349, 274], inward: [0, 1], wall: 8 }
   };
   var GROUND_SHUTTERS = { kitchen_south: 'cover.replace_me_kitchen_shutter', terrace_door: 'cover.replace_me_terrace_shutter',
     living_south: 'cover.replace_me_living_room_shutter' };
@@ -152,10 +152,10 @@
 
   // the First Floor's windows (pixels of floorplan.jpg) and their shutters
   var FIRST_WINDOWS = {
-    guest_bedroom:  { name: 'Guest bedroom window', from: [306, 362], to: [436, 362], inward: [0, 1] },
-    kid_bedroom:    { name: 'Kid bedroom window', from: [657, 362], to: [786, 362], inward: [0, 1] },
-    master_bedroom: { name: 'Master bedroom window', from: [976, 362], to: [1101, 362], inward: [0, 1] },
-    guest_bathroom: { name: 'Guest bathroom window (east)', from: [196, 724], to: [196, 762], inward: [1, 0] }
+    guest_bedroom:  { name: 'Guest bedroom window', from: [275, 362], to: [467, 362], inward: [0, 1], wall: 12 },
+    kid_bedroom:    { name: 'Kid bedroom window', from: [627, 362], to: [819, 362], inward: [0, 1], wall: 12 },
+    master_bedroom: { name: 'Master bedroom window', from: [944, 362], to: [1136, 362], inward: [0, 1], wall: 12 },
+    guest_bathroom: { name: 'Guest bathroom window (east)', from: [196, 724], to: [196, 762], inward: [1, 0], wall: 11 }
   };
   var FIRST_SHUTTERS = { guest_bedroom: 'cover.replace_me_guest_bedroom_shutter', kid_bedroom: 'cover.replace_me_kid_bedroom_shutter',
     master_bedroom: 'cover.replace_me_master_bedroom_shutter', guest_bathroom: 'cover.replace_me_guest_bathroom_shutter' };
@@ -454,8 +454,6 @@
             o.gap = svgEl('rect', { 'class': 'd-gap', x: x1 - d.slide + 2, y: y0 - 4, width: d.slide - 4, height: y1 - y0 + 26, rx: 8 }, g);
             svgEl('rect', { 'class': 'd-panel', x: x0, y: y0 + hh, width: mid - x0 + 2, height: hh - 1 }, g);
             o.leaf = svgEl('rect', { 'class': 'd-panel d-move', x: mid - 2, y: y0 + 1, width: x1 - mid + 2, height: hh - 1 }, g);
-            var ay = y1 + 13, ax = (x0 + x1) / 2 + 22;
-            svgEl('path', { 'class': 'd-arrow', d: 'M' + ax + ' ' + ay + 'h-44m0 0l10 -5m-10 5l10 5' }, g);
             o.hit = svgEl('rect', { 'class': 'd-hit', x: x0, y: y0 - 20, width: x1 - x0, height: y1 - y0 + 40 }, g);
           }
           o.hit.addEventListener('click', function () {
@@ -586,10 +584,14 @@
           var g = svgEl('g', { 'class': 'mmap-shutter' }, svg);
           // the whole window strip is tappable (the sliding door's own tap covers its strip)
           if (!doorWins[k]) svgEl('rect', { 'class': 's-hit', x: x - (horiz ? 0 : 16), y: y - (horiz ? 16 : 0), width: horiz ? len : 32, height: horiz ? 32 : len }, g);
-          // a little handle just outside the wall
-          var mx = (w.from[0] + w.to[0]) / 2 - w.inward[0] * 17, my = (w.from[1] + w.to[1]) / 2 - w.inward[1] * 17;
-          if (doorWins[k]) mx += 40;
-          svgEl('circle', { 'class': 's-knob', cx: mx, cy: my, r: 10 }, g);
+          // the control sits on the wall just to the right of the window (below it, for a window in a side wall),
+          // like a real shutter switch; its own tap area, so it works even beside the sliding door
+          var depth = w.wall || 9;                                  // half the wall's thickness, from the inside edge
+          var mx, my;
+          if (horiz) { mx = Math.max(w.from[0], w.to[0]) + 14; my = w.from[1] - w.inward[1] * depth; }
+          else { mx = w.from[0] - w.inward[0] * depth; my = Math.max(w.from[1], w.to[1]) + 14; }
+          svgEl('circle', { 'class': 's-pad', cx: mx, cy: my, r: 22 }, g);
+          svgEl('rect', { 'class': 's-knob', x: mx - 8, y: my - 10, width: 16, height: 20, rx: 4 }, g);
           svgEl('path', { 'class': 's-glyph', d: 'M' + (mx - 4) + ' ' + (my - 1.5) + 'l4 -5l4 5zM' + (mx - 4) + ' ' + (my + 1.5) + 'l4 5l4 -5z' }, g);
           g.addEventListener('click', function () { shutterPanel(w.name, id); });
         });
@@ -810,7 +812,7 @@
         keys.forEach(function (k) {
           var r = R[k], b = r.g.box;
           if (!r.rects) {
-            if (r.g.climate) { r.mood = img(null, b[0], b[1], b[2]); r.fog = img(null, b[0], b[1], b[2]); }
+            if (r.g.climate) { r.mood = img(null, b[0], b[1], b[2], 'mmap-wash'); r.fog = img(null, b[0], b[1], b[2], 'mmap-wash'); }
           } else {
             r.zones = r.rects.map(function (q) {
               var z = U.el('div', 'mmap-zone');
@@ -837,7 +839,7 @@
         buildSun(floor, art);
         keys.forEach(function (k) {
           var r = R[k], b = r.g.box;
-          r.glows = !r.rects ? (r.g.glows || []).map(function () { return img(null, b[0], b[1], b[2]); }) : [];
+          r.glows = !r.rects ? (r.g.glows || []).map(function () { return img(null, b[0], b[1], b[2], 'mmap-wash'); }) : [];
         });
         keys.forEach(function (k) {
           var r = R[k], t = r.g.trail;
