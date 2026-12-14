@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.12.1';
+  var VERSION = PH.VERSION = '3.13.0';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -133,7 +133,8 @@
         modules: [
           { type: 'todo', area: 'left', list: 'todo', grow: true },
           { type: 'todo', area: 'middle', list: 'shopping', grow: true },
-          { type: 'photos', area: 'right', title: 'Memories', grow: true }
+          { type: 'photos', area: 'right', title: 'Memories', grow: true },
+          { type: 'drawing', area: 'right', mode: 'postit' }
         ] },
       { id: 'draw', title: 'Draw', icon: '\uD83C\uDFA8', layout: 'single',
         modules: [{ type: 'drawing', area: 'main', grow: true }] }
