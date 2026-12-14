@@ -151,6 +151,11 @@
     var top = el('div', 'ad-top');
     top.appendChild(el('h1', null, 'The Grown-ups’ Room'));
     top.appendChild(el('span', 'ad-me', me.setup ? 'First-time setup' : 'Signed in: ' + me.name + ' (' + me.role + ')'));
+    // a parent who needs the admin pages (or anyone handing over): sign in again as someone else
+    if (!me.setup) top.appendChild(btn('Switch person', 'ghost small', function () {
+      close();
+      F.grownUp(ctx, 'Who is it?').then(function (m) { if (m) A.open(ctx, m, tab); });
+    }));
     top.appendChild(btn('Done', 'small', close));
     root.appendChild(top);
     var body = el('div', 'ad-body');
