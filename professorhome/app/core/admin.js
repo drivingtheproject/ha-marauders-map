@@ -97,14 +97,89 @@
       .map(function (id) { return [id, U.name(ctx.states[id], id) + '  ·  ' + id]; })
       .sort(function (a, b) { return a[1].localeCompare(b[1]); });
   }
+  // an entity box you can type in: it searches names and ids as you type, with a filter per kind
+  // (light, switch, …) and the area. Still a plain <input> to the code around it (.value, input/change events).
   function entitySelect(ctx, domains, value) {
-    if (!Object.keys(ctx.states).length) {          // Home Assistant not connected: type the entity id
-      var t = text(value, domains[0] + '.something'); t.classList.add('ad-entity'); return t;
+    var t = text(value, 'Search ' + domains.join(', ') + '…');
+    t.classList.add('ad-entity');
+    t.autocomplete = 'off'; t.spellcheck = false;
+    var pop = null, kind = '', hi = 0, shown = [];
+    function all() {
+      return Object.keys(ctx.states).filter(function (id) { return domains.indexOf(id.split('.')[0]) >= 0; })
+        .map(function (id) { var st = ctx.states[id]; return { id: id, name: U.name(st, id), state: st.state, dc: (st.attributes || {}).device_class || '' }; })
+        .sort(function (a, b) { return a.name.localeCompare(b.name); });
     }
-    var list = [['', '— none —']].concat(entities(ctx, domains));
-    if (value && !ctx.states[value]) list.push([value, value + '  (not in HA)']);
-    return select(list, value || '');
+    function close() { if (pop) { pop.remove(); pop = null; } window.removeEventListener('resize', close); }
+    function choose(id) {
+      t.value = id; close();
+      t.dispatchEvent(new Event('input', { bubbles: true })); t.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    function place() {
+      var r = t.getBoundingClientRect(), below = window.innerHeight - r.bottom;
+      pop.style.left = Math.max(6, Math.min(r.left, window.innerWidth - pop.offsetWidth - 6)) + 'px';
+      pop.style.width = Math.max(r.width, 340) + 'px';
+      if (below < 260 && r.top > below) { pop.style.top = ''; pop.style.bottom = (window.innerHeight - r.top + 4) + 'px'; pop.style.maxHeight = Math.min(380, r.top - 10) + 'px'; }
+      else { pop.style.bottom = ''; pop.style.top = (r.bottom + 4) + 'px'; pop.style.maxHeight = Math.min(380, below - 10) + 'px'; }
+    }
+    function paint() {
+      if (!pop) return;
+      var list = pop.querySelector('.ep-list'), chips = pop.querySelector('.ep-chips');
+      var items = all(), q = t.value.trim().toLowerCase();
+      var kinds = {};
+      items.forEach(function (e) { var k = e.dc || e.id.split('.')[0]; kinds[k] = (kinds[k] || 0) + 1; });
+      chips.textContent = '';
+      var keys = Object.keys(kinds).sort();
+      if (keys.length > 1) [''].concat(keys).forEach(function (k) {
+        var c = el('button', 'ep-chip' + (k === kind ? ' on' : ''), k ? k.replace(/_/g, ' ') + ' ' + kinds[k] : 'All ' + items.length);
+        c.type = 'button';
+        c.onmousedown = function (e) { e.preventDefault(); kind = k; hi = 0; paint(); };
+        chips.appendChild(c);
+      });
+      // what is typed searches name and id, word by word; the exact current id does not filter
+      var words = items.some(function (e) { return e.id === t.value.trim(); }) ? [] : q.split(/\s+/).filter(Boolean);
+      shown = items.filter(function (e) {
+        if (kind && (e.dc || e.id.split('.')[0]) !== kind) return false;
+        var hay = (e.name + ' ' + e.id).toLowerCase();
+        return words.every(function (w) { return hay.indexOf(w) >= 0; });
+      }).slice(0, 200);
+      list.textContent = '';
+      var none = el('div', 'ep-item ep-none', '— none —');
+      none.onmousedown = function (e) { e.preventDefault(); choose(''); };
+      list.appendChild(none);
+      if (!items.length) list.appendChild(el('div', 'ep-empty', Object.keys(ctx.states).length ? 'No ' + domains.join('/') + ' entities in Home Assistant' : 'Home Assistant is not connected: type the entity id'));
+      else if (!shown.length) list.appendChild(el('div', 'ep-empty', 'Nothing matches “' + t.value + '”'));
+      shown.forEach(function (e, i) {
+        var it = el('div', 'ep-item' + (e.id === t.value.trim() ? ' cur' : '') + (i === hi ? ' hi' : ''));
+        it.appendChild(el('b', null, e.name));
+        it.appendChild(el('small', null, e.id + '  ·  ' + e.state));
+        it.onmousedown = function (ev) { ev.preventDefault(); choose(e.id); };
+        list.appendChild(it);
+      });
+      place();
+    }
+    function open() {
+      if (pop) return;
+      pop = el('div', 'ph-entpick');
+      pop.appendChild(el('div', 'ep-chips')); pop.appendChild(el('div', 'ep-list'));
+      document.body.appendChild(pop);
+      window.addEventListener('resize', close);
+      hi = -1; paint();
+    }
+    t.addEventListener('focus', function () { t.select(); open(); });
+    t.addEventListener('click', open);
+    t.addEventListener('input', function (e) { if (e.isTrusted !== false && pop) { hi = 0; paint(); } });
+    t.addEventListener('blur', function () { setTimeout(close, 120); });
+    t.addEventListener('keydown', function (e) {
+      if (!pop) { if (e.key === 'ArrowDown') open(); return; }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); hi = Math.max(0, Math.min(shown.length - 1, hi + (e.key === 'ArrowDown' ? 1 : -1))); paint(); }
+      else if (e.key === 'Enter' && shown[hi]) { e.preventDefault(); choose(shown[hi].id); }
+      else if (e.key === 'Escape') close();
+    });
+    if (value && Object.keys(ctx.states).length && !ctx.states[value]) t.classList.add('ad-missing');
+    t.title = value || '';
+    return t;
   }
+  A.entityPicker = entitySelect;
   // several entities: one select per line, plus "add"
   function multiEntity(ctx, domains, values) {
     var w = el('div', 'ad-multi');
@@ -170,6 +245,7 @@
     w.appendChild(cur); w.appendChild(grid);
     return w;
   }
+  A.iconChoice = iconChoice;
   // lights, each with its own map icon
   function lightList(ctx, values, icons, hints) {
     var w = el('div', 'ad-multi');
@@ -731,11 +807,33 @@
         btn('↑ Move up', 'ghost small', function () { if (fi) { floors.splice(fi - 1, 0, floors.splice(fi, 1)[0]); saveAll('moved floor ' + f.name); } })));
       if (f.builtin) builtinRooms(f);
       else customFloor(f);
+      extrasSection(f);
       main.appendChild(row(
         btn('Save floor', '', function () { f.name = name.value.trim() || f.name; collect(); saveAll('changed floor ' + f.name); }),
         btn('Back', 'ghost', S.redraw),
         floors.length > 1 ? btn('Delete floor', 'ghost danger', function () { floors.splice(fi, 1); saveAll('deleted floor ' + f.name); }) : null
       ));
+    }
+
+    // things added on the map itself (✎ on the map → ＋ Add): change their entity or take them off here too
+    function extrasSection(f) {
+      var K = PH.MAP_XKINDS || {};
+      var d = el('details', 'ad-details');
+      d.appendChild(el('summary', null, '📍 Added on the map (' + (f.extras || []).length + ')'));
+      d.appendChild(el('p', 'ad-hint', 'Add more, and drag anything to its place, with ✎ on the map itself (beside the floor buttons).'));
+      var lines = [];
+      (f.extras || []).forEach(function (x) {
+        var k = K[x.kind] || K.sensor || { label: x.kind, domains: ['sensor'] };
+        var s = entitySelect(ctx, k.domains, x.entity), nm = text(x.name || '', 'Name (empty = from Home Assistant)');
+        var line = row(el('span', 'ad-label', k.label), s, nm);
+        line.appendChild(btn('✕', 'ghost small', function () { line.remove(); lines = lines.filter(function (q) { return q.x !== x; }); }));
+        lines.push({ x: x, s: s, nm: nm });
+        d.appendChild(line);
+      });
+      main.appendChild(d);
+      collectors.push(function () {
+        f.extras = lines.map(function (q) { return Object.assign({}, q.x, { entity: q.s.value.trim() || undefined, name: q.nm.value.trim() || undefined }); });
+      });
     }
 
     var collectors = [];
