@@ -96,6 +96,9 @@
       return Promise.reject(new Error('unknown ' + what));
     },
 
+    // ── MQTT: status, setup { host, port, user, password, tls }, forget, test ──
+    mqtt: function (what, a) { return what === 'status' ? this.api('GET', '/api/mqtt/status') : this.api('POST', '/api/mqtt/' + what, a || {}); },
+
     // ── backup and restore ──
     backupUrl: function () { return '/api/backup'; },
     backups: function () { return this.api('GET', '/api/backups'); },

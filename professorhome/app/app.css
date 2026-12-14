@@ -1243,3 +1243,7 @@ html.ph-dim .ph-admin { filter: none; }
 .rc-pic { width: 150px; height: 100px; border-radius: 8px; background-size: cover; background-position: center; box-shadow: 0 2px 6px rgba(0, 0, 0, .3); }
 .rc-full { max-width: 900px; max-height: 90vh; overflow: auto; }
 .gu-full > .ph-btn { margin-top: 12px; }
+.ad-help { margin-top: 10px; }
+.ad-help summary { cursor: pointer; font-weight: 600; }
+.ad-topic { padding: 3px 0; }
+.ad-topic code { font-size: 13px; background: rgba(var(--ink-rgb), .08); padding: 1px 5px; border-radius: 4px; }

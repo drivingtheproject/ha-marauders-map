@@ -359,6 +359,9 @@ const hassGet = p => hassFetch(p);
 const config = () => store.docs.config && store.docs.config.value;
 const docWatchers = [];
 const notify = require('./notify')(Object.assign({ hassCall, hassGet, config }, helpers));
+const mqtt = require('./mqtt')(Object.assign({ hassCall, config, activity: () => store.docs.activity && store.docs.activity.value,
+  version: () => require('./package.json').version }, helpers));
+docWatchers.push(mqtt.watch);
 
 // ── router ──────────────────────────────────────────────────────────────────
 async function route(req, res) {
@@ -459,6 +462,7 @@ async function route(req, res) {
   if (p === '/api/hass/token' && m === 'POST') return hassToken(req, res);
   if (p.startsWith('/api/hass/')) return hass.route(req, res, p.slice(10));
   if (p.startsWith('/api/notify/')) return notify.route(req, res, p.slice(12));
+  if (p.startsWith('/api/mqtt/')) return mqtt.route(req, res, p.slice(10));
   if (p === '/api/geocode' && m === 'GET') {
     // place search for 🔑 → Home (Open-Meteo, free, no key)
     const q = (u.searchParams.get('q') || '').trim().slice(0, 80);

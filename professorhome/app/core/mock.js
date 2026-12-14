@@ -468,6 +468,16 @@
       var docs = {}, d = this.docs_; Object.keys(d).forEach(function (k) { docs[k] = d[k].value; });
       return URL.createObjectURL(new Blob([JSON.stringify({ app: 'professorhome', version: PH.VERSION, at: Date.now(), docs: docs })], { type: 'application/json' }));
     },
+    mqtt: function (what, a) {
+      var self = this; self._mq = self._mq || { sent: 0 };
+      return this._later(function () {
+        var mq = (PH.App.store.config.settings || {}).mqtt || {};
+        if (what === 'setup') { self._mq.broker = { host: a.host, port: a.port, user: a.user, tls: a.tls, password: !!a.password }; return { ok: true }; }
+        if (what === 'forget') { delete self._mq.broker; return { ok: true }; }
+        if (what === 'test') { if (!mq.on) throw new Error('Switch MQTT on and save first'); self._mq.sent++; PH.toast('📡 ' + (mq.base || 'professorhome') + '/event/test: Hello from ProfessorHome'); return { ok: true, topic: (mq.base || 'professorhome') + '/event/test' }; }
+        return { on: !!mq.on, via: mq.via || 'hass', base: mq.base || 'professorhome', broker: self._mq.broker || null, connected: true, error: '', sent: self._mq.sent };
+      });
+    },
     backups: function () { return this._later(function () { return [1, 2, 3].map(function (i) { var d = new Date(Date.now() - i * 864e5); return { name: 'store-' + PH.data.dayKey(d) + '.json', at: +d, size: 48000 + i * 100 }; }); }); },
     restore: function (what) {
       var self = this;
