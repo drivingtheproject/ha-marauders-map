@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.16.1';
+  var VERSION = PH.VERSION = '3.16.2';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -128,7 +128,7 @@
           { type: 'reminders', area: 'side', grow: true }
         ] },
       { id: 'calendar', title: 'Calendar', icon: '\uD83D\uDCC5', layout: 'single',
-        modules: [{ type: 'calendar', area: 'main', view: 'week', grow: true }] },
+        modules: [{ type: 'calendar', area: 'main', view: 'month', grow: true }] },
       { id: 'lists', title: 'Lists', icon: '\uD83D\uDCDC', layout: 'three',
         modules: [
           { type: 'todo', area: 'left', list: 'todo', grow: true },
@@ -182,6 +182,7 @@
         var store = App.store = new PH.Store(server);
         return store.load().then(function () {
           if (!store.config) store.config = PH.seedConfig();
+          App.migrate(store.config);
           if (!store.activity) store.activity = PH.data.emptyActivity();
           if (!store.lists) store.lists = PH.data.emptyLists();
           if (!store.events) store.events = { list: [] };
@@ -189,7 +190,7 @@
         }).then(function () {
           if (params.has('setup')) return App.setup();
           store.on(function (kind) {
-            if (kind === 'config') { App.startHass(); App.loadModules().then(App.render); }
+            if (kind === 'config') { App.migrate(store.config); App.startHass(); App.loadModules().then(App.render); }
             else App.dataListeners.forEach(function (fn) { try { fn(kind); } catch (e) { console.error(e); } });
           });
           App.startHass();
@@ -199,6 +200,14 @@
           });
         });
       }).catch(App.fatal);
+    },
+
+    // one-off upgrades of a saved setup (kept in memory until the next save writes them)
+    migrate: function (c) {
+      if (!c || c.calV >= 1) return;
+      // 3.16.2: calendars open in Month view (the old starter page said Week)
+      (c.pages || []).forEach(function (p) { (p.modules || []).forEach(function (m) { if (m.type === 'calendar' && m.view === 'week') m.view = 'month'; }); });
+      c.calV = 1;
     },
 
     // ── the Home Assistant module: connected only when an address is set and this screen is signed in ──

@@ -416,10 +416,16 @@
           any = true;
           var m = D.member(cfg, mid) || { name: '?' };
           var t = (cfg.tasks || []).filter(function (x) { return x.id === tid; })[0] || { title: '(deleted task)' };
+          // OK with a bonus on top, or Not done with points taken away (0 = just send it back)
+          var bonus = num(0, 0), take = num(0, 0);
+          bonus.className = take.className = 'ad-small ad-pts';
+          bonus.title = 'Bonus points on top'; take.title = 'Points to take away';
           main.appendChild(row(
             el('span', 'ad-grow', (t.icon || '') + ' ' + m.name + ' finished “' + t.title + '”' + (day !== D.dayKey() ? ' (' + day + ')' : '') + (t.points ? ' · +' + t.points : '')),
-            btn('OK', 'small', function () { F.approveTask(ctx, day, tid, mid, true, S.me); }),
-            btn('Not done', 'ghost small', function () { F.approveTask(ctx, day, tid, mid, false, S.me); })
+            el('span', 'ad-ptslabel', '🌟 bonus +'), bonus,
+            btn('OK', 'small', function () { F.approveTask(ctx, day, tid, mid, true, S.me, +bonus.value); }),
+            el('span', 'ad-ptslabel', 'take −'), take,
+            btn('Not done', 'ghost small', function () { F.approveTask(ctx, day, tid, mid, false, S.me, +take.value); })
           ));
         });
       });
@@ -441,6 +447,27 @@
       ));
     });
     if (!any) main.appendChild(el('p', 'ph-muted', 'Nothing waiting. Tasks that need an OK and reward requests show up here.'));
+
+    // kids' tasks from today and yesterday that nobody ticked: points can be taken for them
+    var kids = D.members(cfg).filter(function (m) { return m.role === 'kid'; });
+    var days = [D.dayKey(), D.dayKey(new Date(Date.now() - 864e5))];
+    var missed = [];
+    days.forEach(function (day) {
+      kids.forEach(function (m) {
+        D.tasksFor(cfg, act, m.id, day).forEach(function (t) { if (!D.status(act, day, t.id, m.id)) missed.push({ day: day, t: t, m: m }); });
+      });
+    });
+    main.appendChild(el('h2', null, 'Not done (yet)'));
+    if (!missed.length) main.appendChild(el('p', 'ph-muted', 'Every kid’s task for today and yesterday is ticked off.'));
+    else main.appendChild(el('p', 'ad-hint', 'Take points for a task that wasn’t done. Points can go below zero: the kid’s card then shows it in red.'));
+    missed.forEach(function (x) {
+      var n = num(+x.t.points || 1, 0); n.className = 'ad-small ad-pts';
+      main.appendChild(row(
+        el('span', 'ad-grow', (x.t.icon || '') + ' ' + x.m.name + ': “' + x.t.title + '”' + (x.day === days[0] ? ' (today)' : ' (yesterday)')),
+        el('span', 'ad-ptslabel', 'take −'), n,
+        btn('Not done', 'ghost small', function () { F.penalty(ctx, x.day, x.t.id, x.m.id, +n.value, S.me); })
+      ));
+    });
   };
 
   // ── people ───────────────────────────────────────────────────────────────

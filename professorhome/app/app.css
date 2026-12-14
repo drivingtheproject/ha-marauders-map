@@ -879,3 +879,12 @@ html[data-theme="bluey"] .mmap-editpanel { background: #fff; border-radius: 20px
 .mmap-editpanel .ep-field input, .mmap-editpanel .ep-field select { font: inherit; font-size: 15px; padding: 7px 9px; border: 1px solid rgba(60, 35, 15, .35); border-radius: 8px; background: #fff; color: inherit; min-width: 0; width: 100%; box-sizing: border-box; }
 .mmap-editpanel .ep-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .mmap.editing svg, .mmap.editing svg * { pointer-events: none !important; }
+/* points below zero, bonus and not-done tasks */
+.ph-coin.neg { background: linear-gradient(#f4a29a, #c62828); border-color: #8e1b1b; color: #fff; animation: ph-neg-pulse 2.4s ease-in-out infinite; }
+@keyframes ph-neg-pulse { 50% { box-shadow: 0 0 0 4px rgba(198, 40, 40, .25); } }
+.ph-task.missed { opacity: .75; }
+.ph-task.missed .ph-tick { border-color: #c62828; background: rgba(198, 40, 40, .15); }
+.ph-task.missed .ph-tick::after { content: '✗'; color: #c62828; }
+.ph-task-pts.bonus { background: linear-gradient(#fff2a8, #f2c94c); }
+.ad-ptslabel { font-size: 13px; opacity: .8; margin-right: -6px; }
+.ph-admin input.ad-pts { width: 64px; }

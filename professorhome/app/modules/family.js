@@ -46,7 +46,7 @@
           card.appendChild(F.ring(ctx, m, compact ? 74 : 132, pr.done, pr.total));
           card.appendChild(U.el('div', 'ph-face-name', m.nick || m.name));
           if (!compact && pr.total) card.appendChild(U.el('div', 'ph-face-count', pr.done >= pr.total ? 'All done!' : pr.done + ' of ' + pr.total));
-          var pill = U.el('div', 'ph-coin', '⭐ ' + m.points);
+          var pill = F.coin(m.points);
           if (streak > 1) pill.appendChild(U.el('span', 'ph-streak', ' 🔥' + streak));
           card.appendChild(pill);
           if (!compact && where(m.presence)) card.appendChild(U.el('div', 'ph-face-where', where(m.presence)));
