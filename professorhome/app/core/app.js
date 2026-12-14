@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.16.5';
+  var VERSION = PH.VERSION = '3.16.6';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -205,7 +205,7 @@
     // one-off upgrades of a saved setup (kept in memory until the next save writes them)
     migrate: function (c) {
       if (!c || c.calV >= 1) return;
-      // 3.16.5: calendars open in Month view (the old starter page said Week)
+      // 3.16.6: calendars open in Month view (the old starter page said Week)
       (c.pages || []).forEach(function (p) { (p.modules || []).forEach(function (m) { if (m.type === 'calendar' && m.view === 'week') m.view = 'month'; }); });
       c.calV = 1;
     },
