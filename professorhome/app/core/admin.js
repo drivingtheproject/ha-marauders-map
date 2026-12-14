@@ -629,6 +629,8 @@
       }
       things('🚪 Doors', 'Door sensors: the door is drawn open while its sensor is on.', art.doors, art.doorSensors, 'doors',
         function () { return ['binary_sensor']; });
+      things('🪟 Shutters', 'Sunlight comes in through a window when the sun faces it and its shutter is open. No shutter chosen: the window counts as open.', art.windows, art.shutters, 'shutters',
+        function () { return ['cover']; });
       things('🔌 Appliances', 'They glow, shake or wander about the house while they are working.', art.devices, art.deviceEntities, 'devices',
         function (d) { return { tv: ['media_player', 'switch', 'binary_sensor'], vacuum: ['vacuum'], heater: ['climate', 'switch', 'binary_sensor', 'water_heater'] }[d.kind] || ['binary_sensor', 'sensor', 'switch']; });
     }
