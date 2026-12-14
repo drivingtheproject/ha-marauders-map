@@ -360,6 +360,10 @@
     card: false,
     label: 'Marauder’s Map',
     options: [
+      { key: 'floor', label: 'Floor', type: 'select', choices: function (ctx) {
+        return [['', 'All floors (buttons to switch, starts on the Ground Floor)']].concat(PH.mapFloors(ctx.store.config).map(function (f) { return [f.id, 'Only ' + f.name]; }));
+      } },
+      { key: 'split', label: 'All floors at once', type: 'select', choices: [['', 'No: one floor at a time'], ['side', 'Yes: side by side'], ['stack', 'Yes: one above the other']] },
       { key: 'thresholds', label: 'Hot above / cold below (°C), humid above (%)', type: 'thresholds' },
       { key: 'stretch', label: 'Stretch the map to fill its space (off: keep its shape)', type: 'bool', default: true },
       { key: 'followMotion', label: 'Switch to the floor where someone moves', type: 'bool', default: true },
@@ -369,7 +373,22 @@
     create: function (el, cfg, ctx) {
       var base = cfg.assets || 'map/';
       var th = Object.assign({ hot: 25, cold: 18, humid: 65 }, (ctx.store.config.settings || {}).thresholds, cfg.thresholds);
-      var floors = PH.mapFloors(ctx.store.config);
+      var allFloors = PH.mapFloors(ctx.store.config);
+      // every floor at once: one map per floor, side by side or one above the other
+      if (cfg.split && !cfg.floor && allFloors.length > 1) {
+        el.classList.add('mmap-split', 'split-' + (cfg.split === 'stack' ? 'stack' : 'side'));
+        var def = PH.modules['marauders-map'];
+        var subs = allFloors.map(function (f, i) {
+          var pane = U.el('div', 'ph-marauders-map mmap-pane');
+          el.appendChild(pane);
+          return def.create(pane, Object.assign({}, cfg, { split: '', floor: f.id, followMotion: false, spells: i === 0 && cfg.spells !== false }), ctx);
+        });
+        var each = function (fn) { return function () { var a = arguments; subs.forEach(function (x) { if (x && x[fn]) x[fn].apply(x, a); }); }; };
+        return { update: each('update'), onShow: each('onShow'), destroy: each('destroy') };
+      }
+      // one chosen floor, or all of them with buttons
+      var floors = cfg.floor ? allFloors.filter(function (f) { return f.id === cfg.floor; }) : allFloors;
+      if (!floors.length) floors = allFloors;
       var seq = 0, cur = null, R = {}, map, sky, stars, owl, watch = {}, doors = [], devices = [];
       var intro = cfg.intro !== false && !reducedMotion();
       var inkT = [];
@@ -1121,6 +1140,7 @@
       }
       function paintTabs() {
         tabs.textContent = '';
+        if (floors.length === 1 && cfg.floor) tabs.appendChild(U.el('span', 'mmap-tab on mmap-only', floors[0].name));
         if (floors.length > 1) floors.forEach(function (f) {
           var b = U.el('button', 'mmap-tab' + (f === cur ? ' on' : ''), f.name);
           if (floorEntities(f, 'motion').some(on)) b.classList.add('moving');
@@ -1136,8 +1156,8 @@
         }
       }
 
-      var saved = localStorage.getItem('ph.floor');
-      build(floors.filter(function (f) { return f.id === saved; })[0] || floors[0]);
+      // the map opens on the Ground Floor (the family's choice), or the only floor it shows
+      build(floors.filter(function (f) { return f.builtin === 'ground-floor'; })[0] || floors[0]);
       // once a minute: the sky, and every room again (a safety net, so nothing stays drawn after its sensor changed)
       ctx.every(function () { if (map) { updateSky(); Object.keys(R).forEach(updateRoom); } }, 60000);
 

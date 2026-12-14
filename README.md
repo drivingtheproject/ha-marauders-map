@@ -120,7 +120,9 @@ With the Marauder theme, a home with no name of its own is called **MARAUDEROS**
   press 📍 Robot is here, then 🗺 Pick on map and tap the same spot; do it in 3 places far apart. Other robots work
   through any entity with a `vacuum_position` attribute (e.g. a map-extractor camera). Without calibration, or if
   the position can't be read, the robot wanders its drawn path while cleaning. The map stretches to fill
-  its space; switch that off in the page designer to keep its shape. Entities named `replace_me_…` are placeholders: pick the real ones in 🔑 → Floors → Ground Floor.
+  its space; switch that off in the page designer to keep its shape. The map opens on the Ground Floor. In the
+  page designer (or 🔑 → Pages) each map card can show **all floors** with buttons, **only one floor** (put two
+  cards side by side for your own layout), or **every floor at once**, side by side or one above the other. Entities named `replace_me_…` are placeholders: pick the real ones in 🔑 → Floors → Ground Floor.
   Add more floors there too: upload a plan, drag to draw each room, then pick its lights, motion,
   temperature, humidity and smoke sensors.
 - **Bluey theme floors**: with the Bluey theme (🔑 → PIN & theme) both built-in floors switch to their own sunny
