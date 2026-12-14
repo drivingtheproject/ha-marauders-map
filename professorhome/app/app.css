@@ -599,6 +599,8 @@ html[data-theme="bluey"] .ph-admin { background: #f3f9ff; }
 /* ═════════ the map's ink: draw-in, floor wipe, candles, spells ═════════ */
 .mmap-ink { position: absolute; inset: 0; z-index: 20; cursor: pointer; transition: opacity .9s ease; }
 .mmap-ink.done { opacity: 0; pointer-events: none; }
+.mmap-ink.waiting, .mmap-ink.waiting * { animation-play-state: paused !important; }
+.mmap.inkwait > :not(.mmap-ink) { visibility: hidden; }
 .mmap-ink.leaving { animation: mmap-fadein .55s ease both; cursor: default; }
 .mmap-ink > img, .mmap-paper.plain, .mmap-pen { position: absolute; inset: 0; width: 100%; height: 100%; }
 .mmap-paper.plain { background: radial-gradient(ellipse at 50% 45%, #f8e6c6, #e6c79c); }
@@ -832,7 +834,7 @@ html[data-theme="bluey"] .rm-preset:nth-child(3n+3) { background: #5bb04a; }
 #ph-debug { position: fixed; left: 8px; bottom: 8px; z-index: 9999; max-width: 46vw; margin: 0; padding: 8px 10px; background: rgba(0, 0, 0, .78); color: #b9f6ca; font: 12px/1.4 monospace; border-radius: 8px; pointer-events: none; white-space: pre-wrap; }
 /* the map with every floor at once */
 .ph-marauders-map.mmap-split { flex-direction: row; align-items: stretch; gap: 14px; }
-.ph-marauders-map.mmap-split.split-stack { flex-direction: column; }
+.ph-marauders-map.mmap-split.split-stack, .ph-marauders-map.mmap-split.auto-stack { flex-direction: column; }
 .mmap-split > .mmap-pane { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .mmap-split > .mmap-pane + .mmap-pane .mmap-offline { display: none; }
 .mmap-tab.mmap-only { cursor: default; }
@@ -888,3 +890,37 @@ html[data-theme="bluey"] .mmap-editpanel { background: #fff; border-radius: 20px
 .ph-task-pts.bonus { background: linear-gradient(#fff2a8, #f2c94c); }
 .ad-ptslabel { font-size: 13px; opacity: .8; margin-right: -6px; }
 .ph-admin input.ad-pts { width: 64px; }
+
+/* ═════════ phones, tablets and screens turned upright: the page scrolls in one column ═════════ */
+.ph-drawer button.ph-dbtn { flex-shrink: 0; }                  /* the rail scrolls instead of squashing its buttons */
+.ph-drawer { overflow-y: auto; scrollbar-width: none; }
+.ph-drawer::-webkit-scrollbar { display: none; }
+.ph-drawer-pages { flex: 1 0 auto; }
+.ph-page.stacked.active { display: grid; align-content: start; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.ph-page.stacked .ph-slot { min-height: auto; }
+.ph-page.stacked .ph-module { flex: none; }
+.ph-page.stacked .ph-module.grow { min-height: 60vh; }
+.ph-page.stacked .ph-module.compact.grow, .ph-page.stacked .ph-slot .ph-calendar.compact { min-height: 0; }
+.ph-page.stacked .ph-marauders-map.grow, .ph-page.stacked .ph-marauders-map { min-height: 0; }
+.ph-page.stacked .ph-marauders-map .mmap-stage { flex: none; aspect-ratio: 1.42; height: auto; }
+.ph-page.stacked .ph-marauders-map.mmap-split .mmap-stage { aspect-ratio: 1.42; }
+.ph-page.stacked .ph-module.ph-drawing { min-height: 50vh; }
+
+/* phones: the drawer becomes a bar along the bottom that scrolls sideways */
+@media (max-width: 700px) {
+  #app.has-nav { flex-direction: column; }
+  .ph-drawer { order: 2; width: auto; height: auto; flex-direction: row; align-items: stretch; gap: 4px; padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
+    overflow-x: auto; overflow-y: hidden; border-right: 0; border-top: 1px solid rgba(var(--edge-rgb), .3); }
+  .ph-drawer .ph-house { display: none; }
+  .ph-drawer-pages, .ph-drawer-foot { flex: 0 0 auto; flex-direction: row; gap: 4px; overflow: visible; }
+  .ph-drawer-foot { border-top: 0; padding-top: 0; border-left: 1px solid rgba(var(--edge-rgb), .3); padding-left: 4px; }
+  .ph-drawer button.ph-dbtn, .ph-drawer button.ph-profile { width: 70px; min-height: 60px; margin: 0; padding: 4px 2px; font-size: 12px; }
+  .ph-drawer .ph-dbtn .ph-dicon { width: 34px; height: 34px; line-height: 34px; font-size: 22px; }
+  .ph-drawer .ph-dbtn .ph-dlabel { -webkit-line-clamp: 1; }
+  .ph-drawer .ph-profile .ph-dlabel small { display: none; }
+  .ph-drawer .ph-dbtn .ph-dbadge { top: 2px; right: 6px; }
+  :root { --gap: 10px; }
+  .ph-card { padding: 12px 14px; }
+  .ad-tabs { overflow-x: auto; scrollbar-width: none; }
+  .ph-mockpanel { bottom: 80px; }
+}

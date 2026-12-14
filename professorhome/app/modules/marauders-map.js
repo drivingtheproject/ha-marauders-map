@@ -390,6 +390,13 @@
       // every floor at once: one map per floor, side by side or one above the other
       if (cfg.split && !cfg.floor && allFloors.length > 1) {
         el.classList.add('mmap-split', 'split-' + (cfg.split === 'stack' ? 'stack' : 'side'));
+        // side by side on a screen turned upright: put the floors one above the other instead
+        if (cfg.split !== 'stack') {
+          var upright = function () { el.classList.toggle('auto-stack', el.clientHeight > el.clientWidth * 1.05); };
+          if (window.ResizeObserver) new ResizeObserver(upright).observe(el);
+          window.addEventListener('resize', upright);
+          setTimeout(upright, 0);
+        }
         var def = PH.modules['marauders-map'];
         var subs = allFloors.map(function (f, i) {
           var pane = U.el('div', 'ph-marauders-map mmap-pane');
@@ -804,7 +811,13 @@
         var w = stage.clientWidth, h = stage.clientHeight;
         if (!w || !h) return;
         var mw = Math.min(w, h * ratio), mh = mw / ratio;
-        if (cfg.stretch !== false) { mw = w; mh = h; }      // fill the space; everything on the map is placed in percent
+        if (cfg.stretch !== false) {
+          // fill the space (everything on the map is placed in percent), but never squash or pull it out of
+          // shape by more than a quarter: on a screen turned upright the map keeps its look and sits in the middle
+          var nat = view ? (view[2] - view[0]) / (view[3] - view[1]) : ratio, sr = w / h, MAXS = 1.25;
+          var r2 = Math.max(nat / MAXS, Math.min(nat * MAXS, sr));
+          if (sr > r2) { mh = h; mw = h * r2; } else { mw = w; mh = w / r2; }
+        }
         var v = view;
         if (v) {
           // only part of the picture is shown (the house, without the empty margin round it): the whole map is
@@ -1093,6 +1106,12 @@
         stage.textContent = '';
         map = U.el('div', 'mmap' + (art ? ' is-art art-' + floor.builtin + (art.theme ? ' theme-' + art.theme : '') : ' is-plain'));
         stage.appendChild(map);
+        // first open with the ink intro: show plain paper until the pen starts (no flash of the finished map)
+        if (intro && !editing && Date.now() - lastInk > 4000) {
+          map.classList.add('inkwait');
+          map.style.backgroundColor = paperColor();
+          var w = map; inkT.push(setTimeout(function () { w.classList.remove('inkwait'); }, 900));
+        }
         view = art && art.view || null;
         ratio = view ? (view[2] - view[0]) / (view[3] - view[1]) : art ? art.w / art.h : (floor.width && floor.height ? floor.width / floor.height : 4 / 3);
         var baseImg = full(art ? art.base : floor.image, 'mmap-base');
@@ -1214,8 +1233,12 @@
         var old = map.querySelector('.mmap-ink'); if (old) old.remove();
         map.classList.remove('inking', 'inked');
       }
+      function paperColor() { return document.documentElement.dataset.theme === 'bluey' ? '#d0e59c' : '#f0d1a9'; }
+      // fetch the paper and ink pictures early, so the draw-in never waits on the network
+      floors.forEach(function (f) { var a = artOf(f); if (a) [a.paper, a.ink].forEach(function (u) { var i = new Image(); i.src = A(u); }); });
       function inkLayer(floor) {
-        var box = U.el('div', 'mmap-ink');
+        var box = U.el('div', 'mmap-ink waiting');
+        box.style.backgroundColor = paperColor();   // solid paper even before its picture is ready
         var vbW = 1000, vbH = 1000 / ratio, sx = vbW / 100, sy = vbH / 100;
         var art = artOf(floor);
         if (art) {
@@ -1272,11 +1295,20 @@
         clearInk();
         lastInk = Date.now();
         var box = inkLayer(cur);
-                map.appendChild(box);
+        map.appendChild(box);
         map.classList.add('inking');
+        map.classList.remove('inkwait');
         // the marks wait for the ink, then pop in one after another
         [].forEach.call(map.querySelectorAll('.mmap-tap'), function (t, i) { t.style.setProperty('--i', i); });
-        inkT.push(setTimeout(finishInk, 3000));
+        // the pen starts once its paper and ink are decoded (at most 0.7 s), so nothing jumps in half-drawn
+        var pics = [].slice.call(box.querySelectorAll('img')).map(function (i) { return i.decode ? i.decode().catch(function () {}) : null; });
+        var go = function () {
+          if (!box.classList.contains('waiting')) return;
+          box.classList.remove('waiting');
+          inkT.push(setTimeout(finishInk, 3000));
+        };
+        Promise.all(pics).then(go);
+        inkT.push(setTimeout(go, 700));
       }
       // to another floor: "Mischief managed" wipes this one away, then the next one is drawn
       function goFloor(f) {
@@ -1487,6 +1519,7 @@
         onShow: function (entered) {
           fit();
           if (entered && !editing && Date.now() - lastInk > 4000) play();
+          else if (map) map.classList.remove('inkwait');
         },
         destroy: function () { if (panel) panel.close(); devices.forEach(function (o) { if (o.anim) o.anim.cancel(); }); clearInk(); if (ro) ro.disconnect(); window.removeEventListener('resize', fit); }
       };

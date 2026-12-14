@@ -407,6 +407,25 @@
   // ── approvals ────────────────────────────────────────────────────────────
   A.tabs.approvals = function (main, S) {
     var ctx = S.ctx, act = ctx.store.activity, cfg = ctx.store.config;
+    // kids whose screen time ran out
+    var locked = F.members(ctx).filter(function (m) { return m.role === 'kid' && PH.App.lockedUntil(m.id); });
+    if (locked.length) {
+      main.appendChild(el('h2', null, '🔒 Screen time used up'));
+      locked.forEach(function (m) {
+        main.appendChild(row(el('span', 'ad-grow', m.name + ' is locked until ' + PH.App.untilText(PH.App.lockedUntil(m.id))),
+          btn('Unlock', 'small', function () { PH.App.unlockKid(m, S.me).then(function () { main.textContent = ''; A.tabs.approvals(main, S); }); })));
+      });
+    }
+    // how long each kid has used the frame today (all screens)
+    var kids = F.members(ctx).filter(function (m) { return m.role === 'kid'; });
+    if (kids.length) {
+      main.appendChild(el('h2', null, '📱 Screen time today'));
+      kids.forEach(function (m) {
+        var L = PH.App.kidLimit(m), used = PH.App.usedToday(m.id);
+        main.appendChild(row(el('span', 'ad-grow', m.name), el('span', null, used + ' min' + (L.day ? ' of ' + L.day : '')),
+          el('small', 'ad-hint', L.min ? L.min + ' min in one go' : 'no limit in one go')));
+      });
+    }
     main.appendChild(el('h2', null, 'Waiting for a grown-up'));
     var any = false;
     Object.keys(act.done || {}).sort().reverse().forEach(function (day) {
@@ -538,6 +557,23 @@
       main.appendChild(field('Their calendars', cals, 'Events in these show in their colour, and \u201C+ Event\u201D for them goes there. A kid sees every calendar but adds, changes and deletes events only in these.'));
       main.appendChild(field('PIN', pin, 'Grown-ups need a PIN to open these pages. A kid’s PIN is asked only if “kids use PINs” is on in Settings.'));
       if (m.pin) main.appendChild(clearPin);
+      // screen time (kids): how long in one go, then their profile is locked on every screen
+      var st0 = ctx.store.config.settings || {};
+      var lim = num(m.screenMinutes == null ? '' : m.screenMinutes, 0), lockH = num(m.lockHours == null ? '' : m.lockHours, 0);
+      var dayLim = num(m.dailyMinutes == null ? '' : m.dailyMinutes, 0);
+      dayLim.placeholder = String(st0.kidDailyMinutes == null ? 60 : st0.kidDailyMinutes);
+      lim.placeholder = String(st0.kidLimitMinutes == null ? 15 : st0.kidLimitMinutes); lockH.placeholder = String(st0.kidLockHours == null ? 2 : st0.kidLockHours);
+      var timeBox = el('div');
+      timeBox.appendChild(row(field('Screen time in one go (minutes, 0 = no limit)', lim), field('Then locked for (hours)', lockH)));
+      timeBox.appendChild(field('Screen time a day, in all (minutes, 0 = no limit)' + (isNew ? '' : ' · used today: ' + PH.App.usedToday(m.id) + ' min'), dayLim,
+        'When it’s used up, their profile is locked until tomorrow.'));
+      var lockedTill = PH.App.lockedUntil(m.id);
+      if (!isNew && lockedTill) timeBox.appendChild(row(el('span', 'ad-grow', '🔒 Locked until ' + PH.App.untilText(lockedTill)),
+        btn('Unlock now', 'small', function () { PH.App.unlockKid(m, S.me).then(function () { edit(m); }); })));
+      timeBox.appendChild(el('p', 'ad-hint', 'Empty = the house default from Settings.'));
+      main.appendChild(timeBox);
+      function showTime() { timeBox.style.display = role.value === 'kid' ? '' : 'none'; }
+      role.addEventListener('change', showTime); showTime();
       if (!isNew) {
         var have = D.points(ctx.store.activity, m.id);
         var amt = num(5);
@@ -568,6 +604,8 @@
             var rec = { id: m.id, name: nm, nick: nick.value.trim() || undefined, role: role.value, color: color, emoji: emoji.value || undefined, icon: emoji.icon || undefined,
               picture: photo || undefined, person: person.value || undefined,
               calendars: cals.value().length ? cals.value() : undefined,
+              screenMinutes: lim.value === '' ? undefined : +lim.value, lockHours: lockH.value === '' ? undefined : +lockH.value,
+              dailyMinutes: dayLim.value === '' ? undefined : +dayLim.value,
               pin: clearPin.input.checked ? undefined : (p ? D.hashPin(p) : m.pin) };
             var i = c.members.map(function (x) { return x.id; }).indexOf(m.id);
             if (i >= 0) c.members[i] = rec; else c.members.push(rec);
@@ -1145,6 +1183,11 @@
     var kidT = num(st.kidTimeoutMinutes == null ? 10 : st.kidTimeoutMinutes, 0);
     main.appendChild(row(field('The frame rests on', home, 'Who the frame shows when a kid’s time is up.'),
       field('Kids switch back after (minutes untouched, 0 = never)', kidT)));
+    var kidLim = num(st.kidLimitMinutes == null ? 15 : st.kidLimitMinutes, 0), kidLock = num(st.kidLockHours == null ? 2 : st.kidLockHours, 0);
+    main.appendChild(row(field('Kids’ screen time in one go (minutes, 0 = no limit)', kidLim, 'Each kid can have their own in People.'),
+      field('Then their profile is locked for (hours)', kidLock, 'On every screen. A parent can unlock it.')));
+    var kidDay = num(st.kidDailyMinutes == null ? 60 : st.kidDailyMinutes, 0);
+    main.appendChild(field('Kids’ screen time a day, in all (minutes, 0 = no limit)', kidDay, 'Used up: locked until tomorrow.'));
     main.appendChild(kidPins);
     main.appendChild(row(field('Shopping list for “add to the list”', shop), field('New events go in', famCal)));
     main.appendChild(field('Photo slideshow after (minutes untouched, 0 = off)', saver));
@@ -1155,7 +1198,8 @@
             idleReturnSeconds: +idle.value || 0, kidPins: kidPins.input.checked, shoppingList: shop.value || undefined, familyCalendar: famCal.value || undefined,
             screensaverMinutes: +saver.value || 0,
             theme: theme.value,
-            homeProfile: home.value || undefined, kidTimeoutMinutes: kidT.value === '' ? 10 : +kidT.value
+            homeProfile: home.value || undefined, kidTimeoutMinutes: kidT.value === '' ? 10 : +kidT.value,
+            kidLimitMinutes: kidLim.value === '' ? 15 : +kidLim.value, kidDailyMinutes: kidDay.value === '' ? 60 : +kidDay.value, kidLockHours: kidLock.value === '' ? 2 : +kidLock.value
           });
         });
       })));
