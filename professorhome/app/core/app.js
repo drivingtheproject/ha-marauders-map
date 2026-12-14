@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.16.3';
+  var VERSION = PH.VERSION = '3.16.4';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -205,7 +205,7 @@
     // one-off upgrades of a saved setup (kept in memory until the next save writes them)
     migrate: function (c) {
       if (!c || c.calV >= 1) return;
-      // 3.16.3: calendars open in Month view (the old starter page said Week)
+      // 3.16.4: calendars open in Month view (the old starter page said Week)
       (c.pages || []).forEach(function (p) { (p.modules || []).forEach(function (m) { if (m.type === 'calendar' && m.view === 'week') m.view = 'month'; }); });
       c.calV = 1;
     },
@@ -389,7 +389,7 @@
     // the house theme (old saved names fall back to Marauder)
     THEMES: [['marauder', 'Marauder (parchment and ink)'], ['bluey', 'Bluey (sunny blue and orange)']],
     // what a point looks like: Marauder = house-point gem, Bluey = dog bone; and the bonus sparkle
-    pointIcon: function () { return document.documentElement.dataset.theme === 'bluey' ? '🦴' : '💎'; },
+    pointIcon: function () { return document.documentElement.dataset.theme === 'bluey' ? '🥣' : '💎'; },
     bonusIcon: function () { return document.documentElement.dataset.theme === 'bluey' ? '🎉' : '✨'; },
     applyTheme: function () {
       var t = ((App.store && App.store.config.settings) || {}).theme;
