@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.23.0';
+  var VERSION = PH.VERSION = '3.24.0';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -76,7 +76,7 @@
       var back = U.el('div', 'ph-modal-back');
       var box = U.el('div', 'ph-modal parchment');
       box.appendChild(U.el('h2', null, title));
-      if (text) box.appendChild(U.el('p', null, text));
+      if (text && text.nodeType) box.appendChild(text); else if (text) box.appendChild(U.el('p', null, text));
       var row = U.el('div', 'ph-modal-buttons');
       (choices || [{ label: 'OK', value: true }]).forEach(function (c) {
         var b = U.el('button', 'ph-btn ' + (c.cls || ''), c.label);
@@ -139,6 +139,8 @@
       { id: 'today', title: 'Today', icon: '🌅', layout: 'three',
         modules: [{ type: 'routine', area: 'left', grow: true }, { type: 'meals', area: 'middle', grow: true },
           { type: 'presence', area: 'right' }, { type: 'bins', area: 'right' }, { type: 'riddle', area: 'right', grow: true }] },
+      { id: 'kidsweek', title: 'Kids’ week', icon: '🧒', layout: 'three',
+        modules: [{ type: 'rota', area: 'left', grow: true }, { type: 'schoolbag', area: 'middle', grow: true }, { type: 'goals', area: 'right', grow: true }] },
       { id: 'together', title: 'Together', icon: '💌', layout: 'grid',
         modules: [{ type: 'messages', area: 'a', grow: true }, { type: 'outfit', area: 'b', grow: true },
           { type: 'countdown', area: 'c', grow: true }, { type: 'photoday', area: 'd', grow: true }] },
@@ -239,12 +241,12 @@
     migrate: function (c) {
       App.addPages(c);
       if (!c || c.calV >= 1) return;
-      // 3.23.0: calendars open in Month view (the old starter page said Week)
+      // 3.24.0: calendars open in Month view (the old starter page said Week)
       (c.pages || []).forEach(function (p) { (p.modules || []).forEach(function (m) { if (m.type === 'calendar' && m.view === 'week') m.view = 'month'; }); });
       c.calV = 1;
     },
     // new built-in pages, added once to a house that already has its own pages
-    NEW_PAGES: [[1, ['learn', 'games']], [2, ['today']], [3, ['homecheck']], [4, ['together']]],
+    NEW_PAGES: [[1, ['learn', 'games']], [2, ['today']], [3, ['homecheck']], [4, ['together']], [5, ['kidsweek']]],
     addPages: function (c) {
       if (!c || !c.pages || !c.pages.length) return;
       var v = c.pagesV || 0, defs = PH.defaultPages();
