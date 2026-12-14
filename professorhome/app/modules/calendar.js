@@ -4,7 +4,7 @@
  * calendars, both ways. No Home Assistant involved.
  * Colours: a person's own calendar (set on their profile), else their name in the event title
  * ("Riya: dentist"), else the calendar's colour.
- * Options: view ('week' | 'month' | 'day' | 'agenda'), compact (sidebar list), entities,
+ * Options: view ('month' (default) | 'week' | 'day' | 'agenda'), compact (sidebar list), entities,
  *          calendars (source ids, none = all), days (list view), max, addTo. */
 (function () {
   'use strict';
@@ -32,7 +32,7 @@
     label: 'Calendar',
     options: [
       { key: 'title', label: 'Title', type: 'text' },
-      { key: 'view', label: 'Starts in', type: 'select', choices: [['week', 'Week'], ['month', 'Month'], ['day', 'Day'], ['agenda', 'List']] },
+      { key: 'view', label: 'Starts in', type: 'select', choices: [['month', 'Month'], ['week', 'Week'], ['day', 'Day'], ['agenda', 'List']] },
       { key: 'compact', label: 'Small list (for a side column)', type: 'bool' },
       { key: 'calendars', label: 'Calendars (none = all)', type: 'calendars' },
       { key: 'addTo', label: 'New events go in', type: 'calendar' },
@@ -41,7 +41,7 @@
     ],
     create: function (el, cfg, ctx) {
       var compact = !!cfg.compact;
-      var view = compact ? 'agenda' : (cfg.view || 'week');
+      var view = compact ? 'agenda' : (cfg.view || 'month');
       var anchor = startOfDay(new Date());
       var hidden = {};              // member id or calendar id switched off with the chips
       var events = [], loadedKey = null, busy = false, problem = null;

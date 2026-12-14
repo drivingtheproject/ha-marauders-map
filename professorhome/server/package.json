@@ -1,6 +1,6 @@
 {
   "name": "professorhome-server",
-  "version": "3.16.1",
+  "version": "3.16.6",
   "private": true,
   "description": "Serves the ProfessorHome family app and keeps its data. No dependencies.",
   "main": "server.js",

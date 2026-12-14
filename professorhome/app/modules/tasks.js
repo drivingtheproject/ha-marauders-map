@@ -33,7 +33,7 @@
           var n = U.el('div', 'ph-task-who');
           n.appendChild(U.el('div', 'ph-face-name', m.nick || m.name));
           var streak = D.streak(ctx.store.config, ctx.store.activity, m.id);
-          n.appendChild(U.el('div', 'ph-coin small', '⭐ ' + m.points + (streak > 1 ? '  🔥' + streak : '')));
+          n.appendChild(F.coin(m.points, 'small', streak > 1 ? '  🔥' + streak : ''));
           h.appendChild(n);
           col.appendChild(h);
           col.appendChild(F.taskList(ctx, m, { empty: 'Free day!' }));

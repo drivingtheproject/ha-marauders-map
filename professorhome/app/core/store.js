@@ -185,7 +185,7 @@
 
     // mutations on an activity copy (used inside store.edit('activity', ...))
     addPoints: function (act, memberId, delta, reason) {
-      act.points[memberId] = Math.max(0, (act.points[memberId] || 0) + delta);
+      act.points[memberId] = (act.points[memberId] || 0) + delta;     // can go below 0 (points taken for a task not done)
       act.ledger.unshift({ at: Date.now(), member: memberId, delta: delta, reason: reason });
       if (act.ledger.length > 400) act.ledger.length = 400;
     },

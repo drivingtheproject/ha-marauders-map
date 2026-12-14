@@ -331,7 +331,6 @@
     if (a && a.bluey && document.documentElement.dataset.theme === 'bluey') return a._bluey || (a._bluey = Object.assign({}, a, a.bluey, { theme: 'bluey' }));
     return a;
   }
-  var SWEAR = 'I solemnly swear that I am up to no good', MANAGED = 'Mischief managed';
   var lastInk = 0;
 
   // a rectangle as a slightly shaky pen line (the wobble is baked in, so it costs nothing to draw)
@@ -1215,11 +1214,6 @@
         var old = map.querySelector('.mmap-ink'); if (old) old.remove();
         map.classList.remove('inking', 'inked');
       }
-      function phrase(box, words) {
-        var p = U.el('div', 'mmap-phrase' + (cur && cur.builtin ? ' on-' + cur.builtin : ''));
-        p.appendChild(U.el('span', null, words));
-        box.appendChild(p);
-      }
       function inkLayer(floor) {
         var box = U.el('div', 'mmap-ink');
         var vbW = 1000, vbH = 1000 / ratio, sx = vbW / 100, sy = vbH / 100;
@@ -1278,8 +1272,7 @@
         clearInk();
         lastInk = Date.now();
         var box = inkLayer(cur);
-        phrase(box, document.documentElement.dataset.theme === 'bluey' ? 'Here we go!' : SWEAR);
-        map.appendChild(box);
+                map.appendChild(box);
         map.classList.add('inking');
         // the marks wait for the ink, then pop in one after another
         [].forEach.call(map.querySelectorAll('.mmap-tap'), function (t, i) { t.style.setProperty('--i', i); });
@@ -1295,8 +1288,7 @@
         var paper = U.el(ca ? 'img' : 'div', 'mmap-paper' + (ca ? '' : ' plain'));
         if (ca) { paper.src = A(ca.paper); paper.alt = ''; }
         box.appendChild(paper);
-        phrase(box, document.documentElement.dataset.theme === 'bluey' ? 'All done!' : MANAGED);
-        map.appendChild(box);
+                map.appendChild(box);
         inkT.push(setTimeout(function () { build(f); play(); }, 1100));
       }
 

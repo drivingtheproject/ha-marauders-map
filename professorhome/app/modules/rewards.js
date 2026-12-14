@@ -22,7 +22,7 @@
             var row = U.el('button', 'ph-request');
             row.appendChild(F.avatar(ctx, m, 36));
             row.appendChild(U.el('span', null, m.name + ' wants ' + r.name));
-            row.appendChild(U.el('span', 'ph-reward-cost', '⭐ ' + r.cost));
+            row.appendChild(U.el('span', 'ph-reward-cost', PH.App.pointIcon() + ' ' + r.cost));
             row.onclick = function () { decide(m, r); };
             q.appendChild(row);
           });
@@ -34,7 +34,7 @@
           var row = U.el('button', 'ph-reward' + (r.cost > best ? ' locked' : ''));
           row.appendChild(U.el('span', 'ph-reward-icon', r.icon || '🎁'));
           row.appendChild(U.el('span', 'ph-reward-name', r.name));
-          row.appendChild(U.el('span', 'ph-reward-cost', '⭐ ' + r.cost));
+          row.appendChild(U.el('span', 'ph-reward-cost', PH.App.pointIcon() + ' ' + r.cost));
           row.onclick = function () { pick(r); };
           list.appendChild(row);
         });
@@ -60,7 +60,7 @@
         var can = who.filter(function (m) { return m.points >= r.cost; });
         if (!can.length) { ctx.toast('Nobody has ' + r.cost + ' points yet. Keep going!'); return; }
         ctx.ask((r.icon || '') + ' ' + r.name, 'Costs ' + r.cost + ' points. Who is it for?',
-          can.map(function (m) { return { label: m.name + ' (⭐ ' + m.points + ')', value: m }; })).then(function (m) {
+          can.map(function (m) { return { label: m.name + ' (' + PH.App.pointIcon() + ' ' + m.points + ')', value: m }; })).then(function (m) {
           if (!m) return;
           ctx.ask(r.name + ' for ' + m.name, 'A grown-up needs to say yes.', [
             { label: 'A grown-up is here', value: 'now' }, { label: 'Ask later', value: 'later', cls: 'ghost' }
