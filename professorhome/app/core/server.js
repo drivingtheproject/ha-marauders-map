@@ -96,6 +96,10 @@
       return Promise.reject(new Error('unknown ' + what));
     },
 
+    // ── pings to the grown-ups' phones (Home Assistant notify) ──
+    notifyServices: function () { return this.api('GET', '/api/notify/services'); },
+    notifyTest: function (targets) { return this.api('POST', '/api/notify/test', { targets: targets }); },
+
     // ── weather for the house, and voice notes ──
     weather: function () { return this.api('GET', '/api/weather'); },
     uploadVoice: function (blob) {

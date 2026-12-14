@@ -137,6 +137,8 @@ function putDoc(key, value, baseRev, by) {
   const doc = { rev: rev + 1, value: value, at: Date.now() };
   store.docs[key] = doc;
   writeJSON(STORE_FILE, store);
+  if (key === 'activity') { try { notify.watch(cur && cur.value, value); } catch (e) { console.error(e); } }
+  docWatchers.forEach(fn => { try { fn(key, cur && cur.value, value); } catch (e) { console.error(e); } });
   broadcast('doc', { key: key, rev: doc.rev, value: value, by: by ? String(by).slice(0, 20) : undefined });
   return { doc: doc };
 }
@@ -343,6 +345,21 @@ const outlookRoute = require('./outlook')(helpers);
 const immichRoute = require('./immich')(helpers);
 const hass = require('./hass')(Object.assign({ hassUrl, setHassUrl }, helpers));
 
+// Home Assistant's REST API with the shared token (for pings to phones and MQTT through HA)
+async function hassFetch(pathname, body) {
+  const url = hassUrl(), token = secrets.hass && secrets.hass.token;
+  if (!url || !token) throw new Error('Home Assistant is not connected on the server (🔑 → Connections)');
+  const r = await fetch(url + pathname, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) throw new Error('Home Assistant answered ' + r.status + ' ' + (await r.text().catch(() => '')).slice(0, 120));
+  return r.json().catch(() => null);
+}
+const hassCall = (domain, service, data) => hassFetch('/api/services/' + domain + '/' + service, data || {});
+const hassGet = p => hassFetch(p);
+const config = () => store.docs.config && store.docs.config.value;
+const docWatchers = [];
+const notify = require('./notify')(Object.assign({ hassCall, hassGet, config }, helpers));
+
 // ── router ──────────────────────────────────────────────────────────────────
 async function route(req, res) {
   const u = new URL(req.url, 'http://x');
@@ -403,6 +420,7 @@ async function route(req, res) {
   if (p.startsWith('/api/immich/')) return immichRoute(req, res, p.slice(12), u.searchParams);
   if (p === '/api/hass/token' && m === 'POST') return hassToken(req, res);
   if (p.startsWith('/api/hass/')) return hass.route(req, res, p.slice(10));
+  if (p.startsWith('/api/notify/')) return notify.route(req, res, p.slice(12));
   if (p === '/api/geocode' && m === 'GET') {
     // place search for 🔑 → Home (Open-Meteo, free, no key)
     const q = (u.searchParams.get('q') || '').trim().slice(0, 80);

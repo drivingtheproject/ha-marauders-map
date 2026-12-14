@@ -347,7 +347,7 @@
     var isAdmin = D.canManage(me);   // every parent gets every page, settings included
     var tabs = [
       ['approvals', '✅ Approvals'], ['people', '👪 People'], ['tasks', '🧹 Tasks'],
-      ['rewards', '🎁 Rewards'], ['lists', '🛒 Lists'], ['bins', '🗑 Bins'], ['alerts', '🚨 Alerts'], ['photos', '🖼 Photos'], ['log', '📜 Log']
+      ['rewards', '🎁 Rewards'], ['lists', '🛒 Lists'], ['bins', '🗑 Bins'], ['alerts', '🚨 Alerts'], ['night', '🌙 Night & bedtime'], ['phones', '📱 Phone pings'], ['photos', '🖼 Photos'], ['log', '📜 Log']
     ];
     tabs = tabs.concat([['me', '🔐 PIN & theme']]);
     if (isAdmin) tabs = [['home', '🏡 Home'], ['connections', '🔌 Connections']].concat(tabs).concat([['pages', '🗂 Pages'], ['calendars', '📅 Calendars'], ['floors', '🏠 Floors'], ['spells', '🪄 Spells'], ['settings', '⚙️ Settings']]);
@@ -414,6 +414,26 @@
       locked.forEach(function (m) {
         main.appendChild(row(el('span', 'ad-grow', m.name + ' is locked until ' + PH.App.untilText(PH.App.lockedUntil(m.id))),
           btn('Unlock', 'small', function () { PH.App.unlockKid(m, S.me).then(function () { main.textContent = ''; A.tabs.approvals(main, S); }); })));
+      });
+    }
+    // kids who asked to be unlocked
+    if ((act.unlockAsks || []).length) main.appendChild(el('h2', null, '🙋 Asking to be unlocked'));
+    (act.unlockAsks || []).forEach(function (r) {
+      var m = D.member(cfg, r.member); if (!m) return;
+      main.appendChild(row(el('span', 'ad-grow', '🙋 ' + m.name + ' asks to be unlocked' + (r.why ? ' · ' + r.why : '')),
+        btn('Unlock', 'small', function () { PH.App.unlockKid(m, S.me).then(function () { main.textContent = ''; A.tabs.approvals(main, S); }); }),
+        btn('Not now', 'ghost small', function () {
+          ctx.store.edit('activity', function (a) { a.unlockAsks = (a.unlockAsks || []).filter(function (x) { return x.id !== r.id; }); },
+            { who: S.me.name, what: 'said not now to unlocking ' + m.name });
+        })));
+    });
+    // quiet times going on now (school, bedtime, homework first)
+    var quiet = F.members(ctx).filter(function (m) { return m.role === 'kid' && PH.quiet.now(m); });
+    if (quiet.length) {
+      main.appendChild(el('h2', null, '🌙 Quiet time now'));
+      quiet.forEach(function (m) {
+        main.appendChild(row(el('span', 'ad-grow', m.name + ': ' + PH.quiet.text(PH.quiet.now(m))),
+          btn('Let them off', 'ghost small', function () { PH.App.unlockKid(m, S.me).then(function () { main.textContent = ''; A.tabs.approvals(main, S); }); })));
       });
     }
     // how long each kid has used the frame today (all screens)
@@ -552,6 +572,102 @@
             items: rows.filter(function (i) { return i.entity.value.trim(); }).map(function (i) {
               return { entity: i.entity.value.trim(), kind: i.kind.value, camera: i.camera.value.trim() || undefined, name: i.name.value.trim() || undefined };
             }) } });
+        });
+      })));
+  };
+
+  // ── night: the frame sleeps, and kids' quiet times (school, bedtime, homework first) ──
+  A.tabs.night = function (main, S) {
+    var ctx = S.ctx, st = ctx.store.config.settings || {}, n = st.night || {};
+    function time(v) { var i = text(v, ''); i.type = 'time'; i.className = 'ad-small ad-time'; return i; }
+    main.appendChild(el('h2', null, '🌙 Night screen'));
+    main.appendChild(el('p', 'ad-hint', 'At night the frame goes to a dim clock once nobody touches it. A touch wakes it, and so does a motion sensor from Home Assistant.'));
+    var on = check(n.on, 'Night screen on');
+    var from = time(n.from || '22:00'), to = time(n.to || '06:30');
+    var look = select([['clock', 'A dim clock'], ['black', 'Black']], n.look || 'clock');
+    var idle = num(n.idleMin == null ? 1 : n.idleMin, 1), wake = num(n.wakeMin == null ? 2 : n.wakeMin, 1), day = num(n.daySleepMin || 0, 0);
+    var dim = check(n.dim !== false, 'Dim the pages at night when awake');
+    var back = check(n.backlight, 'Turn the screen off too (Fully Kiosk with its JavaScript interface on)');
+    main.appendChild(on);
+    main.appendChild(row(field('From', from), field('Until', to), field('Looks like', look)));
+    main.appendChild(row(field('Sleep after (minutes untouched)', idle), field('Motion keeps it awake for (minutes)', wake)));
+    var ms = el('div'), mrows = [];
+    function addM(v) {
+      var s = entitySelect(ctx, ['binary_sensor'], v || ''), r = row(s, btn('✕', 'ghost small', function () { r.remove(); mrows.splice(mrows.indexOf(s), 1); }));
+      mrows.push(s); ms.appendChild(r);
+    }
+    (n.motion || []).forEach(addM);
+    main.appendChild(field('Motion sensors that wake it', ms, 'Needs Home Assistant.'));
+    main.appendChild(btn('+ Add a motion sensor', 'ghost small', function () { addM(''); }));
+    main.appendChild(field('Sleep in the day too, after this many minutes with no motion (0 = only at night)', day));
+    main.appendChild(dim); main.appendChild(back);
+    main.appendChild(row(btn('😴 Try it now', 'ghost small', function () { A.close(); setTimeout(PH.night.test, 200); })));
+
+    main.appendChild(el('h2', null, '🛏 Quiet times for kids'));
+    main.appendChild(el('p', 'ad-hint', 'A locked profile can’t be opened on any screen (school, bedtime). “Game zone locked” keeps the games shut, for homework first. Both can end early once that day’s homework tasks are ticked (tick “This is homework” on a task) or reading is logged. A kid can ask to be unlocked: it shows in Approvals and pings your phone.'));
+    var kids = F.members(ctx).filter(function (m) { return m.role === 'kid'; }).map(function (m) { return [m.id, m.name]; });
+    var rows = [], list = el('div');
+    main.appendChild(list);
+    function add(r) {
+      var it = { id: r.id || D.id(), icon: text(r.icon || '🌙', ''), name: text(r.name || '', 'e.g. Bedtime'), kind: select(PH.quiet.KINDS, r.kind || 'lock'),
+        from: time(r.from || '19:30'), to: time(r.to || '07:00'), days: picks(DAYS.map(function (d, i) { return [String(i), d]; }), (r.days && r.days.length ? r.days : [0, 1, 2, 3, 4, 5, 6]).map(String)),
+        kids: picks(kids, r.kids || []), earn: select(PH.quiet.EARN, r.earn || ''), readMin: num(r.readMin || 20, 1) };
+      it.icon.className = 'ad-small'; it.readMin.className = 'ad-small ad-pts';
+      var box = el('div', 'ad-box');
+      box.appendChild(row(it.icon, it.name, it.kind, btn('✕', 'ghost small', function () { box.remove(); rows.splice(rows.indexOf(it), 1); })));
+      box.appendChild(row(field('From', it.from), field('Until', it.to), field('Ends early when', it.earn), field('Reading minutes', it.readMin)));
+      box.appendChild(field('Days', it.days));
+      box.appendChild(field('Kids (none picked = every kid)', it.kids));
+      rows.push(it); list.appendChild(box);
+    }
+    (st.quiet || []).forEach(add);
+    main.appendChild(row(
+      btn('+ Bedtime', 'ghost small', function () { add({ name: 'Bedtime', icon: '🌙', from: '19:30', to: '07:00' }); }),
+      btn('+ School', 'ghost small', function () { add({ name: 'School', icon: '🏫', from: '08:30', to: '15:00', days: [1, 2, 3, 4, 5] }); }),
+      btn('+ Homework first', 'ghost small', function () { add({ name: 'Homework first', icon: '📚', kind: 'homework', from: '15:00', to: '19:30', days: [1, 2, 3, 4, 5], earn: 'both' }); })));
+    main.appendChild(row(btn('Save', '', function () {
+      S.save('changed the night screen and quiet times', function (c) {
+        c.settings = Object.assign({}, c.settings, {
+          night: { on: on.input.checked, from: from.value || '22:00', to: to.value || '06:30', look: look.value, idleMin: Math.max(1, +idle.value || 1), wakeMin: Math.max(1, +wake.value || 2),
+            daySleepMin: Math.max(0, +day.value || 0), dim: dim.input.checked, backlight: back.input.checked || undefined,
+            motion: mrows.map(function (s) { return s.value.trim(); }).filter(Boolean) },
+          quiet: rows.filter(function (i) { return i.from.value && i.to.value; }).map(function (i) {
+            var d = i.days.value().map(Number);
+            return { id: i.id, icon: i.icon.value.trim() || '🌙', name: i.name.value.trim() || 'Quiet time', kind: i.kind.value, from: i.from.value, to: i.to.value,
+              days: d.length === 7 ? [] : d, kids: i.kids.value(), earn: i.earn.value || undefined, readMin: i.earn.value ? Math.max(1, +i.readMin.value || 20) : undefined };
+          })
+        });
+      });
+    })));
+  };
+
+  // ── pings to the grown-ups' phones (Home Assistant companion app) ──
+  A.tabs.phones = function (main, S) {
+    var ctx = S.ctx, n = (ctx.store.config.settings || {}).notify || {};
+    main.appendChild(el('h2', null, '📱 Phone pings'));
+    main.appendChild(el('p', 'ad-hint', 'When a kid finishes a task that needs your OK, asks for a reward, or asks to be unlocked, your phone gets a ping from the Home Assistant app. Tapping it opens Approvals. The app server sends it, so Home Assistant must be connected in 🔌 Connections (the shared token).'));
+    var on = check(n.on, 'Send pings');
+    var appr = check(n.approvals !== false, 'Tasks that need an OK, and reward requests');
+    var unl = check(n.unlocks !== false, 'Kids asking to be unlocked');
+    main.appendChild(on); main.appendChild(appr); main.appendChild(unl);
+    var box = el('div', 'ph-muted', 'Looking for phones…'), targets = null;
+    main.appendChild(field('Send to', box));
+    ctx.server.notifyServices().then(function (list) {
+      box.textContent = '';
+      var have = (n.targets || []).filter(function (t) { return list.indexOf(t) < 0; });
+      targets = picks(list.concat(have).map(function (s) { return [s, s.replace(/^mobile_app_/, '📱 ').replace(/_/g, ' ')]; }), n.targets || []);
+      box.appendChild(targets);
+      if (!list.length) box.appendChild(el('p', 'ad-hint', 'Home Assistant has no phones yet. Install the Home Assistant app on a phone and sign in, then come back.'));
+    }).catch(function (e) { box.textContent = 'Could not ask Home Assistant: ' + e.message; });
+    main.appendChild(row(
+      btn('Send a test ping', 'ghost small', function () {
+        var t = targets ? targets.value() : n.targets;
+        ctx.server.notifyTest(t).then(function () { PH.toast('Sent. Check your phone.'); }, function (e) { PH.toast(e.message); });
+      }),
+      btn('Save', '', function () {
+        S.save('changed phone pings', function (c) {
+          c.settings = Object.assign({}, c.settings, { notify: { on: on.input.checked, approvals: appr.input.checked, unlocks: unl.input.checked,
+            targets: targets ? targets.value() : (n.targets || []), link: location.origin + location.pathname.replace(/admin\/?$/, '') } });
         });
       })));
   };
@@ -759,6 +875,7 @@
       var part = select(D.PARTS.map(function (p) { return [p[0], p[1]]; }), t.part || 'any');
       var approval = check(t.approval, 'A grown-up must OK it before the points count');
       var paused = check(t.paused, 'Paused (hidden until you switch it back on)');
+      var homework = check(t.homework, 'This is homework (finishing it can end a “homework first” quiet time)');
       main.appendChild(row(field('Task', title), field('Icon', icon), field('Points', pts)));
       main.appendChild(field('For', picks));
       var daysF = field('Days', days), dateF = field('Date', date);
@@ -766,7 +883,7 @@
       main.appendChild(daysF); main.appendChild(dateF);
       function vis() { daysF.style.display = type.value === 'weekly' ? '' : 'none'; dateF.style.display = type.value === 'once' ? '' : 'none'; }
       type.onchange = vis; vis();
-      main.appendChild(approval); main.appendChild(paused);
+      main.appendChild(approval); main.appendChild(homework); main.appendChild(paused);
       main.appendChild(row(
         btn(isNew ? 'Add task' : 'Save', '', function () {
           var tt = title.value.trim();
@@ -778,7 +895,7 @@
           S.save((isNew ? 'added task ' : 'changed task ') + '“' + tt + '”', function (c) {
             c.tasks = c.tasks || [];
             var rec = { id: t.id, title: tt, icon: icon.value.trim() || undefined, points: Math.max(0, +pts.value || 0), assignees: chosen,
-              repeat: r, part: part.value, approval: approval.input.checked || undefined, paused: paused.input.checked || undefined };
+              repeat: r, part: part.value, approval: approval.input.checked || undefined, homework: homework.input.checked || undefined, paused: paused.input.checked || undefined };
             var i = c.tasks.map(function (x) { return x.id; }).indexOf(t.id);
             if (i >= 0) c.tasks[i] = rec; else c.tasks.push(rec);
           });

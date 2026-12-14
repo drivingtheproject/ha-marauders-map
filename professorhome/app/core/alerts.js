@@ -55,6 +55,7 @@
     if (showing[key]) return;
     var ctx = PH.App.ctx, st = ctx.state(w.entity), k = KINDS[w.kind] || KINDS.other;
     var where = w.name || U.name(st, w.entity);
+    if (PH.night) PH.night.wake(5);
     var back = U.el('div', 'al-back ' + k[2]), box = U.el('div', 'al-box');
     box.appendChild(U.el('div', 'al-icon', k[0]));
     box.appendChild(U.el('h1', null, w.kind === 'doorbell' ? k[1] : k[1] + '!'));

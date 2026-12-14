@@ -294,11 +294,26 @@
         var b = U.el('button', 'gm-tile');
         b.appendChild(U.el('span', 'gm-ticon', g[1]));
         b.appendChild(U.el('span', 'gm-tname', g[2]));
-        b.onclick = function () { PLAY[g[0]](ctx, cfg); };
+        b.onclick = function () {
+          var q = PH.quiet && PH.quiet.gamesLocked(ctx.me);
+          if (q) { ctx.toast(PH.quiet.text(q)); return; }
+          PLAY[g[0]](ctx, cfg);
+        };
         grid.appendChild(b);
       });
+      // homework first (🔑 → Night & bedtime): the games wait, and the card says what's left
+      var lock = U.el('div', 'gm-lock');
+      el.appendChild(lock);
       el.appendChild(grid);
-      return {};
+      function check() {
+        var q = PH.quiet && PH.quiet.gamesLocked(ctx.me);
+        el.classList.toggle('locked', !!q);
+        lock.textContent = q ? '🔒 ' + PH.quiet.text(q) : '';
+      }
+      check();
+      ctx.onData(check);
+      ctx.every(check, 60000);
+      return { onShow: check };
     }
   });
 })();
