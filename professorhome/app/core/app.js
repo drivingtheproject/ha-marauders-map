@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.21.0';
+  var VERSION = PH.VERSION = '3.22.0';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -139,6 +139,9 @@
       { id: 'today', title: 'Today', icon: '🌅', layout: 'three',
         modules: [{ type: 'routine', area: 'left', grow: true }, { type: 'meals', area: 'middle', grow: true },
           { type: 'presence', area: 'right' }, { type: 'bins', area: 'right' }, { type: 'riddle', area: 'right', grow: true }] },
+      { id: 'together', title: 'Together', icon: '💌', layout: 'grid',
+        modules: [{ type: 'messages', area: 'a', grow: true }, { type: 'outfit', area: 'b', grow: true },
+          { type: 'countdown', area: 'c', grow: true }, { type: 'photoday', area: 'd', grow: true }] },
       { id: 'homecheck', title: 'Home check', icon: '🛡', layout: 'two',
         modules: [{ type: 'leaving', area: 'left', grow: true }, { type: 'energy', area: 'right', grow: true }] },
       { id: 'learn', title: 'Learn & earn', icon: '📚', layout: 'two',
@@ -236,12 +239,12 @@
     migrate: function (c) {
       App.addPages(c);
       if (!c || c.calV >= 1) return;
-      // 3.21.0: calendars open in Month view (the old starter page said Week)
+      // 3.22.0: calendars open in Month view (the old starter page said Week)
       (c.pages || []).forEach(function (p) { (p.modules || []).forEach(function (m) { if (m.type === 'calendar' && m.view === 'week') m.view = 'month'; }); });
       c.calV = 1;
     },
     // new built-in pages, added once to a house that already has its own pages
-    NEW_PAGES: [[1, ['learn', 'games']], [2, ['today']], [3, ['homecheck']]],
+    NEW_PAGES: [[1, ['learn', 'games']], [2, ['today']], [3, ['homecheck']], [4, ['together']]],
     addPages: function (c) {
       if (!c || !c.pages || !c.pages.length) return;
       var v = c.pagesV || 0, defs = PH.defaultPages();

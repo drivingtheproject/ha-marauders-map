@@ -96,6 +96,13 @@
       return Promise.reject(new Error('unknown ' + what));
     },
 
+    // ── weather for the house, and voice notes ──
+    weather: function () { return this.api('GET', '/api/weather'); },
+    uploadVoice: function (blob) {
+      var ext = /ogg/.test(blob.type) ? 'ogg' : /mp4|m4a/.test(blob.type) ? 'm4a' : 'webm';
+      return this.api('POST', '/api/uploads?name=voice-' + Date.now() + '.' + ext, undefined, { blob: blob, type: (blob.type || 'audio/webm').split(';')[0] });
+    },
+
     // ── Immich photos ──
     immich: function (what, a) {
       if (what === 'setup') return this.api('POST', '/api/immich/setup', a);
