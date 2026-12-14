@@ -73,6 +73,8 @@
       });
       [['light.living_room', 'on'], ['light.kitchen', 'off'], ['light.dining', 'off'], ['switch.porch_light', 'off'],
        ['binary_sensor.living_room_motion', 'off'], ['binary_sensor.kitchen_motion', 'off']].forEach(function (e) { put(S(e[0], e[1], { friendly_name: e[0].split('.')[1].replace(/_/g, ' ') })); });
+      put(S('sensor.sam_travel_time', 18, { unit_of_measurement: 'min', friendly_name: 'Sam travel time home' }));
+      put(S('sensor.recycling_collection', (function () { var d = new Date(); d.setDate(d.getDate() + (new Date().getHours() >= 16 ? 1 : 0)); return d.toISOString().slice(0, 10); })(), { friendly_name: 'Recycling collection' }));
       put(S('sensor.living_room_temperature', 22.4, { unit_of_measurement: '°C' }));
       put(S('sensor.living_room_humidity', 47, { unit_of_measurement: '%' }));
       put(S('sensor.kitchen_temperature', 25.9, { unit_of_measurement: '°C' }));
@@ -249,7 +251,7 @@
     cfg.house.name = '';   // the theme's own name: MARAUDEROS
     cfg.members = [
       { id: ids.alex, name: 'Alex', role: 'admin', person: 'person.alex', pin: D.hashPin('1234'), color: '#8d2a24', calendars: ['g:alex'] },
-      { id: ids.sam, name: 'Sam', role: 'parent', person: 'person.sam', pin: D.hashPin('1234'), color: '#1f4a7a', calendars: ['g:sam'] },
+      { id: ids.sam, name: 'Sam', role: 'parent', person: 'person.sam', eta: 'sensor.sam_travel_time', pin: D.hashPin('1234'), color: '#1f4a7a', calendars: ['g:sam'] },
       { id: ids.riya, name: 'Riya', nick: 'Riri', role: 'kid', person: 'person.riya', color: '#2f6b2a', emoji: '🦄' },
       { id: ids.kabir, name: 'Kabir', role: 'kid', person: 'person.kabir', color: '#8a5a12', emoji: '🦖' }
     ];
@@ -279,6 +281,12 @@
         var r = PH.mockVacuumCoords(p); return { rx: r.x, ry: r.y, x: p[0], y: p[1] };
       }) };
     });
+    var wk = new Date(); wk.setDate(wk.getDate() + 3);
+    cfg.settings.bins = [
+      { id: 'b1', icon: '♻️', name: 'Recycling', color: '#1f6fb0', entity: 'sensor.recycling_collection' },
+      { id: 'b2', icon: '🗑', name: 'General waste', color: '#4a4a4a', weekday: wk.getDay(), every: 2, start: D.dayKey(wk) },
+      { id: 'b3', icon: '🌿', name: 'Garden', color: '#2f6b2a', weekday: (wk.getDay() + 2) % 7, every: 1 }
+    ];
     cfg.settings.homeProfile = ids.sam;   // the frame rests on a parent
     cfg.settings.hass = { url: 'http://demo-home-assistant:8123' };
     var act = D.emptyActivity();
@@ -302,6 +310,13 @@
     D.addLog(act, { who: 'Riya', what: 'finished “Make your bed” +2' });
     D.addLog(act, { who: 'Kabir', what: 'asked for “' + cfg.rewards[0].name + '”' });
     var lists = D.emptyLists(), n = 0;
+    lists.meals = { recipes: [
+      { id: 'mr1', name: 'Spaghetti bolognese', icon: '🍝', items: ['Spaghetti', 'Mince', 'Tomatoes', 'Onion', 'Garlic'] },
+      { id: 'mr2', name: 'Paneer tikka', icon: '🍢', items: ['Paneer', 'Peppers', 'Yoghurt', 'Tikka paste'] },
+      { id: 'mr3', name: 'Pizza night', icon: '🍕', items: ['Pizza bases', 'Mozzarella', 'Passata'] },
+      { id: 'mr4', name: 'Fish and chips', icon: '🐟', items: ['Fish fillets', 'Potatoes', 'Peas'] }
+    ], days: {} };
+    [0, 1, 2, 4].forEach(function (k, j) { var d = new Date(); d.setDate(d.getDate() + k); lists.meals.days[D.dayKey(d)] = { recipe: ['mr1', 'mr2', 'mr3', 'mr4'][j], by: j % 2 ? 'Alex' : 'Sam' }; });
     function items(arr, doneIdx, by) {
       return arr.map(function (t, i) { return { id: 'i' + (++n), text: t, done: (doneIdx || []).indexOf(i) >= 0, by: by && by[i], at: Date.now() - n * 3600e3 }; });
     }

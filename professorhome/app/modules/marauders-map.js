@@ -381,6 +381,7 @@
       { key: 'followMotion', label: 'Switch to the floor where someone moves', type: 'bool', default: true },
       { key: 'intro', label: 'Ink the map in when it opens', type: 'bool', default: true },
       { key: 'spells', label: 'Show the spells (🔑 → Spells)', type: 'bool', default: true },
+      { key: 'people', label: 'Show the family’s faces (home, or minutes to home)', type: 'bool', default: true },
       { key: 'editable', label: 'Show the ✎ button (grown-ups move and add sensors on the map)', type: 'bool', default: true }
     ],
     create: function (el, cfg, ctx) {
@@ -1320,14 +1321,38 @@
         var paper = U.el(ca ? 'img' : 'div', 'mmap-paper' + (ca ? '' : ' plain'));
         if (ca) { paper.src = A(ca.paper); paper.alt = ''; }
         box.appendChild(paper);
-                map.appendChild(box);
+        map.appendChild(box);
         inkT.push(setTimeout(function () { build(f); play(); }, 1100));
       }
 
       // ── spells: Home Assistant scenes and scripts, cast from beside the map ──
       var spellBar = U.el('div', 'mmap-spells');
       bar.appendChild(spellBar);
+      // bins to put out tonight, and the family's faces (home, or how long until they are)
+      var news = U.el('div', 'mmap-news');
+      bar.appendChild(news);
       bar.appendChild(tabs);
+      function drawNews() {
+        news.textContent = '';
+        if (cfg.split || editing) return;
+        PH.bins.due(ctx).forEach(function (u) {
+          var c = U.el('button', 'mmap-chip mmap-bin', (u.bin.icon || '🗑') + ' ' + u.bin.name + (u.days === 1 ? ' out tonight' : ' today'));
+          if (u.bin.color) c.style.setProperty('--bin', u.bin.color);
+          c.onclick = function () { ctx.toast((u.bin.icon || '🗑') + ' ' + u.bin.name + ' is collected ' + (u.days === 1 ? 'tomorrow' : 'today') + '.'); };
+          news.appendChild(c);
+        });
+        if (cfg.people === false) return;
+        PH.presence.people(ctx).forEach(function (p) {
+          if (!p.known) return;
+          var f = U.el('div', 'mmap-face' + (p.home ? ' home' : ' away'));
+          f.appendChild(PH.family.avatar(ctx, p.member, 30));
+          f.title = (p.member.nick || p.member.name) + ': ' + (p.home ? 'home' : p.where) + (p.eta != null ? ', home in ' + p.eta + ' min' : '');
+          if (p.eta != null) f.appendChild(U.el('span', 'mmap-eta', p.eta + '′'));
+          news.appendChild(f);
+        });
+      }
+      ctx.every(drawNews, 60000);
+      setTimeout(drawNews, 0);
       function drawSpells() {
         spellBar.textContent = '';
         spellBar.classList.toggle('bluey', document.documentElement.dataset.theme === 'bluey');
@@ -1494,6 +1519,7 @@
 
       return {
         update: function (changed) {
+          if (changed.some(function (id) { return /^person\.|^sensor\./.test(id); })) drawNews();
           var todo = {}, other = false;
           changed.forEach(function (id) {
             (watch[id] || []).forEach(function (k) { todo[k] = 1; });
