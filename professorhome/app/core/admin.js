@@ -422,7 +422,7 @@
       main.appendChild(el('h2', null, '📱 Screen time today'));
       kids.forEach(function (m) {
         var L = PH.App.kidLimit(m), used = PH.App.usedToday(m.id);
-        main.appendChild(row(el('span', 'ad-grow', m.name), el('span', null, used + ' min' + (L.day ? ' of ' + L.day : '')),
+        main.appendChild(row(el('span', 'ad-grow', m.name), el('span', null, used + ' min' + (L.day ? ' of ' + (L.day + L.bonus) + (L.bonus ? ' (+' + L.bonus + ' reward)' : '') : '')),
           el('small', 'ad-hint', L.min ? L.min + ' min in one go' : 'no limit in one go')));
       });
     }
@@ -731,9 +731,10 @@
     rows.forEach(function (r) { list.appendChild(r.el); });
     main.appendChild(list);
     function add(r) {
-      var item = { id: r.id || D.id(), icon: text(r.icon, '🍨'), name: text(r.name, 'Ice cream'), cost: num(r.cost, 0) };
-      item.icon.className = 'ad-small';
-      item.el = row(item.icon, item.name, item.cost, btn('✕', 'ghost small', function () { item.el.remove(); rows.splice(rows.indexOf(item), 1); }));
+      var item = { id: r.id || D.id(), icon: text(r.icon, '🍨'), name: text(r.name, 'Ice cream'), cost: num(r.cost, 0), screen: num(r.screen || '', 0) };
+      item.icon.className = 'ad-small'; item.screen.className = 'ad-small ad-pts'; item.screen.placeholder = '0';
+      item.screen.title = 'Extra screen-time minutes this gives today (0 = none)';
+      item.el = row(item.icon, item.name, item.cost, el('span', 'ad-ptslabel', '📱 +min'), item.screen, btn('✕', 'ghost small', function () { item.el.remove(); rows.splice(rows.indexOf(item), 1); }));
       rows.push(item);
       return item;
     }
@@ -742,7 +743,7 @@
       btn('Save rewards', '', function () {
         S.save('changed the rewards', function (c) {
           c.rewards = rows.filter(function (i) { return i.name.value.trim(); }).map(function (i) {
-            return { id: i.id, icon: i.icon.value.trim(), name: i.name.value.trim(), cost: Math.max(0, +i.cost.value || 0) };
+            return { id: i.id, icon: i.icon.value.trim(), name: i.name.value.trim(), cost: Math.max(0, +i.cost.value || 0), screen: +i.screen.value > 0 ? +i.screen.value : undefined };
           });
         });
       })
@@ -833,7 +834,8 @@
   };
   // modules that ship with the app, so they can be added before they are loaded
   PH.KNOWN_MODULES = [['marauders-map', 'Marauder’s Map'], ['clock', 'Clock'], ['calendar', 'Calendar'], ['family', 'Family board'],
-    ['tasks', 'Tasks for today'], ['rewards', 'Rewards shop'], ['todo', 'To-do / shopping list'], ['photos', 'Photo album'], ['drawing', 'Drawing pad'], ['reminders', 'Reminders & timers']];
+    ['tasks', 'Tasks for today'], ['rewards', 'Rewards shop'], ['todo', 'To-do / shopping list'], ['photos', 'Photo album'], ['drawing', 'Drawing pad'], ['reminders', 'Reminders & timers'],
+    ['reading', 'Reading & homework'], ['allowance', 'Pocket money'], ['games', 'Game zone']];
 
   // ── floors ───────────────────────────────────────────────────────────────
   A.tabs.floors = function (main, S) {
