@@ -1093,6 +1093,12 @@
         stage.textContent = '';
         map = U.el('div', 'mmap' + (art ? ' is-art art-' + floor.builtin + (art.theme ? ' theme-' + art.theme : '') : ' is-plain'));
         stage.appendChild(map);
+        // first open with the ink intro: show plain paper until the pen starts (no flash of the finished map)
+        if (intro && !editing && Date.now() - lastInk > 4000) {
+          map.classList.add('inkwait');
+          map.style.backgroundColor = paperColor();
+          var w = map; inkT.push(setTimeout(function () { w.classList.remove('inkwait'); }, 900));
+        }
         view = art && art.view || null;
         ratio = view ? (view[2] - view[0]) / (view[3] - view[1]) : art ? art.w / art.h : (floor.width && floor.height ? floor.width / floor.height : 4 / 3);
         var baseImg = full(art ? art.base : floor.image, 'mmap-base');
@@ -1214,8 +1220,12 @@
         var old = map.querySelector('.mmap-ink'); if (old) old.remove();
         map.classList.remove('inking', 'inked');
       }
+      function paperColor() { return document.documentElement.dataset.theme === 'bluey' ? '#d0e59c' : '#f0d1a9'; }
+      // fetch the paper and ink pictures early, so the draw-in never waits on the network
+      floors.forEach(function (f) { var a = artOf(f); if (a) [a.paper, a.ink].forEach(function (u) { var i = new Image(); i.src = A(u); }); });
       function inkLayer(floor) {
-        var box = U.el('div', 'mmap-ink');
+        var box = U.el('div', 'mmap-ink waiting');
+        box.style.backgroundColor = paperColor();   // solid paper even before its picture is ready
         var vbW = 1000, vbH = 1000 / ratio, sx = vbW / 100, sy = vbH / 100;
         var art = artOf(floor);
         if (art) {
@@ -1272,11 +1282,20 @@
         clearInk();
         lastInk = Date.now();
         var box = inkLayer(cur);
-                map.appendChild(box);
+        map.appendChild(box);
         map.classList.add('inking');
+        map.classList.remove('inkwait');
         // the marks wait for the ink, then pop in one after another
         [].forEach.call(map.querySelectorAll('.mmap-tap'), function (t, i) { t.style.setProperty('--i', i); });
-        inkT.push(setTimeout(finishInk, 3000));
+        // the pen starts once its paper and ink are decoded (at most 0.7 s), so nothing jumps in half-drawn
+        var pics = [].slice.call(box.querySelectorAll('img')).map(function (i) { return i.decode ? i.decode().catch(function () {}) : null; });
+        var go = function () {
+          if (!box.classList.contains('waiting')) return;
+          box.classList.remove('waiting');
+          inkT.push(setTimeout(finishInk, 3000));
+        };
+        Promise.all(pics).then(go);
+        inkT.push(setTimeout(go, 700));
       }
       // to another floor: "Mischief managed" wipes this one away, then the next one is drawn
       function goFloor(f) {
@@ -1487,6 +1506,7 @@
         onShow: function (entered) {
           fit();
           if (entered && !editing && Date.now() - lastInk > 4000) play();
+          else if (map) map.classList.remove('inkwait');
         },
         destroy: function () { if (panel) panel.close(); devices.forEach(function (o) { if (o.anim) o.anim.cancel(); }); clearInk(); if (ro) ro.disconnect(); window.removeEventListener('resize', fit); }
       };

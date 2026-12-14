@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.16.6';
+  var VERSION = PH.VERSION = '3.17.0';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -205,7 +205,7 @@
     // one-off upgrades of a saved setup (kept in memory until the next save writes them)
     migrate: function (c) {
       if (!c || c.calV >= 1) return;
-      // 3.16.6: calendars open in Month view (the old starter page said Week)
+      // 3.17.0: calendars open in Month view (the old starter page said Week)
       (c.pages || []).forEach(function (p) { (p.modules || []).forEach(function (m) { if (m.type === 'calendar' && m.view === 'week') m.view = 'month'; }); });
       c.calV = 1;
     },
@@ -457,6 +457,19 @@
         var des = item('✎', 'Design', 'ph-design');
         des.onclick = function () { App.design(); };
         foot.appendChild(des);
+      }
+      // grown-ups: one tap swaps the look of every screen (Marauder ⇄ Bluey)
+      if (!App.draft && me && PH.data.canManage(me)) {
+        var bl = document.documentElement.dataset.theme === 'bluey';
+        var th = item(bl ? '📜' : '🐶', bl ? 'Marauder' : 'Bluey', 'ph-themebtn');
+        th.title = 'Switch the theme to ' + (bl ? 'Marauder' : 'Bluey');
+        th.onclick = function () {
+          var to = bl ? 'marauder' : 'bluey';
+          document.documentElement.dataset.theme = to;
+          App.store.edit('config', function (c) { c.settings = Object.assign({}, c.settings, { theme: to }); },
+            { who: me.name, what: 'switched the theme to ' + (bl ? 'Marauder' : 'Bluey') }).catch(function (e) { PH.toast('Could not switch: ' + e.message); });
+        };
+        foot.appendChild(th);
       }
       var key = item('🔑', 'Grown-ups');
       var badge = U.el('span', 'ph-dbadge');

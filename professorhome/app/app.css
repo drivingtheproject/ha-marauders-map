@@ -599,6 +599,8 @@ html[data-theme="bluey"] .ph-admin { background: #f3f9ff; }
 /* ═════════ the map's ink: draw-in, floor wipe, candles, spells ═════════ */
 .mmap-ink { position: absolute; inset: 0; z-index: 20; cursor: pointer; transition: opacity .9s ease; }
 .mmap-ink.done { opacity: 0; pointer-events: none; }
+.mmap-ink.waiting, .mmap-ink.waiting * { animation-play-state: paused !important; }
+.mmap.inkwait > :not(.mmap-ink) { visibility: hidden; }
 .mmap-ink.leaving { animation: mmap-fadein .55s ease both; cursor: default; }
 .mmap-ink > img, .mmap-paper.plain, .mmap-pen { position: absolute; inset: 0; width: 100%; height: 100%; }
 .mmap-paper.plain { background: radial-gradient(ellipse at 50% 45%, #f8e6c6, #e6c79c); }
