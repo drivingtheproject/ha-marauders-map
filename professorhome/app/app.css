@@ -829,3 +829,4 @@ html[data-theme="bluey"] .rm-preset:nth-child(3n+3) { background: #5bb04a; }
 .ad-iconopt:hover { background: rgba(0,0,0,.05); }
 .ad-iconopt.on { border-color: var(--accent, #c0392b); }
 .ad-lightline { flex-wrap: wrap; }
+#ph-debug { position: fixed; left: 8px; bottom: 8px; z-index: 9999; max-width: 46vw; margin: 0; padding: 8px 10px; background: rgba(0, 0, 0, .78); color: #b9f6ca; font: 12px/1.4 monospace; border-radius: 8px; pointer-events: none; white-space: pre-wrap; }

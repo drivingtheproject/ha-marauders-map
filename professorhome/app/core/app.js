@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.14.4';
+  var VERSION = PH.VERSION = '3.14.5';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -171,6 +171,7 @@
     boot: function () {
       var params = new URLSearchParams(location.search);
       App.mock = params.has('mock');
+      App.debug = params.has('debug');
       App.wantAdmin = params.has('admin') || /\/admin$/.test(location.pathname);
       App.dataListeners = []; App.instances = [];
       var root = document.getElementById('app');
@@ -205,6 +206,17 @@
       var h = ((App.store.config.settings || {}).hass) || {};
       return String(h.url || '').replace(/\/+$/, '');
     },
+    // ?debug: a small box listing what Home Assistant just told this screen (for "the map didn't change")
+    debugStates: function (changed) {
+      var box = document.getElementById('ph-debug');
+      if (!box) { box = document.createElement('pre'); box.id = 'ph-debug'; document.body.appendChild(box); App._dbg = []; }
+      var t = new Date().toTimeString().slice(0, 8);
+      if (changed.length > 20) App._dbg.unshift(t + '  all states (' + changed.length + ')');
+      else changed.forEach(function (id) { var s = App.hass && App.hass.states[id]; App._dbg.unshift(t + '  ' + id + ' = ' + (s ? s.state : '(gone)')); });
+      App._dbg = App._dbg.slice(0, 14);
+      box.textContent = 'Home Assistant: ' + App.hassStatus + '  ·  ProfessorHome ' + PH.VERSION + '\n' + App._dbg.join('\n');
+    },
+
     startHass: function () {
       var url = App.hassUrl();
       var signed = PH.Auth.load() && PH.Auth.hassUrl() === url;
@@ -222,12 +234,14 @@
       if (!conn.close) conn.close = function () {};
       conn.onStates(function (changed) {
         if (App.hass !== conn) return;
+        if (App.debug) App.debugStates(changed);
         App.instances.forEach(function (i) { if (i.update) { try { i.update(changed); } catch (e) { console.error(e); } } });
       });
       conn.onStatus(function (st, detail) {
         if (App.hass !== conn) return;
         var was = App.hassStatus;
         App.hassStatus = st;
+        if (App.debug) App.debugStates([]);
         if (st === 'auth_invalid') PH.toast('Home Assistant refused the sign-in' + (detail ? ' (' + detail + ')' : '') + '. Check it in 🔑 → Connections.');
         if (was !== st) App.dataListeners.forEach(function (fn) { try { fn('hass'); } catch (e) { console.error(e); } });
       });
