@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.24.0';
+  var VERSION = PH.VERSION = '3.25.0';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -141,6 +141,8 @@
           { type: 'presence', area: 'right' }, { type: 'bins', area: 'right' }, { type: 'riddle', area: 'right', grow: true }] },
       { id: 'kidsweek', title: 'Kids’ week', icon: '🧒', layout: 'three',
         modules: [{ type: 'rota', area: 'left', grow: true }, { type: 'schoolbag', area: 'middle', grow: true }, { type: 'goals', area: 'right', grow: true }] },
+      { id: 'ourweek', title: 'Our week', icon: '📊', layout: 'single', modules: [{ type: 'recap', area: 'main', grow: true }] },
+      { id: 'guests', title: 'Guests', icon: '🛎', layout: 'single', modules: [{ type: 'guest', area: 'main', grow: true }] },
       { id: 'together', title: 'Together', icon: '💌', layout: 'grid',
         modules: [{ type: 'messages', area: 'a', grow: true }, { type: 'outfit', area: 'b', grow: true },
           { type: 'countdown', area: 'c', grow: true }, { type: 'photoday', area: 'd', grow: true }] },
@@ -241,12 +243,12 @@
     migrate: function (c) {
       App.addPages(c);
       if (!c || c.calV >= 1) return;
-      // 3.24.0: calendars open in Month view (the old starter page said Week)
+      // 3.25.0: calendars open in Month view (the old starter page said Week)
       (c.pages || []).forEach(function (p) { (p.modules || []).forEach(function (m) { if (m.type === 'calendar' && m.view === 'week') m.view = 'month'; }); });
       c.calV = 1;
     },
     // new built-in pages, added once to a house that already has its own pages
-    NEW_PAGES: [[1, ['learn', 'games']], [2, ['today']], [3, ['homecheck']], [4, ['together']], [5, ['kidsweek']]],
+    NEW_PAGES: [[1, ['learn', 'games']], [2, ['today']], [3, ['homecheck']], [4, ['together']], [5, ['kidsweek']], [6, ['ourweek', 'guests']]],
     addPages: function (c) {
       if (!c || !c.pages || !c.pages.length) return;
       var v = c.pagesV || 0, defs = PH.defaultPages();

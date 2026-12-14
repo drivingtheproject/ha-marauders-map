@@ -316,6 +316,7 @@
     var bagFor = {}; bagFor.every = ['Lunch box', 'Water bottle', 'Reading book']; bagFor['2'] = ['PE kit']; bagFor['5'] = ['Library book'];
     var bagK = { every: ['Lunch box', 'Water bottle'], '3': ['Swimming kit'], '5': ['Show and tell toy'] };
     cfg.settings.bag = {}; cfg.settings.bag[ids.riya] = bagFor; cfg.settings.bag[ids.kabir] = bagK;
+    cfg.settings.guest = { ssid: 'Burrow-Guest', password: 'gnomes-in-the-garden', security: 'WPA', rules: 'Shoes off at the door\nThe owl is not a toy\nQuiet after 21:00', note: 'Spare towels are in the hall cupboard.', doorCode: '4821', codePin: true };
     cfg.settings.quiet = [
       { id: 'q1', name: 'Bedtime', icon: '🌙', kind: 'lock', from: '19:30', to: '07:00', days: [], kids: [] },
       { id: 'q2', name: 'School', icon: '🏫', kind: 'lock', from: '08:30', to: '15:00', days: [1, 2, 3, 4, 5], kids: [] },
@@ -461,6 +462,23 @@
         return { current: { temperature_2m: 9.2, apparent_temperature: 6.8, weather_code: 3, wind_speed_10m: 18 },
           hourly: { time: times, temperature_2m: temp, precipitation_probability: rain, weather_code: code },
           daily: { time: [times[0].slice(0, 10), times[24].slice(0, 10)], temperature_2m_max: [12, 10], temperature_2m_min: [3, 2], precipitation_probability_max: [70, 20], uv_index_max: [2, 1], weather_code: [61, 3] } };
+      });
+    },
+    backupUrl: function () {
+      var docs = {}, d = this.docs_; Object.keys(d).forEach(function (k) { docs[k] = d[k].value; });
+      return URL.createObjectURL(new Blob([JSON.stringify({ app: 'professorhome', version: PH.VERSION, at: Date.now(), docs: docs })], { type: 'application/json' }));
+    },
+    backups: function () { return this._later(function () { return [1, 2, 3].map(function (i) { var d = new Date(Date.now() - i * 864e5); return { name: 'store-' + PH.data.dayKey(d) + '.json', at: +d, size: 48000 + i * 100 }; }); }); },
+    restore: function (what) {
+      var self = this;
+      return this._later(function () {
+        if (what.from) { PH.toast('The demo keeps no daily copies; try a downloaded file'); return { ok: false }; }
+        Object.keys(what.docs || {}).forEach(function (k) {
+          var cur = self.docs_[k] || { rev: 0 };
+          self.docs_[k] = { rev: cur.rev + 1, value: what.docs[k] }; self._save(k);
+          if (self._h) self._h.doc({ key: k, rev: cur.rev + 1, value: JSON.parse(JSON.stringify(what.docs[k])), by: 'restore' });
+        });
+        return { ok: true };
       });
     },
     notifyServices: function () { return this._later(function () { return ['mobile_app_sams_phone', 'mobile_app_priyas_phone']; }); },

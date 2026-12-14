@@ -350,7 +350,7 @@
       ['rewards', '🎁 Rewards'], ['rota', '🔄 Chore rota'], ['bag', '🎒 School bag'], ['lists', '🛒 Lists'], ['bins', '🗑 Bins'], ['alerts', '🚨 Alerts'], ['night', '🌙 Night & bedtime'], ['phones', '📱 Phone pings'], ['photos', '🖼 Photos'], ['log', '📜 Log']
     ];
     tabs = tabs.concat([['me', '🔐 PIN & theme']]);
-    if (isAdmin) tabs = [['home', '🏡 Home'], ['connections', '🔌 Connections']].concat(tabs).concat([['pages', '🗂 Pages'], ['calendars', '📅 Calendars'], ['floors', '🏠 Floors'], ['spells', '🪄 Spells'], ['settings', '⚙️ Settings']]);
+    if (isAdmin) tabs = [['home', '🏡 Home'], ['connections', '🔌 Connections']].concat(tabs).concat([['pages', '🗂 Pages'], ['calendars', '📅 Calendars'], ['floors', '🏠 Floors'], ['spells', '🪄 Spells'], ['guests', '🛎 Guests'], ['backup', '💾 Backup'], ['settings', '⚙️ Settings']]);
     if (tab === 'hass') tab = 'connections';      // the old Home Assistant tab
     if (me.setup) tab = 'people';
     var root = el('div', 'ph-admin');
@@ -737,6 +737,83 @@
     })));
   };
 
+  // ── backup and restore ──
+  A.tabs.backup = function (main, S) {
+    var ctx = S.ctx;
+    main.appendChild(el('h2', null, '💾 Backup'));
+    main.appendChild(el('p', 'ad-hint', 'Everything the family made: people, tasks, points, pages, floors, lists, the calendar, notes. Not in it: passwords and tokens for Home Assistant, Google, Outlook and Immich (set those again), and the photo files themselves.'));
+    var a = el('a', 'ph-btn', '⬇️ Download a backup');
+    a.href = ctx.server.backupUrl(); a.download = 'professorhome-backup-' + D.dayKey() + '.json';
+    main.appendChild(row(a));
+    main.appendChild(el('h2', null, 'Restore'));
+    main.appendChild(el('p', 'ad-hint', 'Restoring replaces everything on every screen. The server keeps a copy of what was there just before, in the list below.'));
+    var file = el('input'); file.type = 'file'; file.accept = '.json,application/json';
+    file.onchange = function () {
+      var f = file.files && file.files[0]; if (!f) return;
+      var r = new FileReader();
+      r.onload = function () {
+        var data; try { data = JSON.parse(r.result); } catch (e) { PH.toast('That is not a backup'); return; }
+        var docs = data && data.docs ? data.docs : data && data.config ? data : null;   // the old copy-as-text backups too
+        if (!docs || !docs.config) { PH.toast('That is not a ProfessorHome backup'); return; }
+        confirmRestore({ docs: docs }, f.name + (data.at ? ' (' + new Date(data.at).toLocaleString(ctx.locale) + ')' : ''));
+      };
+      r.readAsText(f);
+    };
+    main.appendChild(field('Restore from a downloaded file', file));
+    main.appendChild(el('h3', null, 'Daily copies on the server (14 days)'));
+    var list = el('div', 'ph-muted', 'Loading…');
+    main.appendChild(list);
+    ctx.server.backups().then(function (bs) {
+      list.textContent = ''; list.className = '';
+      if (!bs.length) list.appendChild(el('p', 'ph-muted', 'None yet. The server makes one every day.'));
+      bs.forEach(function (b) {
+        var name = b.name.replace(/^store-|\.json$/g, '').replace(/-before-restore$/, ' (before a restore)');
+        list.appendChild(row(el('span', 'ad-grow', '🗂 ' + name), el('small', 'ad-hint', Math.round(b.size / 1024) + ' KB'),
+          btn('Restore', 'ghost small', function () { confirmRestore({ from: b.name }, name); })));
+      });
+    }).catch(function (e) { list.textContent = 'Could not list them: ' + e.message; });
+    function confirmRestore(what, label) {
+      PH.ask('Restore ' + label + '?', 'Everything now is replaced with this backup, on every screen.', [{ label: 'Restore', value: true, cls: 'danger' }]).then(function (ok) {
+        if (!ok) return;
+        ctx.server.restore(what).then(function (r) {
+          if (r && r.ok === false) return;
+          ctx.store.edit('activity', function () {}, { who: S.me.name, what: 'restored a backup (' + label + ')' }).catch(function () {});
+          PH.toast('Restored. Every screen is loading it.');
+        }, function (e) { PH.toast(e.message); });
+      });
+    }
+  };
+
+  // ── guests: Wi-Fi, house rules, door code ──
+  A.tabs.guests = function (main, S) {
+    var ctx = S.ctx, g = (ctx.store.config.settings || {}).guest || {};
+    main.appendChild(el('h2', null, '🛎 Guests'));
+    main.appendChild(el('p', 'ad-hint', 'Shown on the Guest card, with the Wi-Fi as a QR code that a phone camera joins in one tap. Tip: use your guest network.'));
+    var ssid = text(g.ssid, 'Wi-Fi name'), pass = text(g.password, 'Wi-Fi password');
+    var sec = select([['WPA', 'WPA / WPA2 / WPA3'], ['WEP', 'WEP (old)'], ['nopass', 'No password']], g.security || 'WPA');
+    var hidden = check(g.hidden, 'The network is hidden');
+    var rules = el('textarea', 'ad-json'); rules.rows = 4; rules.value = g.rules || ''; rules.placeholder = 'Shoes off at the door\nThe cat is not allowed out\nQuiet after 21:00';
+    var note = text(g.note, 'e.g. Spare towels are in the hall cupboard');
+    var code = text(g.doorCode, 'e.g. 4821'), codePin = check(g.codePin !== false, 'Ask for a grown-up PIN before showing the door code');
+    var preview = el('div', 'ad-qrprev');
+    main.appendChild(row(field('Wi-Fi name', ssid), field('Password', pass), field('Security', sec)));
+    main.appendChild(hidden);
+    main.appendChild(field('House rules (one per line)', rules));
+    main.appendChild(field('A note for guests', note));
+    main.appendChild(row(field('Door code (optional)', code)));
+    main.appendChild(codePin);
+    main.appendChild(preview);
+    function prev() { preview.textContent = ''; if (ssid.value.trim() && PH.wifiQr) PH.wifiQr({ ssid: ssid.value.trim(), password: pass.value, security: sec.value, hidden: hidden.input.checked }).then(function (q) { preview.appendChild(q); }); }
+    (PH.modules.guest ? Promise.resolve() : PH.loadScript('modules/guest.js?v=' + PH.VERSION)).then(prev);
+    ssid.oninput = pass.oninput = sec.onchange = prev;
+    main.appendChild(row(btn('Save', '', function () {
+      S.save('changed the guest card', function (c) {
+        c.settings = Object.assign({}, c.settings, { guest: { ssid: ssid.value.trim() || undefined, password: pass.value || undefined, security: sec.value, hidden: hidden.input.checked || undefined,
+          rules: rules.value.trim() || undefined, note: note.value.trim() || undefined, doorCode: code.value.trim() || undefined, codePin: codePin.input.checked } });
+      });
+    })));
+  };
+
   // ── people ───────────────────────────────────────────────────────────────
   A.tabs.people = function (main, S) {
     var ctx = S.ctx, cfg = ctx.store.config;
@@ -1092,7 +1169,7 @@
     ['meals', 'Meal planner'], ['routine', 'Morning & bedtime routine'], ['bins', 'Bin day'], ['presence', 'Who’s home'], ['riddle', 'Riddle of the day'],
     ['leaving', 'Leaving home check'], ['energy', 'Energy today'],
     ['messages', 'Message board'], ['countdown', 'Birthdays & countdowns'], ['outfit', 'Weather & what to wear'], ['photoday', 'Photo of the day'],
-    ['goals', 'Savings goals'], ['rota', 'Chore rota'], ['schoolbag', 'School bag']];
+    ['goals', 'Savings goals'], ['rota', 'Chore rota'], ['schoolbag', 'School bag'], ['guest', 'Guest card'], ['recap', 'Our week']];
 
   // ── floors ───────────────────────────────────────────────────────────────
   A.tabs.floors = function (main, S) {
@@ -1463,23 +1540,7 @@
         });
       })));
 
-    main.appendChild(el('h2', null, 'Backup'));
-    main.appendChild(el('p', 'ad-hint', 'Everything is kept by the app server, which also saves a copy every day for 14 days. You can copy it all here too.'));
-    var area = el('textarea', 'ad-json'); area.rows = 6;
-    main.appendChild(area);
-    main.appendChild(row(
-      btn('Show my setup', 'ghost small', function () { area.value = JSON.stringify({ config: ctx.store.config, activity: ctx.store.activity, lists: ctx.store.lists, events: ctx.store.events }); area.select(); }),
-      btn('Load from text', 'ghost small danger', function () {
-        var data; try { data = JSON.parse(area.value); } catch (e) { PH.toast('That is not a backup'); return; }
-        if (!data.config) { PH.toast('That is not a backup'); return; }
-        PH.ask('Replace everything?', 'People, tasks, pages and floors are replaced with the backup.', [{ label: 'Replace', value: true, cls: 'danger' }]).then(function (ok) {
-          if (!ok) return;
-          ctx.store.edit('config', function (c) { Object.keys(c).forEach(function (k) { delete c[k]; }); Object.assign(c, data.config); }, { who: S.me.name, what: 'loaded a backup' });
-          ['activity', 'lists', 'events'].forEach(function (k) {
-            if (data[k]) ctx.store.edit(k, function (a) { Object.keys(a).forEach(function (x) { delete a[x]; }); Object.assign(a, data[k]); });
-          });
-        });
-      })));
+    main.appendChild(el('p', 'ad-hint', 'Backups are in 💾 Backup.'));
   };
 
   // ── lists ────────────────────────────────────────────────────────────────

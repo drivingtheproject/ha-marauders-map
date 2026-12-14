@@ -96,6 +96,11 @@
       return Promise.reject(new Error('unknown ' + what));
     },
 
+    // ── backup and restore ──
+    backupUrl: function () { return '/api/backup'; },
+    backups: function () { return this.api('GET', '/api/backups'); },
+    restore: function (what) { return this.api('POST', '/api/restore', what); },
+
     // ── pings to the grown-ups' phones (Home Assistant notify) ──
     notifyServices: function () { return this.api('GET', '/api/notify/services'); },
     notifyTest: function (targets) { return this.api('POST', '/api/notify/test', { targets: targets }); },
