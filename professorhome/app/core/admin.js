@@ -308,7 +308,7 @@
       var role = select([['kid', 'Kid'], ['parent', 'Parent']], m.role === 'kid' ? 'kid' : 'parent');
       var nick = text(m.nick || '', 'What the family calls them (optional)');
       var emoji = emojiPicker(m.emoji || '');
-      var photo = m.picture || '', face = el('div', 'ad-face');
+      var photo = m.picture || '', face = el('div', 'ad-mepic');
       function paintFace() {
         face.textContent = '';
         face.appendChild(F.avatar(ctx, { name: name.value || m.name || '?', color: color, emoji: emoji.value, picture: photo }, 72));

@@ -680,8 +680,8 @@ html[data-theme="bluey"] .ph-admin { background: #f3f9ff; }
 .ad-pickmap .pin { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 3px solid #8d2a24; background: rgba(255, 220, 120, .7); pointer-events: none; }
 
 /* v3.9: person form: picture, emoji picker */
-.ad-face { flex: 0 0 72px; height: 72px; }
-.ad-face .ph-avatar { position: relative; overflow: hidden; flex: none; }
+.ad-mepic { flex: 0 0 72px; height: 72px; }
+.ad-mepic .ph-avatar { position: relative; overflow: hidden; flex: none; }
 .ad-emoji { position: relative; }
 .ad-emoji-cur { font-size: 28px; min-width: 120px; padding: 6px 14px; border-radius: 10px; border: 1px solid rgba(58, 34, 19, .35); background: rgba(255, 255, 255, .55); cursor: pointer; font-family: inherit; }
 .ad-emoji-grid { display: none; grid-template-columns: repeat(12, 44px); gap: 4px; padding: 10px; margin-top: 6px; border-radius: 12px;
