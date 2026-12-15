@@ -73,6 +73,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private PowerManager.WakeLock cpuLock;
     volatile boolean screenOffByPage;
+    private static boolean cardsChecked;
     private int cornerTaps;
     private long cornerFirstTap;
     private boolean pinOpen;
@@ -586,6 +587,13 @@ public class MainActivity extends Activity {
         new Thread(new Runnable() {
             @Override public void run() {
                 if (!Root.available()) return;
+                if (Prefs.fixCards(MainActivity.this) && !cardsChecked) {
+                    cardsChecked = true;
+                    if (CardOrder.needed()) {
+                        String res = CardOrder.fix(MainActivity.this).optString("result");
+                        if ("fixed".equals(res)) ui.postDelayed(new Runnable() { @Override public void run() { reload(); } }, 3000);
+                    }
+                }
                 Root.run("pm grant " + pkg + " android.permission.RECORD_AUDIO",
                         "pm grant " + pkg + " android.permission.READ_EXTERNAL_STORAGE",
                         "appops set " + pkg + " WRITE_SETTINGS allow",

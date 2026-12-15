@@ -23,6 +23,7 @@ final class Prefs {
     static final String NOISE_GATE = "noiseGate";
     static final String FORCE_SPEAKER = "forceSpeaker";  // media always to the frame's speaker, not a USB sound card
     static final String AUDIO_EXTRAS = "audioExtras";  // master switch for all mic/sound fixes (off = plain WebView, like v1.1.1)
+    static final String FIX_CARDS = "fixCardOrder";    // automatically put the codec back on card 0 when the USB mic took it at boot
     static final String BRIGHTNESS = "brightness";      // last brightness asked for by the page (0-255), -1 = system
 
     static final String DEFAULT_PIN = "1234";
@@ -50,5 +51,6 @@ final class Prefs {
     static boolean noiseGate(Context c) { return get(c).getBoolean(NOISE_GATE, true); }
     static boolean forceSpeaker(Context c) { return audioExtras(c) && get(c).getBoolean(FORCE_SPEAKER, true); }
     static boolean audioExtras(Context c) { return get(c).getBoolean(AUDIO_EXTRAS, true); }
+    static boolean fixCards(Context c) { return audioExtras(c) && get(c).getBoolean(FIX_CARDS, false); }
     static int zoom(Context c) { return get(c).getInt(ZOOM, 0); }
 }

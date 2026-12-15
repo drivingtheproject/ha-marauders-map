@@ -108,6 +108,11 @@ http://192.168.68.127:7979/?cmd=micTest&password=1234
 It lists the input devices Android sees (`inputs`, look for `usb_device`), records from each audio source as routed and forced
 to USB, and names the `loudest`. `peak` near 0 everywhere = Android gets no sound from the mic at all.
 
+**Booting with the mic plugged in silences the speaker.** The mic then becomes sound card 0, and the frame's audio
+system always plays to card 0. Either plug the mic in after the frame has started, or let the kiosk fix the order
+(root): `?cmd=fixCards&password=…` once by hand, and `&auto=1` to do it at every start (setting "put the speaker
+back on its sound card").
+
 ADB checks:
 
 ```powershell

@@ -40,7 +40,7 @@ public class SettingsActivity extends Activity {
 
     private LinearLayout box;
     private EditText url, pin, retry, zoom, port, boost;
-    private CheckBox ssl, keepOn, mic, rawMic, nativeMic, gate, speaker, extras, autoplay, immersive, remote;
+    private CheckBox ssl, keepOn, mic, rawMic, nativeMic, gate, speaker, extras, fixCards, autoplay, immersive, remote;
     private RadioButton offPower, offDim;
     private TextView status;
 
@@ -65,6 +65,7 @@ public class SettingsActivity extends Activity {
         url = field("Start address (for example https://192.168.68.10:8443/ )", Prefs.url(this), InputType.TYPE_TEXT_VARIATION_URI);
         ssl = check("Accept self-signed certificates (the NAS's https)", Prefs.ignoreSsl(this));
         extras = check("Sound & mic fixes (untick to turn ALL of the ones below off)", Prefs.audioExtras(this));
+        fixCards = check("If the USB mic was plugged in at start-up, put the speaker back on its sound card (root)", Prefs.get(this).getBoolean(Prefs.FIX_CARDS, false));
         speaker = check("Always play sound on the frame's speaker (not on a USB mic's headphone socket)", Prefs.forceSpeaker(this));
         mic = check("Allow the microphone (voice notes)", Prefs.mic(this));
         nativeMic = check("Record through the kiosk (most reliable with USB mics)", Prefs.nativeMic(this));
@@ -216,6 +217,7 @@ public class SettingsActivity extends Activity {
                 .putBoolean(Prefs.NOISE_GATE, gate.isChecked())
                 .putBoolean(Prefs.FORCE_SPEAKER, speaker.isChecked())
                 .putBoolean(Prefs.AUDIO_EXTRAS, extras.isChecked())
+                .putBoolean(Prefs.FIX_CARDS, fixCards.isChecked())
                 .putInt(Prefs.MIC_BOOST, Math.max(1, Math.min(16, num(boost, 6))))
                 .putBoolean(Prefs.AUTOPLAY, autoplay.isChecked())
                 .putBoolean(Prefs.KEEP_ON, keepOn.isChecked())

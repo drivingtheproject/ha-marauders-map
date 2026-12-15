@@ -139,6 +139,13 @@ final class RemoteServer extends Thread {
                 }
                 return new JSONObject().put("status", "OK").put("audioExtras", Prefs.audioExtras(act));
             }
+            case "fixCards": {
+                String auto = u.getQueryParameter("auto");
+                if (auto != null) Prefs.get(act).edit().putBoolean(Prefs.FIX_CARDS, "1".equals(auto) || "true".equals(auto)).apply();
+                JSONObject r = CardOrder.fix(act).put("status", "OK").put("auto", Prefs.fixCards(act));
+                if ("fixed".equals(r.optString("result"))) { Thread.sleep(3000); b.reload(); }
+                return r;
+            }
             case "speaker": return new JSONObject().put("status", "OK").put("forceUse", SpeakerRoute.apply(act)).put("outputs", SpeakerRoute.outputs(act));
             case "micGain": return MicGain.apply().put("status", "OK");
             case "deviceInfo": return new JSONObject(b.getInfo()).put("status", "OK");
