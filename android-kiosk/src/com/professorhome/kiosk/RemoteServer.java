@@ -15,7 +15,7 @@ import java.net.Socket;
 /**
  * A tiny HTTP command endpoint, so Home Assistant (or a browser) can sleep and wake the frame even when the page is busy:
  *
- *   http://<frame>:2323/?cmd=screenOff&password=<kiosk PIN>
+ *   http://<frame>:7979/?cmd=screenOff&password=<kiosk PIN>
  *
  * Commands: screenOn, screenOff, toggleScreen, reload, loadStartUrl, loadUrl&url=, setAudioVolume&level=0-100,
  * setScreenBrightness&level=0-255, restartApp, deviceInfo (or no cmd). Fully-Kiosk-style names; answers JSON.

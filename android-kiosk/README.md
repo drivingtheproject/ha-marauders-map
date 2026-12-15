@@ -44,25 +44,25 @@ pick the motion sensors, set the idle minutes (and "sleep in the day too" minute
 and tick **Turn the screen off too**. The page then calls `fully.turnScreenOff()` / `turnScreenOn()` and this app really
 switches the screen off and back on. The page keeps listening to Home Assistant while the screen is off, so motion wakes it.
 
-**B. Let Home Assistant decide, with commands over the network.** The app answers on port **2323** (password = kiosk PIN):
+**B. Let Home Assistant decide, with commands over the network.** The app answers on port **7979** (password = kiosk PIN):
 
 ```
-http://192.168.68.127:2323/?cmd=screenOff&password=1234
-http://192.168.68.127:2323/?cmd=screenOn&password=1234
+http://192.168.68.127:7979/?cmd=screenOff&password=1234
+http://192.168.68.127:7979/?cmd=screenOn&password=1234
 ```
 
 Other commands: `toggleScreen`, `reload`, `loadStartUrl`, `loadUrl&url=…`, `setAudioVolume&level=0-100`,
 `setScreenBrightness&level=0-255`, `restartApp`, `deviceInfo` (JSON). `sleep` / `wake` work as names too.
-Turn it off in the kiosk settings. (Fully's Remote Admin also uses 2323: this starts working once Fully is turned off.)
+Turn it off or change the port in the kiosk settings. (7979 is chosen so it never clashes with Fully's Remote Admin on 2323 or adb on 5555.)
 
 Home Assistant, `configuration.yaml` (then restart HA):
 
 ```yaml
 rest_command:
   frame_sleep:
-    url: "http://192.168.68.127:2323/?cmd=screenOff&password=1234"
+    url: "http://192.168.68.127:7979/?cmd=screenOff&password=1234"
   frame_wake:
-    url: "http://192.168.68.127:2323/?cmd=screenOn&password=1234"
+    url: "http://192.168.68.127:7979/?cmd=screenOn&password=1234"
 ```
 
 Automation (change the sensor and the minutes):

@@ -37,6 +37,6 @@ final class Prefs {
     static String offMode(Context c) { return get(c).getString(OFF_MODE, "power"); }
     static int retrySec(Context c) { return get(c).getInt(RETRY_SEC, 15); }
     static boolean remote(Context c) { return get(c).getBoolean(REMOTE, true); }
-    static int remotePort(Context c) { return get(c).getInt(REMOTE_PORT, 2323); }
+    static int remotePort(Context c) { return get(c).getInt(REMOTE_PORT, 7979); }
     static int zoom(Context c) { return get(c).getInt(ZOOM, 0); }
 }
