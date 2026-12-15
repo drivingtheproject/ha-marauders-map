@@ -347,7 +347,7 @@
     var isAdmin = D.canManage(me);   // every parent gets every page, settings included
     var tabs = [
       ['approvals', '✅ Approvals'], ['people', '👪 People'], ['tasks', '🧹 Tasks'],
-      ['rewards', '🎁 Rewards'], ['rota', '🔄 Chore rota'], ['bag', '🎒 School bag'], ['lists', '🛒 Lists'], ['bins', '🗑 Bins'], ['alerts', '🚨 Alerts'], ['night', '🌙 Night & bedtime'], ['phones', '📱 Phone pings'], ['photos', '🖼 Photos'], ['log', '📜 Log']
+      ['rewards', '🎁 Rewards'], ['rota', '🔄 Chore rota'], ['bag', '🎒 School bag'], ['lists', '🛒 Lists'], ['bins', '🗑 Bins'], ['alerts', '🚨 Alerts'], ['sound', '🔊 Sound'], ['night', '🌙 Night & bedtime'], ['phones', '📱 Phone pings'], ['photos', '🖼 Photos'], ['log', '📜 Log']
     ];
     tabs = tabs.concat([['me', '🔐 PIN & theme']]);
     if (isAdmin) tabs = [['home', '🏡 Home'], ['connections', '🔌 Connections']].concat(tabs).concat([['pages', '🗂 Pages'], ['calendars', '📅 Calendars'], ['floors', '🏠 Floors'], ['spells', '🪄 Spells'], ['guests', '🛎 Guests'], ['backup', '💾 Backup'], ['settings', '⚙️ Settings']]);
@@ -574,6 +574,34 @@
             }) } });
         });
       })));
+  };
+
+  // ── sound: one volume for every screen, with a quieter night volume (core/sound.js) ──
+  A.tabs.sound = function (main, S) {
+    var ctx = S.ctx, c = (ctx.store.config.settings || {}).sound || {}, me = ctx.me;
+    var who = me ? me.name : 'Someone';
+    main.appendChild(el('h2', null, '🔊 Sound'));
+    main.appendChild(el('p', 'ad-hint', 'Timers, reminders and alerts play at this volume on every screen. Drag the slider: each step plays a little pip at that level.'));
+    main.appendChild(field('Volume', PH.sound.slider(c.volume == null ? 70 : c.volume, function (v) { PH.sound.save({ volume: v }, who); })));
+    var nightOn = check(c.nightVolume != null && c.nightVolume !== '', 'Quieter at night');
+    var nightBox = el('div');
+    nightBox.appendChild(PH.sound.slider(c.nightVolume == null || c.nightVolume === '' ? 30 : c.nightVolume, function (v) { PH.sound.save({ nightVolume: v }, who); }));
+    function showNight() { nightBox.style.display = nightOn.input.checked ? '' : 'none'; }
+    nightOn.input.addEventListener('change', function () {
+      showNight();
+      PH.sound.save({ nightVolume: nightOn.input.checked ? nightBox.firstChild.value() : null }, who);
+    });
+    showNight();
+    var n = (ctx.store.config.settings || {}).night || {};
+    var nWrap = el('div'); nWrap.appendChild(nightOn); nWrap.appendChild(nightBox);
+    main.appendChild(field('Night', nWrap, 'Night is ' + (n.from || '22:00') + ' to ' + (n.to || '06:30') + ' (set in 🌙 Night & bedtime).'));
+    var dev = check(c.device !== false, 'Also set the frame\'s own speaker volume (Fully Kiosk)');
+    dev.input.addEventListener('change', function () { PH.sound.save({ device: dev.input.checked }, who); });
+    main.appendChild(dev);
+    main.appendChild(el('p', 'ad-hint', PH.sound.hasDevice()
+      ? '✅ This screen is Fully Kiosk: the slider sets its speaker volume.'
+      : 'This screen is not Fully Kiosk (or its JavaScript Interface is off), so only the app\'s own sounds get louder or softer. In Fully: Advanced Web Settings → Enable JavaScript Interface.'));
+    main.appendChild(row(btn('🔔 Test sound', '', function () { PH.sound.ac(); if (PH.chime) PH.chime(); else PH.sound.beep(); })));
   };
 
   // ── night: the frame sleeps, and kids' quiet times (school, bedtime, homework first) ──
