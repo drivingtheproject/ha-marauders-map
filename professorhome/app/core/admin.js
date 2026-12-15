@@ -359,6 +359,10 @@
     var top = el('div', 'ad-top');
     top.appendChild(el('h1', null, 'The Grown-ups’ Room'));
     top.appendChild(el('span', 'ad-me', me.setup ? 'First-time setup' : 'Signed in: ' + me.name));
+    // the HTML guide (docs/, built by tools/build-guide.js), served at /guide
+    var guide = el('a', 'ph-btn ghost small ad-guide', '📖 Guide');
+    guide.href = 'guide/'; guide.title = 'How everything works and how to set it up';
+    top.appendChild(guide);
     // handing over to the other parent: sign in again as someone else
     if (!me.setup) top.appendChild(btn('Switch person', 'ghost small', function () {
       close();

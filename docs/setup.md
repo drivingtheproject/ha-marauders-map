@@ -1,0 +1,107 @@
+# Setup
+
+## 1. Run the server
+
+ProfessorHome is one small Node server on port **8099**. It keeps all its data in one folder (`/data` in Docker).
+Pick one of these ways to run it.
+
+### Synology (Container Manager), recommended
+
+1. Container Manager → **Project** → **Create**. Name it `professorhome` and choose a folder such as `/docker/professorhome`.
+2. Choose **Create docker-compose.yml** and paste [`professorhome/docker-compose.yml`](../professorhome/docker-compose.yml):
+
+   ```yaml
+   services:
+     professorhome:
+       image: ghcr.io/drivingtheproject/professorhome:latest
+       container_name: professorhome
+       ports:
+         - "8099:8099"
+       volumes:
+         - ./data:/data          # family, tasks, lists, photos, sign-ins: back this folder up
+       environment:
+         - TZ=Europe/London      # your time zone
+       restart: unless-stopped
+   ```
+
+3. Set `TZ` to your time zone (for example `Asia/Kolkata`), then **Next** → **Done**. It pulls the image and starts.
+4. Check it's running: `http://<synology-ip>:8099/api/ping` shows `{"ok":true,"version":"…"}`.
+
+### Home Assistant add-on
+
+Settings → Add-ons → Add-on store → ⋮ → **Repositories** → add `https://github.com/drivingtheproject/ha-marauders-map`.
+Install **ProfessorHome** and start it. Open `http://<home-assistant>:8099/`. Its data is part of Home Assistant backups.
+(This way is packaged but has been tested less than Docker.)
+
+### Anywhere with Node 18 or newer
+
+```bash
+git clone https://github.com/drivingtheproject/ha-marauders-map
+cd ha-marauders-map
+DATA_DIR=./data PORT=8099 node professorhome/server/server.js
+```
+
+## 2. First run
+
+1. Open `http://<server>:8099/admin` (or tap 🔑 **Grown-ups** in the side menu) and type PIN **1234**.
+2. In 👪 **People**, add yourself as a **Parent** with your own PIN. Add the rest of the family: kids can
+   have a PIN too, or just tap their face. Once a parent has a PIN, the starter "Admin" (PIN 1234) goes away.
+3. In 🏡 **Home**, set the home's name, motto, place (for weather and sunrise), time zone, units and the first day of the week.
+4. In 🔌 **Connections**, connect whatever you use. See [Connections](connections.md).
+5. In 🧹 **Tasks** and 🎁 **Rewards**, add the kids' jobs and what points can buy.
+6. Optional: 🧭 **Sidebar menu** sets the pages each person sees, and 🏠 **Floors** sets your real Home Assistant entities on the map.
+
+## 3. The wall frame (Fully Kiosk)
+
+The frame is an Android tablet showing the app full screen in **Fully Kiosk Browser**.
+
+- **Start URL**: `http://<server>:8099/`. Fully sometimes adds `https://` in front, so make sure the address starts with exactly one `http://`.
+- **Web Content Settings** → turn on **Autoplay Audio** (the exact name may differ by version), so timer chimes and alerts can play
+  without a tap first. Otherwise one tap on the screen after each reload allows sound.
+- **Advanced Web Settings** → **Enable JavaScript Interface**. With this on, the app can switch the screen
+  off at night (🌙 Night & bedtime) and set the speaker volume (🔊 Sound). This may need Fully PLUS.
+- **Device Management** → **Keep screen on**, and **Launch on boot** if you want it to start by itself.
+- Anything plugged into the headphone jack mutes the built-in speaker.
+
+Phones, tablets and laptops can open the same address. The layout changes to fit small and upright screens.
+
+## 4. Updating
+
+GitHub builds a new image every time `main` changes. On the Synology:
+
+1. Container Manager → **Project** → `professorhome` → **Stop**.
+2. **Image** → delete `ghcr.io/drivingtheproject/professorhome` (the Update button doesn't always pull the newest image).
+3. **Project** → `professorhome` → **Build** (or Start). It pulls the new image.
+4. Open `/api/ping` to check the version, then reload each screen (in Fully Kiosk: its menu → Reload, or restart Fully).
+
+Your data in `./data` is kept.
+
+## 5. Backups
+
+- The server keeps a copy of `store.json` every day for 14 days in `data/backups/`.
+- 🔑 → 💾 **Backup**: download everything as one file, restore from a file, or go back to one of the daily copies.
+  Before a restore, the current data is saved as `store-<date>-before-restore.json`.
+- Back up the whole `data` folder with Hyper Backup now and then. It holds photos and sign-ins too.
+
+## What's kept where
+
+| In `data/` | What |
+|---|---|
+| `store.json` | People, tasks, points, lists, events, pages, settings, the log |
+| `secrets.json` | The Home Assistant token, and the Google, Outlook, Immich and MQTT sign-ins. Never sent to a browser |
+| `photos/` | Uploaded photos and drawings |
+| `uploads/` | Floor plans you upload and voice notes |
+| `backups/` | Daily copies of `store.json` |
+
+## Handy addresses
+
+| Address | What |
+|---|---|
+| `/` | The app |
+| `/admin` | Straight to the Grown-ups' Room |
+| `?admin=<tab>` | A Grown-ups' Room tab, e.g. `?admin=floors` |
+| `?mock` | The demo with fake data (`&reset` starts it over). Demo PIN `1234` |
+| `?setup` | Sign this one screen in to Home Assistant on its own |
+| `?debug` | Shows Home Assistant state changes live, at the bottom of the map |
+| `/guide` | This guide, as web pages (also 📖 Guide in the Grown-ups' Room) |
+| `/api/ping` | Server version |

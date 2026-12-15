@@ -501,6 +501,8 @@ async function route(req, res) {
   if (p.startsWith('/uploads/')) return serveFile(req, res, UPLOADS, p.slice(9), 'public, max-age=86400');
   // /admin is the app opening straight into the Grown-ups' Room
   if (p === '/admin/') { res.writeHead(302, { Location: '/admin' + (u.search || '') }); return res.end(); }
+  if (p === '/guide') { res.writeHead(302, { Location: 'guide/' }); return res.end(); }
+  if (p === '/guide/') return serveFile(req, res, APP_DIR, 'guide/index.html');   // the HTML guide (tools/build-guide.js)
   return serveFile(req, res, APP_DIR, p === '/' || p === '/admin' ? 'index.html' : p.slice(1));
 }
 

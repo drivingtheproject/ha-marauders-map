@@ -1,0 +1,135 @@
+# The Marauder's Map
+
+The map card (`marauders-map`) draws the house and brings it to life from Home Assistant.
+Two floors ship built in, the **Ground Floor** and the **First Floor**, each drawn by hand in both themes.
+You can add your own floors from any floor-plan picture.
+
+The map always opens on the Ground Floor. The floor buttons, spells and status chips sit in a bar **above** the map,
+never over walls or doors.
+
+## When the map opens
+
+A pen inks in the walls with a slightly shaky line, the drawing seeps in behind it, then the colours arrive and the
+lights pop in. Switching floors wipes the old one away first. **✒** draws it again; a tap skips to the end. Turn it off with the
+map card's setting "Ink the map in when it opens". Screens set to "reduce motion" skip it.
+
+## What it shows
+
+| On the map | When | From Home Assistant |
+|---|---|---|
+| A light icon and a warm glow in the room | A light is on | `light.` or `switch.` |
+| Footprints walking in (paw prints in Bluey) | Motion | `binary_sensor` motion |
+| Fog with wisps | Humidity above 65 % | Humidity sensor |
+| Ember glow and heat lines | Above 25 °C | Temperature sensor |
+| Frost and snowflakes | Below 18 °C | Temperature sensor |
+| Temperature and humidity, in ink | Always | The same sensors |
+| A smoke cloud that turns red and pulses | Smoke | Smoke `binary_sensor` |
+| Doors drawn open or shut | Door open | Door sensors (main door, kitchen, terrace sliding door) |
+| Soft sunbeams through the windows | The sun is on that side and the shutter is open | `sun.sun` and `cover.` shutters |
+| The sun or moon crossing the sky, and the house's shadow | All day and night | `sun.sun` |
+| Night map, stars and night visitors | After sunset | `sun.sun` |
+| The TV glows, the heating warms, the washer and dryer spin | They are on | Their entities or power switches |
+| Bin and energy chips, faces of who's home | Optional | Bins, energy and person entities |
+
+A light that Home Assistant can't reach shows dashed with a **?**.
+
+Rules from the drawing: the terrace sliding door opens right to left; foyer motion walks from the main door to the hallway;
+the foyer light lights only the stairs; a corner lamp glows only its corner.
+
+## Tap to control
+
+- **Lights**: tap to switch on or off.
+- **Shutters**: every window with a shutter has a small ⇕ handle on the wall to its right (for the terrace sliding door, tap the door).
+  It opens **▲ Up · ■ Stop · ▼ Down**.
+- **TV**: tap to switch on or off. **Washer and dryer**: tap to switch their power switch.
+- **Robot vacuum and dock**: tap either one for its panel (below).
+- **Spells**: buttons in the bar that run a Home Assistant scene, script or automation, e.g. *Lumos* (lights on) or *Nox* (all off).
+  Casting shows a golden ring, sends the event `professorhome_spell` and goes in the log. Set them in 🔑 → 🪄 Spells.
+  In Bluey they get game names (Lumos → Feather Wand, Nox → Magic Xylophone, Muffliato → Asparagus).
+
+## Robot vacuum and dock (Roborock)
+
+The robot's dock stands on the living room's north wall. The dock shows its state:
+
+| Dock shows | Meaning (Roborock entity) |
+|---|---|
+| 💧 | Clean water tank needs filling (`binary_sensor.<robot>_clean_water_box`, `_water_shortage`) |
+| 🪣 | Dirty water tank needs emptying (`binary_sensor.<robot>_dirty_water_box`) |
+| 〰️ | Mop drying (`binary_sensor.<robot>_mop_drying_status`) |
+| ⚠️ | Dock error (`sensor.<robot>_dock_error`) |
+| 🔋 % | Battery |
+
+The app finds these entities by the robot's name. Check or change them in 🔑 → 🏠 Floors → Ground Floor → 🏠 Dock station.
+(The app assumes a tank sensor that is **on** means there's a problem.)
+
+Tap the robot or the dock for its panel: status, battery, tanks, mop, care hours (filter, brushes, sensors), and buttons
+**▶️ Clean / ⏸ Pause**, **🏠 Go home**, **🔔 Find it** and **🔧 Resolve dock error**.
+
+**Live position.** Roborock has no position sensor, so while the robot is out the map asks Home Assistant
+(`roborock.get_vacuum_current_position`) every few seconds and draws it there with a dotted trail.
+To line its coordinates up with the drawing, go to 🔑 → Floors → Ground Floor → 🤖 Robot vacuum. Park the robot,
+press **📍 Robot is here**, then **🗺 Pick on map** and tap the same spot. Do this in 3 places far apart.
+Without this, the robot follows a drawn path while it cleans.
+
+The robot drives **under** the breakfast bar, the dining table and the sofa: the furniture is drawn on top of it.
+
+## Night visitors
+
+| Theme | Floor | At night | In the day |
+|---|---|---|---|
+| Marauder | Ground Floor | A bat flies over, then a black cat strolls along the terrace, sits, and walks on | – |
+| Marauder | First Floor | A bat flies over | – |
+| Bluey | Both | Shooting stars | – |
+| Bluey | Ground Floor | Mr Cottonsocks, a chubby plush tabby, waddles along the terrace | Gecky, a small purple gecko, scurries along the terrace |
+
+## ✎ Edit the map
+
+Grown-ups tap **✎** in the map bar (it asks for a PIN). Then you can:
+
+- **Drag** any light, motion trail, smoke alarm or temperature reading to where it really is.
+- **Tap** one to change its entity, reset it, or take it off the map.
+- **＋ Add** your own extras: a light, switch, motion, smoke, door, temperature, humidity or any sensor.
+- **💾 Save** or **Cancel**.
+
+Doors, shutters and appliances are part of the drawing and can't be moved.
+Every entity box is searchable, with chips to filter by kind.
+
+## 🔑 → 🏠 Floors
+
+- Each built-in floor's rooms: lights (each with its own icon), motion, temperature, humidity and smoke.
+  Entities named `replace_me_…` are placeholders: pick your real ones.
+- Ground Floor: doors, shutters (`cover.`), the TV, heating, washer and dryer (and their power switches), the robot vacuum, the dock.
+- **Icons**: per light (ceiling light, pendant, spotlight, floor lamp, table lamp, wall light, LED strip, bulb, candle),
+  per motion (footprints, paw prints, nothing), per smoke alarm (smoke cloud, ceiling detector) and the robot's look.
+  "Theme default" follows the theme.
+- **Add a floor**: upload a plan picture, drag to draw each room, then pick its sensors.
+
+## The map card's settings
+
+In the page designer (⚙ on the card) or 🔑 → 🗂 Pages:
+
+| Setting | What |
+|---|---|
+| Floor | All floors with buttons, or only one floor (put two cards side by side for your own layout) |
+| All floors at once | Every floor together, side by side or one above the other |
+| Follow motion | Switch to the floor where someone moves |
+| Hot / cold / humid | Thresholds for heat, frost and fog (25 °C, 18 °C, 65 % by default) |
+| Stretch | On (default): the map fills its space. Off: keeps the drawing's shape |
+| Ink | Ink the map in when it opens |
+| Spells | Show the spell buttons |
+| People | Faces of who's home (or minutes to home) in the bar |
+| Energy | A ⚡ chip with the power used now (a sensor in W or kW) |
+| Editable | Show the ✎ button |
+
+## Themes
+
+- **Marauder**: parchment, ink, candles for lights and footprints.
+- **Bluey**: bright cartoon floors with wooden boards, rugs only in the living and dining area, ceiling-light icons,
+  blue paw prints and no room names. At night it turns purple and pink, with paper lanterns.
+
+Switch the theme with the 🐶 Bluey / 📜 Marauder button in the side menu (parents) or 🔑 → 🔐 PIN & theme. It changes every screen.
+
+## Remaking the pictures
+
+The map art is made once by scripts in `professorhome/tools/` (see [Developers](developers.md)):
+`ink-trace.sh` (the ink-in drawings), `bluey-art.py` (the Bluey floors), `map-icons.py` (icons), `paint-out.py`.

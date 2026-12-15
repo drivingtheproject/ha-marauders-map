@@ -1,0 +1,74 @@
+# Cards (modules)
+
+A page is made of cards. Add, move and set them up with **✎ Design** in the side menu (see [The screen](screen.md)),
+or in 🔑 → 🗂 Pages. Every card has ⚙ settings; most have a **Title**.
+Cards marked **HA** need Home Assistant. Everything else works without it.
+
+## Home and map
+
+| Card | What it does | Settings |
+|---|---|---|
+| **Marauder's Map** · HA | The living house map. See [The Marauder's Map](map.md) | Floor, all floors at once, follow motion, thresholds, stretch, ink-in, spells, people, energy, ✎ |
+| **Clock** | Time, date, next sunrise or sunset | Show seconds |
+| **Who's home** · HA | Everyone's face, home or where they are, and minutes until home (travel-time sensor in 👪 People) | One small row |
+| **Energy today** · HA | Power now, the solar share, today's kWh and cost, and a line of the last hours | Power, solar, today, cost sensors; watts that count as a lot |
+| **Leaving home** · HA | What's still open, on or unlocked (doors, windows, lights, locks, garage, TV, robot). **All off** turns off the lights and the TV | Leave out, a script to run too, also lock the locks |
+| **Bin day** | The next collections. The evening before and that morning, the bins to put out light up (on the map too). Set in 🔑 → 🗑 Bins: a weekday and every how many weeks, or a waste-collection sensor | How many to show |
+| **Guest card** | The Wi-Fi as a QR code, the house rules and the door code (behind a grown-up PIN). **Show a guest** fills the screen and closes itself. Set in 🔑 → 🛎 Guests | Small card |
+
+## Family and kids
+
+| Card | What it does | Settings |
+|---|---|---|
+| **Family board** | A progress ring per person for today's tasks, points, streak and who's home. Tap someone to open their day | Show (everyone / kids / grown-ups), small |
+| **Today's tasks** | A column per person, by morning, afternoon and evening. Tick to earn points | Show (kids / everyone) |
+| **Rewards** | Spend points. A parent OKs with their PIN | – |
+| **Routines** | Morning or bedtime picture cards per kid, built from that part of the day's tasks | Which routine (auto: morning before noon, bedtime from 5 pm), bonus points |
+| **Chore rota** | Whose turn it is, the week's scoreboard, star of the week | Show the scoreboard |
+| **School bag** | What to pack today (tomorrow from the afternoon) | From which hour, points for a packed bag |
+| **Reading & homework** | Log minutes, see today's bar, the week and the streak | Goal a day, points per minutes, what to log |
+| **Pocket money** | Swap points for money, pay it out, history | Rate, money sign, step |
+| **Savings goals** | A jar per kid that fills up | Money sign, kids save (money / points / ask) |
+| **Riddle of the day** | Four answers to pick from, more riddles once solved | Points, extra riddles a day |
+| **Game zone** | Noughts and crosses, four in a row (two players or against the frame), memory match, sudoku (4×4, 9×9 easy or hard). Counts as screen time; locked during "homework first" | Points for a kid who wins |
+| **The week in our house** | Chores, points, reading, screen time, riddles and photos per kid for the week, plus a family total. Sunday evening it sums up the week | Show full screen on Sunday evening |
+
+## Planning
+
+| Card | What it does | Settings |
+|---|---|---|
+| **Calendar** | Day, week, month (default) and list views, a colour per person, filter chips, **＋ Event**, change and delete. Kids see all calendars but change only their own | Starts in, small list, which calendars, new events go in, days and most events in the list |
+| **Reminders & timers** | Tap 1, 3, 5, 10, 15 or 30 min, or ＋ Reminder for a time. When it's due every screen with the card rings until someone taps Stop | Timer buttons, sound, ring for (minutes) |
+| **To-do / shopping list** | Lists kept on the server. Ticked items come back as one-tap chips. Kids can add to the shopping list | Which list, icon, anyone can add, chips, ticked items to show |
+| **Meal planner** | This week's dinners. Tap a day to pick a saved meal; 🛒 puts its ingredients on the shopping list | Which meal |
+| **Birthdays and countdowns** | "12 days to holiday ✈", "Riri turns 9 in 3 days 🎂". Birthdays come from People; add other countdowns on the card | How many, only within … days |
+| **Message board** | Short notes on the wall, typed or as voice notes (from a phone or tablet with a microphone) | Hide notes older than (days) |
+| **Weather and what to wear** | Today's weather and a plain hint, like "Rain at 3 PM, take a jacket". Uses the place set in 🔑 → 🏡 Home | Talk about tomorrow from (hour) |
+
+## Photos and drawing
+
+| Card | What it does | Settings |
+|---|---|---|
+| **Photo album** | A slow cross-fading slideshow of uploaded photos and Immich albums. Also the full-screen slideshow when the frame is left alone | Seconds per photo, captions |
+| **Photo of the day** | One photo all day: "On this day" from Immich first, otherwise one from the album | Captions |
+| **Drawing pad** | Draw with a finger. Small on a page it's a post-it showing the drawing and who drew it; tap for the big pad with inks, brush sizes, rubber and undo. **Keep it** saves the drawing to the photo album | Paper, show as (auto / post-it / pad) |
+
+## Pages that come built in
+
+| Page | Cards |
+|---|---|
+| The Map | Map, clock, family board (small), calendar (small) |
+| Family | Family board, tasks, rewards, reminders & timers |
+| Today | Routines, meals, who's home, bins, riddle |
+| Kids' week | Chore rota, school bag, savings goals |
+| Our week | The week in our house |
+| Guests | Guest card |
+| Together | Messages, countdowns, weather, photo of the day |
+| Home check | Leaving home, energy |
+| Learn & earn | Reading, pocket money |
+| Game zone | Games |
+| Calendar | Calendar |
+| Lists | To-do and shopping lists, photo album, drawing post-it |
+| Draw | Drawing pad |
+
+Change any of them, add your own, and choose who sees each one (🧭 Sidebar menu).

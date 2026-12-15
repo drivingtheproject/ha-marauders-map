@@ -1,0 +1,38 @@
+# Troubleshooting
+
+**The Synology still shows the old version.** Container Manager's Update doesn't always pull the newest image.
+Stop the project, delete the `professorhome` image, then Build or Start again. Check `/api/ping`.
+
+**The frame shows an old page after an update.** Reload it: Fully Kiosk's menu → Reload, or restart Fully Kiosk.
+The version shows with `?debug`.
+
+**No sound from timers or alerts.** Touch the screen once after a reload (browsers block sound until then), or turn on
+Fully's **Autoplay Audio**. Check 🔑 → 🔊 Sound isn't at 0, press **🔔 Test sound**, and unplug anything in the headphone jack.
+
+**The volume slider doesn't change the frame's volume.** Turn on Fully → Advanced Web Settings → **Enable JavaScript Interface**.
+🔑 → 🔊 Sound says whether this screen can set it.
+
+**The map says "Connect Home Assistant".** Add the address and a long-lived token in 🔑 → 🔌 Connections. The server must be
+able to reach Home Assistant's address.
+
+**Footprints or lights don't match the room.** Check the room's entities in 🔑 → 🏠 Floors, or drag them with ✎ on the map.
+`?debug` lists every state change the map gets from Home Assistant, live. If the same motion sensor is set on two floors,
+the map can jump between floors: give each floor its own sensor.
+
+**A light shows dashed with "?".** Home Assistant can't reach it (unavailable), or it's still a `replace_me_…` placeholder.
+
+**The robot doesn't move on the map.** Live position needs the Roborock integration and calibration in 🔑 → Floors →
+🤖 Robot vacuum. Without it the robot follows its drawn path while cleaning.
+
+**The dock shows 💧 or 🪣 when the tanks are fine.** The app treats a tank sensor that's **on** as a problem. Pick the right
+sensors in 🔑 → Floors → 🏠 Dock station, and tell us if your robot reports it the other way round.
+
+**Google Calendar signs out after a week.** Publish the app on Google's OAuth consent screen (Audience → Publish app).
+
+**A kid is locked out.** A parent unlocks from ✅ Approvals, 👪 People or Switch person. Check their limits in People and
+the quiet times in 🌙 Night & bedtime.
+
+**Forgot the parent PIN.** Another parent can change it in 👪 People. If nobody can sign in, stop the server and edit
+`data/store.json` (back it up first): remove the `pin` from your member, start again, and set a new one.
+
+**Something's broken after a change.** 🔑 → 💾 Backup → go back to yesterday's copy. The current data is saved first.
