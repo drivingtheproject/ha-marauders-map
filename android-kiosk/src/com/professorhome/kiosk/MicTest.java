@@ -25,6 +25,7 @@ final class MicTest {
     private static final String[] NAMES = { "MIC", "VOICE_RECOGNITION", "VOICE_COMMUNICATION", "CAMCORDER", "UNPROCESSED", "DEFAULT" };
 
     static JSONObject run(Context ctx) throws Exception {
+        NativeMic.stop();   // free the mic if the page is recording through the kiosk
         MicGain.apply();
         AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
         JSONObject out = new JSONObject();
@@ -73,18 +74,21 @@ final class MicTest {
                 if (force != null) rec.setPreferredDevice(force);
                 short[] buf = new short[rate / 10];
                 rec.startRecording();
-                int peak = 0; double sum = 0; long n = 0;
+                r.put("state", rec.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING ? "recording" : "NOT recording (mic busy?)");
+                int peak = 0, zeroReads = 0; double sum = 0; long n = 0;
                 long end = System.currentTimeMillis() + 1100;
                 int reads = 0;
                 while (System.currentTimeMillis() < end) {
                     int got = rec.read(buf, 0, buf.length);
-                    if (got <= 0) { r.put("readError", got); break; }
+                    if (got < 0) { r.put("readError", got); break; }
+                    if (got == 0) { zeroReads++; Thread.sleep(20); continue; }
                     if (reads++ < 2) continue;   // skip the first 200 ms (start-up click)
                     for (int k = 0; k < got; k++) { int v = Math.abs(buf[k]); if (v > peak) peak = v; sum += (double) buf[k] * buf[k]; }
                     n += got;
                 }
                 AudioDeviceInfo routed = rec.getRoutedDevice();
                 rec.stop();
+                if (zeroReads > 0) r.put("emptyReads", zeroReads);
                 r.put("rate", rate).put("peak", peak).put("rms", n == 0 ? 0 : Math.round(Math.sqrt(sum / n)));
                 r.put("routedTo", routed == null ? "?" : typeName(routed.getType()) + " " + routed.getProductName());
                 return r;
