@@ -65,7 +65,7 @@ public class SettingsActivity extends Activity {
         url = field("Start address (for example https://192.168.68.10:8443/ )", Prefs.url(this), InputType.TYPE_TEXT_VARIATION_URI);
         ssl = check("Accept self-signed certificates (the NAS's https)", Prefs.ignoreSsl(this));
         mic = check("Allow the microphone (voice notes)", Prefs.mic(this));
-        rawMic = check("Plain mic, no echo cancellation (needed for most USB mics)", Prefs.rawMic(this));
+        rawMic = check("USB mic fixes: plain mic (no echo cancellation), offer only the mic that works", Prefs.rawMic(this));
         autoplay = check("Play sound without a tap first", Prefs.autoplay(this));
         retry = field("Try again after an error every (seconds)", String.valueOf(Prefs.retrySec(this)), InputType.TYPE_CLASS_NUMBER);
         zoom = field("Page zoom in % (0 = normal)", String.valueOf(Prefs.zoom(this)), InputType.TYPE_CLASS_NUMBER);

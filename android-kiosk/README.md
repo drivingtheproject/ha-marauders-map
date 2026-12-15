@@ -93,7 +93,7 @@ Any other "sleep" / "wake" message (a button, a schedule, a voice command, an MQ
 ## Microphone not recording?
 
 The kiosk asks the page's mic **without echo cancellation** by default (setting "Plain mic"): with echo cancellation on,
-Chromium uses Android's VOICE_COMMUNICATION source, which many drivers never route to a USB mic, so it records silence.
+Chromium uses Android's VOICE_COMMUNICATION source, which many drivers never route to a USB mic, so it records silence. It also shows the page only one microphone, named after the USB mic, because the other entries are a fake built-in mic.
 
 With root the kiosk also turns the USB mic's capture volume to maximum and unmutes it (at start, when a USB device is plugged in, and before each recording; `?cmd=micGain` does it by hand and shows the result).
 

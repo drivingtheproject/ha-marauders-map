@@ -304,7 +304,7 @@ public class KioskBridge {
     public String getKioskVersion() { return BuildInfo.VERSION; }
 
     @JavascriptInterface
-    public int getFullyVersionCode() { return 5; }
+    public int getFullyVersionCode() { return 6; }
 
     @JavascriptInterface
     public String getWebviewVersion() {
@@ -396,6 +396,17 @@ public class KioskBridge {
     @JavascriptInterface
     public String micTest() {
         try { return MicTest.run(ctx).toString(); } catch (Exception e) { return "{\"error\":\"" + e.getMessage() + "\"}"; }
+    }
+
+    /** Name of the USB mic Android sees, or "" when there is none. */
+    @JavascriptInterface
+    public String getMicName() {
+        for (android.media.AudioDeviceInfo d : audio().getDevices(AudioManager.GET_DEVICES_INPUTS)) {
+            int t = d.getType();
+            if (t == android.media.AudioDeviceInfo.TYPE_USB_DEVICE || t == android.media.AudioDeviceInfo.TYPE_USB_HEADSET)
+                return String.valueOf(d.getProductName()).replace("USB-Audio - ", "");
+        }
+        return "";
     }
 
     /** Turns the USB mic's capture gain to max and unmutes it (root). Returns what it did (JSON). */

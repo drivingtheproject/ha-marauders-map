@@ -321,12 +321,20 @@ public class MainActivity extends Activity {
 
     /** Many Android audio drivers only route the plain MIC source to a USB mic. Chromium asks for the
      *  VOICE_COMMUNICATION source whenever echo cancellation is on (the default), which then records silence.
-     *  This wraps getUserMedia so the page gets the mic without echo cancellation / noise suppression / auto gain. */
+     *  This wraps getUserMedia so the page gets the mic without echo cancellation / noise suppression / auto gain,
+     *  and enumerateDevices so the page only offers the one mic that works. */
     private static final String RAW_MIC_JS =
             "(function(){var md=navigator.mediaDevices;if(!md||md.__phRaw)return;md.__phRaw=1;var g=md.getUserMedia.bind(md);"
             + "md.getUserMedia=function(c){try{if(c&&c.audio){var a=c.audio===true?{}:Object.assign({},c.audio);"
             + "if(a.echoCancellation===undefined)a.echoCancellation=false;if(a.noiseSuppression===undefined)a.noiseSuppression=false;"
-            + "if(a.autoGainControl===undefined)a.autoGainControl=false;c=Object.assign({},c,{audio:a});}}catch(e){}return g(c);};})();";
+            + "if(a.autoGainControl===undefined)a.autoGainControl=false;delete a.deviceId;c=Object.assign({},c,{audio:a});}}catch(e){}return g(c);};"
+            // Android routes the default mic to the USB mic by itself; the other entries are a fake built-in mic
+            // that records silence. So the page sees one mic, named after the USB mic, and device ids are ignored.
+            + "var en=md.enumerateDevices.bind(md);md.enumerateDevices=function(){return en().then(function(l){"
+            + "var k=window.ProfessorHomeKiosk,n='';try{n=k&&k.getMicName?k.getMicName():'';}catch(e){}"
+            + "var out=[],one=null;l.forEach(function(d){if(d.kind!=='audioinput'){out.push(d);return;}if(!one)one=d;});"
+            + "if(one)out.unshift({deviceId:'default',groupId:one.groupId,kind:'audioinput',label:n||one.label||'Microphone',toJSON:function(){return this;}});"
+            + "return out;});};})();";
 
     private void injectRawMic(WebView view) {
         if (Prefs.rawMic(this)) view.evaluateJavascript(RAW_MIC_JS, null);
