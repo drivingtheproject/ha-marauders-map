@@ -1,0 +1,82 @@
+# ProfessorHome Kiosk (Android)
+
+A small Android app that replaces Fully Kiosk on the family frame. It shows the ProfessorHome web app full screen,
+is the frame's home screen (so it starts on boot), and lets the page control the frame directly.
+
+**The APK:** [`build/ProfessorHome.apk`](build/ProfessorHome.apk) (Android 8.0 and newer, made for the AMABOO GBZK-Y1000 / RK3326 frame on Android 8.1).
+
+It is its own folder: nothing in `professorhome/` changed, and the web app works with it unchanged.
+
+## What it does
+
+- Full-screen WebView with your start address (http or https). Accepts the NAS's self-signed certificate (setting).
+- Home screen + starts on boot + restarts itself after a crash or if the page's renderer dies.
+- Hides the status and navigation bars. Back does nothing (except going back inside the page).
+- Microphone for voice notes: asks Android once (granted silently with root) and grants the page's `getUserMedia` automatically.
+- Sound plays without a tap first.
+- Shows a "Can't reach ProfessorHome" screen and retries every 15 s when the NAS is down; reloads when Wi-Fi comes back.
+- **Hidden settings:** tap the **top-left corner 5 times** within 3 seconds, then the PIN (default **1234**, change it there).
+- Settings also has buttons for: make it the home screen, allow screen off / brightness / mic, turn Frameo and Fully off or back on, open Android settings, restart.
+- `chrome://inspect` works over adb (WebView debugging is on), for checking the page's console.
+
+## The bridge (`window.fully`)
+
+The page gets `window.fully` with the **same names as Fully Kiosk's JavaScript Interface**, so `core/sound.js` and
+`core/night.js` work as they are. The same object is also `window.ProfessorHomeKiosk`.
+
+| Call | What it does |
+| --- | --- |
+| `getAudioVolume(stream)` / `setAudioVolume(level, stream)` | Android stream volume in % (3 = media). **Never below 5 %** (at 0 Android mutes media for every app), and unmutes the stream. |
+| `turnScreenOn()` / `turnScreenOff(keepAlive)` / `getScreenOn()` | Real screen off (device admin or root), or black + dim backlight if neither is allowed / chosen in settings. The page keeps running while it is off, so motion can switch it back on. |
+| `setScreenBrightness(0-255)` / `getScreenBrightness()` / `resetScreenBrightness()` | Brightness. |
+| `keepScreenOn(bool)` | Keep-awake on/off. |
+| `loadStartUrl()` / `loadUrl(url)` / `reload()` / `getStartUrl()` / `setStartUrl(url)` / `clearCache()` / `restartApp()` | Page control. |
+| `bind(event, js)` | Runs `js` on `screenOn`, `screenOff`, `onResume`, `onPause`, `pluggedAC`, `unplugged`, `networkReconnect`, `networkDisconnect`. |
+| `textToSpeech(text[, locale])`, `showToast(text)`, `showSettings()` (still asks the PIN), `startApplication(pkg)` | Extras. |
+| `getInfo()` | JSON: version, Android, model, IP, Wi-Fi, WebView version, screen size, volume, brightness, screen on, mic, root, start URL. Also the single getters (`getIp4Address()`, `getDeviceModel()`, `getBatteryLevel()`, …) and `isProfessorHomeKiosk()`. |
+
+## Install (Windows, PowerShell, in `C:\Workspace\Tools\android-platform-tools`)
+
+1. Download `ProfessorHome.apk` from this folder on GitHub (or the project files) into the platform-tools folder.
+2. Install and open it:
+   ```powershell
+   .\adb connect 192.168.68.127:5555        # or plug in USB
+   .\adb install -r ProfessorHome.apk
+   .\adb shell am start -n com.professorhome.kiosk/.MainActivity
+   ```
+3. On the frame, settings open by themselves the first time: type the start address, for example
+   `https://<your NAS IP>:8443/`, and tap **Save and show the page**.
+4. Make it the home screen, allow screen-off, mic and brightness (the app does most of this itself with root; these make sure):
+   ```powershell
+   .\adb shell cmd package set-home-activity com.professorhome.kiosk/.MainActivity
+   .\adb shell dpm set-active-admin com.professorhome.kiosk/.AdminReceiver
+   .\adb shell pm grant com.professorhome.kiosk android.permission.RECORD_AUDIO
+   .\adb shell appops set com.professorhome.kiosk WRITE_SETTINGS allow
+   .\adb shell dumpsys deviceidle whitelist +com.professorhome.kiosk
+   ```
+5. When the page looks right, turn Fully Kiosk and Frameo off (both come back with `pm enable`):
+   ```powershell
+   .\adb shell pm disable-user --user 0 de.ozerov.fully
+   .\adb shell pm disable-user --user 0 net.frameo.frame
+   .\adb reboot
+   ```
+   After the reboot the frame should come straight up in ProfessorHome.
+
+**Undo:** turn Frameo back on first (`.\adb shell pm enable net.frameo.frame`, and `.\adb shell pm enable de.ozerov.fully`
+for Fully), then `.\adb uninstall com.professorhome.kiosk`. Android then asks which home app to use.
+
+**Open the settings from the laptop:** `.\adb shell am start -n com.professorhome.kiosk/.MainActivity --ez settings true` (shows the PIN box).
+
+**Logs:** `.\adb logcat -s PHKiosk`
+
+**Forgot the PIN:** `.\adb shell pm clear com.professorhome.kiosk` (clears its settings and the page's saved data on this frame).
+
+## Building
+
+`./build.sh` builds `build/ProfessorHome.apk` with the plain Android build tools (no Gradle). See the top of the script
+for the tools it needs. The GitHub Actions workflow `.github/workflows/android-kiosk.yml` builds it on every push
+too and keeps the APK as a run artifact.
+
+**Signing:** updates only install over the old app when they are signed with the same key. The committed APK's key is
+kept outside the repo (the repository is public). A build with a different key needs `adb uninstall com.professorhome.kiosk` first.
+To make GitHub builds use the same key, add the key file, base64-encoded, as the repository secret `KIOSK_KEYSTORE_B64`.

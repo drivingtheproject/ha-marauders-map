@@ -1,0 +1,32 @@
+# Builds the ProfessorHome kiosk APK (android-kiosk/) on every push that touches it.
+# Download it from the run's "Artifacts" (ProfessorHome-apk).
+# The APK is signed with the KIOSK_KEYSTORE_B64 secret when it is set, so it installs as an update over the
+# APK committed in android-kiosk/build/. Without the secret it gets a throwaway key: uninstall the old app first.
+name: Android kiosk APK
+on:
+  push:
+    paths: ['android-kiosk/**', '.github/workflows/android-kiosk.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Signing key
+        env:
+          KS: ${{ secrets.KIOSK_KEYSTORE_B64 }}
+        run: |
+          mkdir -p android-kiosk/keystore
+          if [ -n "$KS" ]; then echo "$KS" | base64 -d > android-kiosk/keystore/kiosk.keystore; echo "using the saved key"; else echo "no KIOSK_KEYSTORE_B64 secret: throwaway key"; fi
+      - name: Build
+        run: ./android-kiosk/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ProfessorHome-apk
+          path: android-kiosk/build/ProfessorHome.apk

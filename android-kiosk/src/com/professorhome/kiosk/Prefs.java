@@ -1,0 +1,38 @@
+package com.professorhome.kiosk;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+/** The kiosk's own settings, kept in SharedPreferences "kiosk". */
+final class Prefs {
+    static final String URL = "url";
+    static final String PIN = "pin";
+    static final String IGNORE_SSL = "ignoreSsl";
+    static final String KEEP_ON = "keepScreenOn";
+    static final String MIC = "mic";
+    static final String AUTOPLAY = "autoplay";
+    static final String IMMERSIVE = "immersive";
+    static final String OFF_MODE = "screenOffMode";   // "power" (device admin / root) or "dim" (black + backlight 0)
+    static final String RETRY_SEC = "retrySeconds";
+    static final String ZOOM = "zoom";                  // page zoom in percent, 0 = WebView default
+    static final String BRIGHTNESS = "brightness";      // last brightness asked for by the page (0-255), -1 = system
+
+    static final String DEFAULT_PIN = "1234";
+
+    private Prefs() {}
+
+    static SharedPreferences get(Context c) {
+        return c.getApplicationContext().getSharedPreferences("kiosk", Context.MODE_PRIVATE);
+    }
+
+    static String url(Context c) { return get(c).getString(URL, "").trim(); }
+    static String pin(Context c) { return get(c).getString(PIN, DEFAULT_PIN); }
+    static boolean ignoreSsl(Context c) { return get(c).getBoolean(IGNORE_SSL, true); }
+    static boolean keepOn(Context c) { return get(c).getBoolean(KEEP_ON, true); }
+    static boolean mic(Context c) { return get(c).getBoolean(MIC, true); }
+    static boolean autoplay(Context c) { return get(c).getBoolean(AUTOPLAY, true); }
+    static boolean immersive(Context c) { return get(c).getBoolean(IMMERSIVE, true); }
+    static String offMode(Context c) { return get(c).getString(OFF_MODE, "power"); }
+    static int retrySec(Context c) { return get(c).getInt(RETRY_SEC, 15); }
+    static int zoom(Context c) { return get(c).getInt(ZOOM, 0); }
+}
