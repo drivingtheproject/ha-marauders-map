@@ -39,12 +39,13 @@ the foyer light lights only the stairs; a corner lamp glows only its corner.
 ## Tap to control
 
 - **Lights**: tap to switch on or off.
-- **Shutters**: every window with a shutter has a small ⇕ handle on the wall to its right (for the terrace sliding door, tap the door).
+- **Shutters**: every window with a shutter has a small ⇕ handle on the wall to its right (for the terrace sliding door and the small kitchen door on the east wall, tap the door or its ⇕ handle).
   It opens **▲ Up · ■ Stop · ▼ Down**.
 - **TV**: tap to switch on or off. **Washer and dryer**: tap to switch their power switch.
 - **Robot vacuum and dock**: tap either one for its panel (below).
 - **Spells**: buttons in the bar that run a Home Assistant scene, script or automation, e.g. *Lumos* (lights on) or *Nox* (all off).
   Casting shows a golden ring, sends the event `professorhome_spell` and goes in the log. Set them in 🔑 → 🪄 Spells.
+  When the bar is too narrow, the spells shrink to round icons so the map keeps its space. Hover (or long-press on a touch screen) to see the full name.
   In Bluey they get game names (Lumos → Feather Wand, Nox → Magic Xylophone, Muffliato → Asparagus).
 
 ## Robot vacuum and dock (Roborock)
