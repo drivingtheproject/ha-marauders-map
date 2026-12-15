@@ -1090,7 +1090,7 @@
             e.style.transform = 'translate(-50%,-50%) rotate(' + (+x.rotate || 0) + 'deg)';
           } else if (x.kind === 'smoke') {
             o.shape = PH.mapIconShape('smoke', x.icon);
-            e = img(PH.mapIconFile('smoke', o.shape, 'unknown'), p[0], p[1], 3.0, 'mmap-tap');
+            e = img(PH.mapIconFile('smoke', o.shape, 'unknown'), p[0], p[1], 2.3, 'mmap-tap');
           } else e = chip(p[0], p[1], K.icon, 'x-' + x.kind);
           o.el = e;
           mover('x:' + x.id, p, [[e, 0, 0]], { extra: x, name: x.name || K.label });
@@ -1406,7 +1406,7 @@
           });
           if (r.cfg.smoke && r.g.smoke) {
             var sp = pos('smoke:' + k, r.g.smoke);
-            r.smoke = img('smoke-unknown.svg', sp[0], sp[1], 3.0);
+            r.smoke = img('smoke-unknown.svg', sp[0], sp[1], 2.3);
             mover('smoke:' + k, sp, [[r.smoke, 0, 0]], { room: k, what: 'smoke', name: (r.name || k) + ' smoke alarm' });
             r.smokeShape = PH.mapIconShape('smoke', (r.cfg.icons || {}).smoke);
           }
@@ -1647,7 +1647,10 @@
         var b = skyBucket();
         if (sky) { var ca = artOf(cur); set(sky, b ? ca.sky + b + '.svg' : null); }
         stars.forEach(function (s, i) { set(s, n ? 'star' + (i % 3 + 1) + '.svg?' + i : null); });
-        set(owl, n ? 'owl.svg' : null);
+        // Ground Floor nights: a bat crosses, and later a cat strolls along the terrace (same loop)
+        var visitors = cur && cur.builtin === 'ground-floor';
+        set(owl, n ? (visitors ? 'night-ground.svg' : 'owl.svg') : null);
+        if (owl) owl.classList.toggle('visitors', !!visitors);
         updateSun();
       }
       function on(id) { var s = ctx.state(id); return !!s && s.state === 'on'; }
