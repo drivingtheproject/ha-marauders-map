@@ -9,11 +9,19 @@ The version shows with `?debug`.
 **No sound from timers or alerts.** Touch the screen once after a reload (browsers block sound until then), or turn on
 Fully's **Autoplay Audio**. Check 🔑 → 🔊 Sound isn't at 0, press **🔔 Test sound**, and unplug anything in the headphone jack.
 
+**🔔 Test sound is silent on the frame but works on a laptop.** In 🔑 → 🔊 Sound on the frame, set **This screen plays
+sounds with** to **Media player** and test again. Some Android frames stay silent with Web Audio but play ordinary audio.
+Also check the frame's own media volume isn't at 0 (Android Settings → Sound) and nothing is in the headphone jack.
+
 **The volume slider doesn't change the frame's volume.** Turn on Fully → Advanced Web Settings → **Enable JavaScript Interface**.
 🔑 → 🔊 Sound says whether this screen can set it.
 
 **Voice notes say "need https" or "not allowed".** Open the app at `https://<server>:8443/` and turn on Fully's
 **Ignore SSL Errors** and **Enable Microphone Access**. See [Voice notes and a USB microphone](setup.md#voice-notes-and-a-usb-microphone).
+
+**A voice note plays but is silent.** Watch the level bar while recording: if it doesn't move, the browser is using
+the wrong or a muted microphone. Pick the right one in the browser's site settings (🔒 in the address bar →
+Microphone) and in Windows Settings → System → Sound → Input, check its level there, and record again.
 
 **The map says "Connect Home Assistant".** Add the address and a long-lived token in 🔑 → 🔌 Connections. The server must be
 able to reach Home Assistant's address.

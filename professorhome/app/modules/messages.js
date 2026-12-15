@@ -90,24 +90,56 @@
         box.appendChild(U.el('h2', null, '🎙 Voice note'));
         var status = U.el('p', 'ms-recstatus', 'Getting the microphone…');
         box.appendChild(status);
+        // a level bar: shows the microphone really hears something
+        var meter = U.el('div', 'ms-meter'), bar = U.el('i');
+        meter.appendChild(bar); box.appendChild(meter);
         var r = U.el('div', 'ph-modal-buttons'), stop = U.el('button', 'ph-btn', '■ Stop and pin it up'), no = U.el('button', 'ph-btn ghost', 'Cancel');
         stop.disabled = true;
         r.appendChild(stop); r.appendChild(no); box.appendChild(r);
         back.appendChild(box); document.body.appendChild(back);
-        var rec = null, stream = null, chunks = [], started = 0, tick = null, cancelled = false;
-        function end() { clearInterval(tick); if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); back.remove(); }
+        var rec = null, stream = null, chunks = [], started = 0, tick = null, cancelled = false, lev = null, loud = 0, metered = false;
+        function end() {
+          clearInterval(tick);
+          if (lev) { cancelAnimationFrame(lev.raf); try { lev.ac.close(); } catch (e) {} lev = null; }
+          if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+          back.remove();
+        }
+        function listen(s) {
+          var C = window.AudioContext || window.webkitAudioContext;
+          if (!C) return;
+          try {
+            var ac = new C(), an = ac.createAnalyser(), buf = new Uint8Array(512);
+            an.fftSize = 512; ac.createMediaStreamSource(s).connect(an);   // not to the speakers: no echo
+            lev = { ac: ac, raf: 0 };
+            if (ac.state === 'suspended') ac.resume();
+            (function frame() {
+              an.getByteTimeDomainData(buf);
+              var peak = 0;
+              for (var i = 0; i < buf.length; i++) peak = Math.max(peak, Math.abs(buf[i] - 128));
+              var v = Math.min(1, peak / 64);
+              loud = Math.max(loud, v);
+              if (ac.state === 'running') metered = true;
+              bar.style.width = Math.round(v * 100) + '%';
+              if (lev) lev.raf = requestAnimationFrame(frame);
+            })();
+          } catch (e) { /* no meter, still records */ }
+        }
         no.onclick = function () { cancelled = true; if (rec && rec.state !== 'inactive') rec.stop(); end(); };
         navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) {
           stream = s; rec = new MediaRecorder(s);
+          listen(s);
           rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
           rec.onstop = function () {
             if (cancelled) return;
-            var secs = Math.round((Date.now() - started) / 1000), blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+            var secs = Math.round((Date.now() - started) / 1000), blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' }), heard = loud;
             end();
-            ctx.toast('Pinning it up…');
+            if (!blob.size) { ctx.toast('Nothing was recorded. Try again.'); return; }
+            // keep it anyway, but say so when the level bar never moved
+            if (metered && heard < 0.02) ctx.toast('The microphone seemed to hear nothing: check it isn\'t muted and is the one chosen in the system or browser settings.');
+            if (!(metered && heard < 0.02)) ctx.toast('Pinning it up…');
             ctx.server.uploadVoice(blob).then(function (r2) { save({ text: '', audio: r2.url, secs: secs }); }, function (e) { ctx.toast('Could not save the voice note: ' + e.message); });
           };
-          rec.start(); started = Date.now(); stop.disabled = false;
+          rec.start(1000); started = Date.now(); stop.disabled = false;
           tick = setInterval(function () {
             var s2 = Math.round((Date.now() - started) / 1000);
             status.textContent = '● Recording… ' + s2 + ' s';
@@ -138,8 +170,10 @@
         if (playing) { playing.pause(); playing = null; }
         var a = new Audio(n.audio);
         playing = a; b.textContent = '♪ Playing…';
-        a.onended = a.onerror = function () { b.textContent = '▶ Play' + (n.secs ? ' (' + n.secs + ' s)' : ''); };
-        a.play().catch(function () { ctx.toast('Could not play it'); });
+        function reset() { b.textContent = '▶ Play' + (n.secs ? ' (' + n.secs + ' s)' : ''); }
+        a.onended = reset;
+        a.onerror = function () { reset(); ctx.toast('This screen can\'t play that voice note' + (/\.(m4a|ogg)$/.test(n.audio) ? ' (it was recorded on another kind of device)' : '') + '.'); };
+        a.play().catch(function (e) { reset(); ctx.toast(e && e.name === 'NotAllowedError' ? 'Tap the screen once, then press Play again.' : 'Could not play it'); });
       }
       draw();
       var off = ctx.onData(function (k) { if (k === 'lists') draw(); });
