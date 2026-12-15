@@ -20,6 +20,9 @@ table `docs (key, rev, value, at)` and table `kv` (`secrets`). All documents are
 Each document has a `rev`; every screen gets changes live over server-sent events, and a save with an old `rev` is merged and retried.
 Without `node:sqlite` (or with `PH_STORAGE=json`) `db.js` uses the old `store.json` and `secrets.json` instead.
 
+The server also listens on https (`HTTPS_PORT`, default 8443, `0` turns it off) with `DATA_DIR/tls/cert.pem` + `key.pem`;
+`server/tls.js` makes a self-signed pair with `openssl` on first start. Browsers need https for the microphone (voice notes).
+
 | Doc | Holds |
 |---|---|
 | `config` | `members`, `tasks`, `rewards`, `pages`, `menu` (sidebar per person), `floors`, `calendars`, `settings` (`theme`, `night`, `quiet`, `sound`, `notify`, `alerts`, `bins`, `rota`, `bag`, `guest`, `spells`, …) |

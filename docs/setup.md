@@ -17,6 +17,7 @@ Pick one of these ways to run it.
        container_name: professorhome
        ports:
          - "8099:8099"
+         - "8443:8443"           # https (needed for voice notes / the microphone)
        volumes:
          - ./data:/data          # family, tasks, lists, photos, sign-ins: back this folder up
        environment:
@@ -62,6 +63,25 @@ The frame is an Android tablet showing the app full screen in **Fully Kiosk Brow
   off at night (🌙 Night & bedtime) and set the speaker volume (🔊 Sound). This may need Fully PLUS.
 - **Device Management** → **Keep screen on**, and **Launch on boot** if you want it to start by itself.
 - Anything plugged into the headphone jack mutes the built-in speaker.
+
+### Voice notes and a USB microphone
+
+Browsers only let a page use the microphone on a **secure** address, so voice notes don't work on `http://<server>:8099/`.
+The server also answers on **https port 8443**, with a self-signed certificate it makes on first start
+(`/data/tls`; put your own `cert.pem` and `key.pem` there instead if you have one).
+
+1. Make sure port **8443** is in your compose file (see above). On the Synology: stop the project, edit its YAML, add
+   `- "8443:8443"` under `ports`, then Build.
+2. In Fully Kiosk: **Advanced Web Settings** → turn on **Ignore SSL Errors** (the certificate is self-signed).
+3. **Web Content Settings** → turn on **Enable Microphone Access** (the name may differ by version; this may need Fully PLUS).
+4. Change the **Start URL** to `https://<server>:8443/`.
+5. Plug in the USB microphone, open the Message board and tap 🎙 **Voice**. Android may ask whether Fully can use the
+   microphone: allow it. If it never asks, give Fully the permission over ADB:
+   `adb shell pm grant de.ozerov.fully android.permission.RECORD_AUDIO`
+
+The https address keeps its own screen settings, so pick this screen's profile again after switching. If this screen
+signs in to Home Assistant itself (`?setup`), use the shared connection in 🔑 → 🔌 Connections instead: an https page
+can't talk to an `http://` Home Assistant directly.
 
 Phones, tablets and laptops can open the same address. The layout changes to fit small and upright screens.
 
