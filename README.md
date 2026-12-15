@@ -27,6 +27,8 @@ The full steps are in **[Setup](docs/setup.md)**: other ways to run it, Fully Ki
 
 ## Documentation
 
+The same guides are built into the app as web pages: open `http://<server>:8099/guide` (or 📖 Guide in the Grown-ups' Room).
+
 | Guide | What's in it |
 |---|---|
 | [Setup](docs/setup.md) | Install (Synology, Home Assistant add-on, plain Node), the frame and Fully Kiosk, first run, updating, backups |

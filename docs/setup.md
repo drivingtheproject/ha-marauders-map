@@ -103,4 +103,5 @@ Your data in `./data` is kept.
 | `?mock` | The demo with fake data (`&reset` starts it over). Demo PIN `1234` |
 | `?setup` | Sign this one screen in to Home Assistant on its own |
 | `?debug` | Shows Home Assistant state changes live, at the bottom of the map |
+| `/guide` | This guide, as web pages (also 📖 Guide in the Grown-ups' Room) |
 | `/api/ping` | Server version |

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troubleshooting · ProfessorHome guide</title><link rel="stylesheet" href="guide.css"></head>
+<body><div class="wrap">
+<button class="menu-btn" onclick="document.body.classList.toggle('open')">☰ ProfessorHome guide · Troubleshooting</button>
+<nav onclick="if(event.target.tagName==='A')document.body.classList.remove('open')"><a class="brand" href="index.html">ProfessorHome</a><div class="ver">Guide · version 3.31.0</div><a class="pg" href="index.html">Overview</a><a class="pg" href="setup.html">Setup</a><a class="pg" href="connections.html">Connections</a><a class="pg" href="map.html">The Marauder's Map</a><a class="pg" href="family.html">Family, kids and points</a><a class="pg" href="modules.html">Cards</a><a class="pg" href="screen.html">The screen</a><a class="pg" href="grown-ups-room.html">The Grown-ups' Room</a><a class="pg on" href="troubleshooting.html">Troubleshooting</a><a class="pg" href="developers.html">Developers</a><a class="pg" href="ha-card.html">Home Assistant card</a>
+<a class="back" href="../">← Back to the app</a></nav>
+<main>
+<h1 id="troubleshooting">Troubleshooting</h1>
+<p><strong>The Synology still shows the old version.</strong> Container Manager's Update doesn't always pull the newest image. Stop the project, delete the <code>professorhome</code> image, then Build or Start again. Check <code>/api/ping</code>.</p>
+<p><strong>The frame shows an old page after an update.</strong> Reload it: Fully Kiosk's menu → Reload, or restart Fully Kiosk. The version shows with <code>?debug</code>.</p>
+<p><strong>No sound from timers or alerts.</strong> Touch the screen once after a reload (browsers block sound until then), or turn on Fully's <strong>Autoplay Audio</strong>. Check 🔑 → 🔊 Sound isn't at 0, press <strong>🔔 Test sound</strong>, and unplug anything in the headphone jack.</p>
+<p><strong>The volume slider doesn't change the frame's volume.</strong> Turn on Fully → Advanced Web Settings → <strong>Enable JavaScript Interface</strong>. 🔑 → 🔊 Sound says whether this screen can set it.</p>
+<p><strong>The map says "Connect Home Assistant".</strong> Add the address and a long-lived token in 🔑 → 🔌 Connections. The server must be able to reach Home Assistant's address.</p>
+<p><strong>Footprints or lights don't match the room.</strong> Check the room's entities in 🔑 → 🏠 Floors, or drag them with ✎ on the map. <code>?debug</code> lists every state change the map gets from Home Assistant, live. If the same motion sensor is set on two floors, the map can jump between floors: give each floor its own sensor.</p>
+<p><strong>A light shows dashed with "?".</strong> Home Assistant can't reach it (unavailable), or it's still a <code>replace_me_…</code> placeholder.</p>
+<p><strong>The robot doesn't move on the map.</strong> Live position needs the Roborock integration and calibration in 🔑 → Floors → 🤖 Robot vacuum. Without it the robot follows its drawn path while cleaning.</p>
+<p><strong>The dock shows 💧 or 🪣 when the tanks are fine.</strong> The app treats a tank sensor that's <strong>on</strong> as a problem. Pick the right sensors in 🔑 → Floors → 🏠 Dock station, and tell us if your robot reports it the other way round.</p>
+<p><strong>Google Calendar signs out after a week.</strong> Publish the app on Google's OAuth consent screen (Audience → Publish app).</p>
+<p><strong>A kid is locked out.</strong> A parent unlocks from ✅ Approvals, 👪 People or Switch person. Check their limits in People and the quiet times in 🌙 Night &amp; bedtime.</p>
+<p><strong>Forgot the parent PIN.</strong> Another parent can change it in 👪 People. If nobody can sign in, stop the server and edit <code>data/store.json</code> (back it up first): remove the <code>pin</code> from your member, start again, and set a new one.</p>
+<p><strong>Something's broken after a change.</strong> 🔑 → 💾 Backup → go back to yesterday's copy. The current data is saved first.</p>
+<div class="pager"><a href="grown-ups-room.html">← The Grown-ups' Room</a><a href="developers.html">Developers →</a></div>
+</main></div></body></html>

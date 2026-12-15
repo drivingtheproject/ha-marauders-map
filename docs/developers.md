@@ -73,6 +73,18 @@ so existing homes get the page once. Make it work in the `?mock` demo (`core/moc
 | `/api/notify/services` · `/api/notify/test` | Phone pings |
 | `/api/mqtt/status` · `setup` · `forget` · `test` | MQTT |
 
+## The HTML guide
+
+The guides in `docs/` (and the README) are also served as web pages at `/guide`, so they work on the frame without internet.
+After changing any of them, rebuild the pages and commit them:
+
+```bash
+node professorhome/tools/build-guide.js     # writes professorhome/app/guide/*.html
+```
+
+The script has no dependencies. It handles the Markdown the docs use (headings, lists, tables, code, links), turns links
+between guides into links between pages, and adds a menu, a contents list for each page and previous/next links.
+
 ## Releases
 
 Every release bumps the version **everywhere**: `PH.VERSION` in `core/app.js`, every `?v=` in `app/index.html`,
