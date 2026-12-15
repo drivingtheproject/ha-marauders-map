@@ -118,11 +118,21 @@ function serveFile(req, res, root, rel, cache) {
     if (err || !st.isFile()) return fail(res, 404, 'not found');
     const etag = '"' + st.size.toString(36) + '-' + st.mtimeMs.toString(36) + '"';
     if (req.headers['if-none-match'] === etag) { res.writeHead(304); return res.end(); }
-    res.writeHead(200, {
+    const head = {
       'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream',
-      'Content-Length': st.size, ETag: etag,
+      ETag: etag, 'Accept-Ranges': 'bytes',
       'Cache-Control': cache || 'no-cache'
-    });
+    };
+    // byte ranges: Safari and iPhones only play audio (voice notes) when the server can send parts of it
+    const rg = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (rg && st.size && (rg[1] || rg[2])) {
+      let a = rg[1] ? +rg[1] : Math.max(0, st.size - +rg[2]), z = rg[1] && rg[2] ? Math.min(+rg[2], st.size - 1) : st.size - 1;
+      if (a > z || a >= st.size) { res.writeHead(416, { 'Content-Range': 'bytes */' + st.size }); return res.end(); }
+      res.writeHead(206, Object.assign(head, { 'Content-Range': 'bytes ' + a + '-' + z + '/' + st.size, 'Content-Length': z - a + 1 }));
+      if (req.method === 'HEAD') return res.end();
+      return fs.createReadStream(file, { start: a, end: z }).pipe(res);
+    }
+    res.writeHead(200, Object.assign(head, { 'Content-Length': st.size }));
     if (req.method === 'HEAD') return res.end();
     fs.createReadStream(file).pipe(res);
   });

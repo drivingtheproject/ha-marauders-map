@@ -1142,6 +1142,8 @@ html[data-theme="bluey"] .gm-tile { background: #fff; border-color: #bcd9f0; }
 .ms-input { width: 100%; box-sizing: border-box; font: inherit; font-size: 20px; padding: 10px; border-radius: 8px; }
 .ms-quick { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .ms-recstatus { font-size: 22px; color: #c0261a; }
+.ms-meter { height: 12px; border-radius: 6px; background: rgba(0, 0, 0, .12); overflow: hidden; margin: 4px 0 14px; }
+.ms-meter i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2e7d32, #f2c94c, #c0261a); transition: width .08s linear; }
 
 /* ═════════ countdowns ═════════ */
 .cd-list { display: flex; flex-direction: column; gap: 8px; }
