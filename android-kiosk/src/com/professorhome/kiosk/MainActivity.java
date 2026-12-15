@@ -318,9 +318,28 @@ public class MainActivity extends Activity {
         ui.postDelayed(retry, sec * 1000L);
     }
 
+    /** Many Android audio drivers only route the plain MIC source to a USB mic. Chromium asks for the
+     *  VOICE_COMMUNICATION source whenever echo cancellation is on (the default), which then records silence.
+     *  This wraps getUserMedia so the page gets the mic without echo cancellation / noise suppression / auto gain. */
+    private static final String RAW_MIC_JS =
+            "(function(){var md=navigator.mediaDevices;if(!md||md.__phRaw)return;md.__phRaw=1;var g=md.getUserMedia.bind(md);"
+            + "md.getUserMedia=function(c){try{if(c&&c.audio){var a=c.audio===true?{}:Object.assign({},c.audio);"
+            + "if(a.echoCancellation===undefined)a.echoCancellation=false;if(a.noiseSuppression===undefined)a.noiseSuppression=false;"
+            + "if(a.autoGainControl===undefined)a.autoGainControl=false;c=Object.assign({},c,{audio:a});}}catch(e){}return g(c);};})();";
+
+    private void injectRawMic(WebView view) {
+        if (Prefs.rawMic(this)) view.evaluateJavascript(RAW_MIC_JS, null);
+    }
+
     private class Client extends WebViewClient {
         @Override
+        public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+            injectRawMic(view);
+        }
+
+        @Override
         public void onPageFinished(WebView view, String url) {
+            injectRawMic(view);
             if (!mainFrameFailed) errorView.setVisibility(View.GONE);
         }
 

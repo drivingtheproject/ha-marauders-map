@@ -51,7 +51,7 @@ http://192.168.68.127:7979/?cmd=screenOff&password=1234
 http://192.168.68.127:7979/?cmd=screenOn&password=1234
 ```
 
-Other commands: `toggleScreen`, `reload`, `loadStartUrl`, `loadUrl&url=…`, `setAudioVolume&level=0-100`,
+Other commands: `micTest`, `toggleScreen`, `reload`, `loadStartUrl`, `loadUrl&url=…`, `setAudioVolume&level=0-100`,
 `setScreenBrightness&level=0-255`, `restartApp`, `deviceInfo` (JSON). `sleep` / `wake` work as names too.
 Turn it off or change the port in the kiosk settings. (7979 is chosen so it never clashes with Fully's Remote Admin on 2323 or adb on 5555.)
 
@@ -89,6 +89,29 @@ mode: restart
 ```
 
 Any other "sleep" / "wake" message (a button, a schedule, a voice command, an MQTT message) can call the same two actions.
+
+## Microphone not recording?
+
+The kiosk asks the page's mic **without echo cancellation** by default (setting "Plain mic"): with echo cancellation on,
+Chromium uses Android's VOICE_COMMUNICATION source, which many drivers never route to a USB mic, so it records silence.
+
+To see what Android itself hears, speak near the mic while this runs (about 15 s):
+
+```
+http://192.168.68.127:7979/?cmd=micTest&password=1234
+```
+
+It lists the input devices Android sees (`inputs`, look for `usb_device`), records from each audio source as routed and forced
+to USB, and names the `loudest`. `peak` near 0 everywhere = Android gets no sound from the mic at all.
+
+ADB checks:
+
+```powershell
+.\adb shell cat /proc/asound/cards               # the USB mic should be listed as a card
+.\adb shell dumpsys media.audio_policy | findstr /i "usb input"
+.\adb shell dumpsys audio | findstr /i "mic mute"
+.\adb logcat -s PHKiosk AudioRecord AudioFlinger audio_hw_primary
+```
 
 ## Install (Windows, PowerShell, in `C:\Workspace\Tools\android-platform-tools`)
 

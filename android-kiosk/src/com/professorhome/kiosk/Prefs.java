@@ -17,6 +17,7 @@ final class Prefs {
     static final String ZOOM = "zoom";                  // page zoom in percent, 0 = WebView default
     static final String REMOTE = "remote";              // HTTP command endpoint on/off
     static final String REMOTE_PORT = "remotePort";
+    static final String RAW_MIC = "rawMic";            // ask WebView for the mic without echo cancellation (plain MIC source)
     static final String BRIGHTNESS = "brightness";      // last brightness asked for by the page (0-255), -1 = system
 
     static final String DEFAULT_PIN = "1234";
@@ -38,5 +39,6 @@ final class Prefs {
     static int retrySec(Context c) { return get(c).getInt(RETRY_SEC, 15); }
     static boolean remote(Context c) { return get(c).getBoolean(REMOTE, true); }
     static int remotePort(Context c) { return get(c).getInt(REMOTE_PORT, 7979); }
+    static boolean rawMic(Context c) { return get(c).getBoolean(RAW_MIC, true); }
     static int zoom(Context c) { return get(c).getInt(ZOOM, 0); }
 }

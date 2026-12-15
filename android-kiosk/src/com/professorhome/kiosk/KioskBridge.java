@@ -304,7 +304,7 @@ public class KioskBridge {
     public String getKioskVersion() { return BuildInfo.VERSION; }
 
     @JavascriptInterface
-    public int getFullyVersionCode() { return 3; }
+    public int getFullyVersionCode() { return 4; }
 
     @JavascriptInterface
     public String getWebviewVersion() {
@@ -391,6 +391,12 @@ public class KioskBridge {
 
     @JavascriptInterface
     public boolean isRooted() { return Root.cached(); }
+
+    /** Records from every audio source for ~15 s and reports which one hears anything (JSON). Blocks: call it rarely. */
+    @JavascriptInterface
+    public String micTest() {
+        try { return MicTest.run(ctx).toString(); } catch (Exception e) { return "{\"error\":\"" + e.getMessage() + "\"}"; }
+    }
 
     /** Everything above in one JSON string. */
     @JavascriptInterface
