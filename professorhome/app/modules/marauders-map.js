@@ -122,7 +122,7 @@
   // doors with a sensor: swing doors turn on their hinge, the terrace door slides along its track
   var GROUND_DOORS = {
     main_door:    { name: 'Main door', kind: 'swing', hinge: [368, 861], length: 61, closed: 0, open: -90 },
-    kitchen_door: { name: 'Kitchen door', kind: 'swing', hinge: [268, 546], length: 55, closed: -90, open: 0 },
+    kitchen_door: { name: 'Kitchen door', kind: 'swing', hinge: [268, 546], length: 55, closed: -90, open: 0, shutter: 'kitchen_door' },
     slide_door:   { name: 'Terrace sliding door', kind: 'slide', track: [706, 260, 958, 272], slide: 118, shutter: 'terrace_door' }
   };
   var GROUND_DOOR_SENSORS = { main_door: 'binary_sensor.replace_me_main_door', kitchen_door: 'binary_sensor.replace_me_kitchen_door',
@@ -131,15 +131,17 @@
   var GROUND_WINDOWS = {
     kitchen_south: { name: 'Kitchen window (terrace side)', from: [322, 274], to: [604, 274], inward: [0, 1], wall: 8 },
     terrace_door:  { name: 'Terrace sliding door', from: [706, 274], to: [958, 274], inward: [0, 1], wall: 8 },
-    living_south:  { name: 'Living room window', from: [1063, 274], to: [1349, 274], inward: [0, 1], wall: 8 }
+    living_south:  { name: 'Living room window', from: [1063, 274], to: [1349, 274], inward: [0, 1], wall: 8 },
+    // the small door in the kitchen's east wall has a shutter too (no sunbeam: it's a door, and the user wants no east window)
+    kitchen_door:  { name: 'Kitchen door', from: [267, 493], to: [267, 548], inward: [1, 0], wall: 9, noSun: true }
   };
   var GROUND_SHUTTERS = { kitchen_south: 'cover.replace_me_kitchen_shutter', terrace_door: 'cover.replace_me_terrace_shutter',
-    living_south: 'cover.replace_me_living_room_shutter' };
+    living_south: 'cover.replace_me_living_room_shutter', kitchen_door: 'cover.replace_me_kitchen_door_shutter' };
   // appliances: drawn in the art already, they glow or spin while they are working; the robot has no drawing, so it gets one
   var GROUND_DEVICES = {
     tv:      { name: 'TV', kind: 'tv', box: [1378, 350, 32, 134] },
-    vacuum:  { name: 'Robot vacuum', kind: 'vacuum', dock: [1377, 505], station: [1377, 540, 54, 30, 'up'],
-               path: [[1377, 505], [1355, 425], [980, 425], [900, 535], [640, 535], [620, 300], [940, 300], [1340, 300], [1355, 425], [1377, 505]] },
+    vacuum:  { name: 'Robot vacuum', kind: 'vacuum', dock: [1377, 516], station: [1377, 540, 54, 30, 'up'],
+               path: [[1377, 516], [1355, 425], [980, 425], [900, 535], [640, 535], [620, 300], [940, 300], [1340, 300], [1355, 425], [1377, 516]] },
     heating: { name: 'Heating', kind: 'heater', box: [1302, 690, 96, 172] },
     washer:  { name: 'Washer', kind: 'washer', box: [1050, 798, 48, 62], drum: [1074, 832] },
     dryer:   { name: 'Dryer', kind: 'dryer', box: [1100, 798, 50, 62], drum: [1125, 832] }
@@ -731,7 +733,7 @@
           // only windows on the sun's side of the house get any (by the real compass)
           var face = up && !isNaN(az) ? gdx * w.inward[0] + gdy * w.inward[1] : 0;
           o.shutter.style.opacity = (1 - open).toFixed(2);
-          var strength = face > 0.12 ? Math.min(1, 0.45 + face) * open * Math.min(1, Math.max(0.3, el / 10)) : 0;
+          var strength = face > 0.12 && !w.noSun ? Math.min(1, 0.45 + face) * open * Math.min(1, Math.max(0.3, el / 10)) : 0;
           o.beam.style.opacity = strength.toFixed(2);
           if (!strength) return;
           var ex = dx * reach, ey = dy * reach, a = w.from, b = w.to;
@@ -1586,7 +1588,7 @@
         });
       }
       ctx.every(drawNews, 60000);
-      setTimeout(drawNews, 0);
+      setTimeout(function () { drawNews(); fitBar(); }, 0);
       function drawSpells() {
         spellBar.textContent = '';
         spellBar.classList.toggle('bluey', document.documentElement.dataset.theme === 'bluey');
@@ -1597,10 +1599,32 @@
           var look = PH.spellLook(sp);
           b.appendChild(U.el('span', 'mmap-spell-icon', look.icon));
           b.appendChild(U.el('span', 'mmap-spell-name', look.name));
-          b.onclick = function () { cast(sp, b); };
+          b.title = look.name; b.setAttribute('aria-label', look.name); b.dataset.name = look.name;
+          // a long press shows the name (touch screens have no hover) without casting
+          var held = 0, pressT = null;
+          b.addEventListener('pointerdown', function () { held = 0; clearTimeout(pressT); pressT = setTimeout(function () { held = 1; peek(b); }, 500); });
+          ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (t) { b.addEventListener(t, function () { clearTimeout(pressT); }); });
+          b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+          b.onclick = function () { if (held) { held = 0; return; } cast(sp, b); };
           spellBar.appendChild(b);
         });
+        fitBar();
       }
+      function peek(b) {
+        if (!spellBar.classList.contains('compact')) return;
+        [].forEach.call(spellBar.children, function (x) { x.classList.remove('peek'); });
+        b.classList.add('peek');
+        setTimeout(function () { b.classList.remove('peek'); }, 1800);
+      }
+      // spells shrink to icons only when the bar would otherwise take a second row from the map
+      function fitBar() {
+        if (!spellBar.children.length) return;
+        spellBar.classList.remove('compact');
+        var one = spellBar.firstChild.offsetHeight || 44;
+        var wraps = spellBar.offsetHeight > one * 1.5 || bar.scrollWidth > bar.clientWidth + 2 || bar.offsetHeight > one * 1.9 + 16;
+        spellBar.classList.toggle('compact', wraps);
+      }
+      window.addEventListener('resize', function () { setTimeout(fitBar, 60); });
       function cast(sp, b) {
         var id = sp.entity || '', dom = id.split('.')[0];
         var svc = { scene: 'turn_on', script: 'turn_on', automation: 'trigger', button: 'press', input_button: 'press' }[dom];

@@ -633,6 +633,14 @@ html[data-theme="bluey"] .ph-admin { background: #f3f9ff; }
 .mmap-spell:active { transform: scale(.95); }
 .mmap-spell:disabled { opacity: .6; }
 .mmap-spell-icon { font-size: 24px; font-style: normal; }
+/* not enough room: icons only; hover (or a long press) shows the name */
+.mmap-spells.compact { flex-wrap: nowrap; gap: 6px; }
+.mmap-spells.compact .mmap-spell { position: relative; padding: 6px; width: 44px; justify-content: center; border-radius: 50%; }
+.mmap-spells.compact .mmap-spell-name { display: none; }
+.mmap-spells.compact .mmap-spell::after { content: attr(data-name); position: absolute; left: 50%; top: calc(100% + 6px); transform: translateX(-50%);
+  white-space: nowrap; padding: 3px 10px; border-radius: 10px; background: rgba(30, 18, 8, .88); color: #fff; font-size: 14px; font-style: normal;
+  pointer-events: none; opacity: 0; transition: opacity .15s; z-index: 30; }
+.mmap-spells.compact .mmap-spell:hover::after, .mmap-spells.compact .mmap-spell:focus-visible::after, .mmap-spells.compact .mmap-spell.peek::after { opacity: 1; }
 .mmap-cast { position: absolute; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; }
 .mmap-cast-ring { position: absolute; left: 50%; top: 50%; width: 40vmin; height: 40vmin; margin: -20vmin 0 0 -20vmin; border-radius: 50%;
   border: 6px solid var(--gold); box-shadow: 0 0 40px var(--gold), inset 0 0 40px var(--gold); animation: mmap-ring 1.4s ease-out forwards; }
