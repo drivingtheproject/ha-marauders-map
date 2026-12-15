@@ -32,7 +32,16 @@ sensors in 🔑 → Floors → 🏠 Dock station, and tell us if your robot repo
 **A kid is locked out.** A parent unlocks from ✅ Approvals, 👪 People or Switch person. Check their limits in People and
 the quiet times in 🌙 Night & bedtime.
 
-**Forgot the parent PIN.** Another parent can change it in 👪 People. If nobody can sign in, stop the server and edit
-`data/store.json` (back it up first): remove the `pin` from your member, start again, and set a new one.
+**Forgot the parent PIN.** Another parent can change it in 👪 People. If nobody can sign in, remove your PIN with the
+small reset tool, then restart and set a new one in 👪 People. On the Synology: Container Manager → **Container** →
+`professorhome` → **Terminal** → **Create** → `sh`, then type:
+
+```
+node /opt/professorhome/server/reset-pin.js "Sam"
+```
+
+(with your name), and restart the container.
+
+**Which storage is in use?** 🔑 → 💾 Backup says SQLite or JSON; `/api/ping` shows `storage`.
 
 **Something's broken after a change.** 🔑 → 💾 Backup → go back to yesterday's copy. The current data is saved first.

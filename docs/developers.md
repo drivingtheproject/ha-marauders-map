@@ -15,8 +15,10 @@
 
 ## Data
 
-The server keeps a few JSON **documents** in `store.json`. Each has a `rev`; every screen gets changes live over
-server-sent events, and a save with an old `rev` is merged and retried.
+The server keeps a few JSON **documents** in SQLite (`data/professorhome.db`, `server/db.js`, Node's built-in `node:sqlite`):
+table `docs (key, rev, value, at)` and table `kv` (`secrets`). All documents are also held in memory; a save writes one row.
+Each document has a `rev`; every screen gets changes live over server-sent events, and a save with an old `rev` is merged and retried.
+Without `node:sqlite` (or with `PH_STORAGE=json`) `db.js` uses the old `store.json` and `secrets.json` instead.
 
 | Doc | Holds |
 |---|---|
@@ -61,7 +63,8 @@ so existing homes get the page once. Make it work in the `?mock` demo (`core/moc
 
 | | |
 |---|---|
-| `GET /api/ping` | `{ ok, version }` |
+| `GET /api/ping` | `{ ok, version, storage }` |
+| `GET /api/storage` | `{ engine: 'sqlite' \| 'json', file, size, docs, node }` |
 | `GET /api/docs` · `PUT /api/docs/:key` | All documents · save one (`{ value, rev }`; 409 with the newer doc if someone was faster) |
 | `GET /api/stream` | Server-sent events: `doc` on every change |
 | `GET/POST/DELETE /api/photos` | Photo album |
@@ -69,7 +72,7 @@ so existing homes get the page once. Make it work in the `?mock` demo (`core/moc
 | `/api/google/…` · `/api/outlook/…` · `/api/immich/…` | Calendars and photos |
 | `/api/hass/websocket` · `/api/hass/…` | Home Assistant relay (the server adds the token) |
 | `GET /api/weather` · `GET /api/geocode` | Open-Meteo weather and place search |
-| `GET /api/backup` · `GET /api/backups` · `POST /api/restore` | Backups |
+| `GET /api/backup` · `GET /api/backups` · `POST /api/restore` | Export as JSON · daily copies · import (`{ docs }` or `{ from }`) |
 | `/api/notify/services` · `/api/notify/test` | Phone pings |
 | `/api/mqtt/status` · `setup` · `forget` · `test` | MQTT |
 

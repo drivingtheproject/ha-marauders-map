@@ -14,8 +14,8 @@
  *                               (HA does not answer cross-site token requests from a browser)
  *   /api/hass/...               one long-lived HA token kept here, HA relayed to every screen (hass.js)
  *
- * Data lives in DATA_DIR (default ../data; /data in the add-on): store.json, secrets.json, photos/.
- * secrets.json (Google, Outlook, Immich and Home Assistant keys) is never sent to a browser. */
+ * Data lives in DATA_DIR (default ../data; /data in the add-on): professorhome.db (SQLite, see db.js), photos/, uploads/, backups/.
+ * The secrets in it (Google, Outlook, Immich, MQTT and Home Assistant keys) are never sent to a browser. */
 'use strict';
 const http = require('http');
 const fs = require('fs');
@@ -27,8 +27,6 @@ const APP_DIR = path.resolve(process.env.APP_DIR || path.join(__dirname, '..', '
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, '..', 'data'));
 const PHOTOS = path.join(DATA_DIR, 'photos');
 const UPLOADS = path.join(DATA_DIR, 'uploads');       // floor plans and other pictures that are not album photos
-const STORE_FILE = path.join(DATA_DIR, 'store.json');
-const SECRETS_FILE = path.join(DATA_DIR, 'secrets.json');
 const MAX_PHOTO = 40 * 1024 * 1024;
 const MAX_JSON = 8 * 1024 * 1024;
 const GOOGLE_REDIRECT = 'http://127.0.0.1:53682/';
@@ -52,18 +50,20 @@ function writeJSON(file, data) {
   fs.renameSync(tmp, file);
 }
 
-const store = readJSON(STORE_FILE, { docs: {} });
-let secrets = readJSON(SECRETS_FILE, {});
-function saveSecrets() { writeJSON(SECRETS_FILE, secrets); try { fs.chmodSync(SECRETS_FILE, 0o600); } catch (e) {} }
+// the family's data: SQLite (db.js), or the old JSON files on a Node without node:sqlite
+const DB = require('./db')(DATA_DIR);
+const store = { docs: DB.docs };
+const secrets = DB.secrets();
+function saveSecrets() { DB.saveSecrets(); }
 
-// keep a daily copy of store.json for 14 days
+// keep a daily JSON copy of every document for 14 days (🔑 → 💾 Backup can go back to one)
 function backup() {
   const dir = path.join(DATA_DIR, 'backups');
   fs.mkdirSync(dir, { recursive: true });
   const day = new Date().toISOString().slice(0, 10);
   const f = path.join(dir, 'store-' + day + '.json');
-  if (!fs.existsSync(f) && fs.existsSync(STORE_FILE)) fs.copyFileSync(STORE_FILE, f);
-  fs.readdirSync(dir).sort().reverse().slice(14).forEach(n => fs.unlinkSync(path.join(dir, n)));
+  if (!fs.existsSync(f) && Object.keys(store.docs).length) writeJSON(f, store);
+  fs.readdirSync(dir).filter(n => /^store-\d{4}-\d\d-\d\d\.json$/.test(n)).sort().reverse().slice(14).forEach(n => fs.unlinkSync(path.join(dir, n)));
 }
 setInterval(backup, 3600 * 1000);
 backup();
@@ -136,7 +136,7 @@ function putDoc(key, value, baseRev, by) {
   if (baseRev !== rev) return { conflict: true, doc: cur || { rev: 0, value: null } };
   const doc = { rev: rev + 1, value: value, at: Date.now() };
   store.docs[key] = doc;
-  writeJSON(STORE_FILE, store);
+  DB.saveDoc(key);
   if (key === 'activity') { try { notify.watch(cur && cur.value, value); } catch (e) { console.error(e); } }
   docWatchers.forEach(fn => { try { fn(key, cur && cur.value, value); } catch (e) { console.error(e); } });
   broadcast('doc', { key: key, rev: doc.rev, value: value, by: by ? String(by).slice(0, 20) : undefined });
@@ -369,7 +369,10 @@ async function route(req, res) {
   const p = decodeURIComponent(u.pathname);
   const m = req.method;
 
-  if (p === '/api/ping') return send(res, 200, { ok: true, version: require('./package.json').version });
+  if (p === '/api/ping') return send(res, 200, { ok: true, version: require('./package.json').version, storage: DB.engine });
+  if (p === '/api/storage' && m === 'GET') {
+    return send(res, 200, { engine: DB.engine, file: path.basename(DB.file), size: DB.size(), docs: Object.keys(store.docs).length, node: process.version });
+  }
   if (p === '/api/docs' && m === 'GET') {
     const out = {};
     Object.keys(store.docs).forEach(k => { out[k] = { rev: store.docs[k].rev, value: store.docs[k].value }; });
@@ -418,7 +421,7 @@ async function route(req, res) {
       store.docs[k] = { rev: (cur ? cur.rev : 0) + 1, value: docs[k], at: Date.now() };
       broadcast('doc', { key: k, rev: store.docs[k].rev, value: docs[k], by: 'restore' });
     });
-    writeJSON(STORE_FILE, store);
+    DB.saveDocs(Object.keys(docs).filter(k => KEY_RE.test(k)));
     return send(res, 200, { ok: true, docs: Object.keys(docs).length });
   }
   if (p === '/api/stream' && m === 'GET') {

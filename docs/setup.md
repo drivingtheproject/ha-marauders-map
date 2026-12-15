@@ -78,20 +78,26 @@ Your data in `./data` is kept.
 
 ## 5. Backups
 
-- The server keeps a copy of `store.json` every day for 14 days in `data/backups/`.
-- 🔑 → 💾 **Backup**: download everything as one file, restore from a file, or go back to one of the daily copies.
-  Before a restore, the current data is saved as `store-<date>-before-restore.json`.
+- The server keeps a JSON copy of everything every day for 14 days in `data/backups/`.
+- 🔑 → 💾 **Backup**: **Export everything (JSON)** downloads one file; **Import JSON** loads one back (from this or another server);
+  or go back to one of the daily copies. Before an import, the current data is saved as `store-<date>-before-restore.json`.
 - Back up the whole `data` folder with Hyper Backup now and then. It holds photos and sign-ins too.
 
 ## What's kept where
 
 | In `data/` | What |
 |---|---|
-| `store.json` | People, tasks, points, lists, events, pages, settings, the log |
-| `secrets.json` | The Home Assistant token, and the Google, Outlook, Immich and MQTT sign-ins. Never sent to a browser |
+| `professorhome.db` | A **SQLite** database with everything: people, tasks, points, lists, events, pages, settings, the log, and (in its own table) the Home Assistant token and the Google, Outlook, Immich and MQTT sign-ins, which are never sent to a browser |
 | `photos/` | Uploaded photos and drawings |
 | `uploads/` | Floor plans you upload and voice notes |
-| `backups/` | Daily copies of `store.json` |
+| `backups/` | Daily JSON copies (`store-<date>.json`) |
+
+**SQLite.** The server uses the SQLite that's built into Node (22.5 or newer; the Docker image has it), so nothing extra
+is installed and the Synology needs nothing. Each change saves just that part, safely (write-ahead log), so a power cut
+never leaves a half-written file. The first time a new version starts, it moves the old `store.json` and `secrets.json`
+into the database by itself and renames them `*.imported-<date>` (they're kept, not deleted). Keep the `data` folder on the
+NAS's own disk, not on a network share. On an older Node it carries on with the JSON files; `PH_STORAGE=json` forces that.
+🔑 → 💾 Backup shows which one is in use.
 
 ## Handy addresses
 
