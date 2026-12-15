@@ -48,24 +48,19 @@ final class NativeMic {
                 return 0;
             }
             pending.reset();
+            hpX = hpY = 0; floor = 200; gateGain = 1f;
             running = true;
             lastRead = System.currentTimeMillis();
             final AudioRecord r = rec;
             final int boost = Math.max(1, Math.min(16, Prefs.micBoost(ctx)));
+            final boolean gate = Prefs.noiseGate(ctx);
             reader = new Thread(new Runnable() {
                 @Override public void run() {
                     byte[] buf = new byte[RATE / 25 * 2];   // 40 ms
                     while (running) {
                         int n = r.read(buf, 0, buf.length);
                         if (n <= 0) break;
-                        if (boost > 1) {
-                            // the USB mic is quiet even at full gain: amplify, clipping at full scale
-                            for (int i = 0; i + 1 < n; i += 2) {
-                                int v = (short) ((buf[i] & 0xff) | (buf[i + 1] << 8)) * boost;
-                                if (v > 32767) v = 32767; else if (v < -32768) v = -32768;
-                                buf[i] = (byte) v; buf[i + 1] = (byte) (v >> 8);
-                            }
-                        }
+                        process(buf, n, boost, gate);
                         synchronized (lock) {
                             if (pending.size() < RATE * 2 * 5) pending.write(buf, 0, n);   // keep at most 5 s if the page stops reading
                             if (System.currentTimeMillis() - lastRead > 15000) { running = false; }   // page went away: stop
@@ -76,6 +71,38 @@ final class NativeMic {
             }, "native-mic");
             reader.start();
             return RATE;
+        }
+    }
+
+    // ---- clean-up of the cheap USB mic's sound: high-pass (rumble, DC), noise gate (hiss between words), boost
+    private static float hpX, hpY;            // high-pass filter state
+    private static float floor = 200;          // running noise floor (rms, before boost)
+    private static float gateGain = 1f;
+
+    private static void process(byte[] buf, int n, int boost, boolean gate) {
+        int count = n / 2;
+        float[] s = new float[count];
+        double sum = 0;
+        final float a = 0.987f;                // ~100 Hz one-pole high-pass at 48 kHz
+        for (int i = 0; i < count; i++) {
+            float x = (short) ((buf[2 * i] & 0xff) | (buf[2 * i + 1] << 8));
+            float y = a * (hpY + x - hpX);
+            hpX = x; hpY = y;
+            s[i] = y;
+            sum += y * y;
+        }
+        float rms = (float) Math.sqrt(sum / Math.max(1, count));
+        float target = 1f;
+        if (gate) {
+            // the floor follows quiet blocks down quickly and creeps up slowly, so speech doesn't become "noise"
+            floor = rms < floor ? floor * 0.7f + rms * 0.3f : floor * 0.995f + rms * 0.005f;
+            target = rms > floor * 2.5f + 30 ? 1f : 0.12f;
+        }
+        for (int i = 0; i < count; i++) {
+            gateGain += (target - gateGain) * (target > gateGain ? 0.02f : 0.0001f);   // fast open, slow close (~200 ms)
+            int v = Math.round(s[i] * gateGain * boost);
+            if (v > 32767) v = 32767; else if (v < -32768) v = -32768;
+            buf[2 * i] = (byte) v; buf[2 * i + 1] = (byte) (v >> 8);
         }
     }
 

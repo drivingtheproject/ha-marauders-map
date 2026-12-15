@@ -70,6 +70,26 @@
     return gum(c);
   };
 
+  // Voice notes play from the NAS (https, self-signed). The frame's media player can refuse that certificate even
+  // though the page itself was allowed, so new Audio(url) first fetches the file and plays it from memory.
+  var A = window.Audio;
+  if (A && !A.__phKiosk) {
+    var Wrapped = function (src) {
+      var a = new A();
+      if (!src) return a;
+      var ready = fetch(src, { credentials: 'include' }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.blob();
+      }).then(function (b) { a.src = URL.createObjectURL(b); }, function () { a.src = src; });
+      var play = a.play.bind(a);
+      a.play = function () { return ready.then(function () { return play(); }); };
+      return a;
+    };
+    Wrapped.prototype = A.prototype;
+    Wrapped.__phKiosk = 1;
+    window.Audio = Wrapped;
+  }
+
   md.enumerateDevices = function () {
     return enumerate().then(function (list) {
       var out = [], first = null;
