@@ -2,6 +2,6 @@ package com.professorhome.kiosk;
 
 /** Keep in step with versionName in AndroidManifest.xml (build.sh checks). */
 final class BuildInfo {
-    static final String VERSION = "1.3.0";
+    static final String VERSION = "1.3.1";
     private BuildInfo() {}
 }

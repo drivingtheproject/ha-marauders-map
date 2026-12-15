@@ -57,15 +57,19 @@ final class CardOrder {
             if (usbDev.isEmpty() || codecDev.isEmpty() || codecDrv.isEmpty() || !usbDev.matches("\\d+-[\\d.]+"))
                 return out.put("error", "could not find the devices");
 
+            NativeMic.stop();
             steps.put(step("echo " + usbDev + " > /sys/bus/usb/drivers/usb/unbind"));
             steps.put(step("sleep 1"));
             steps.put(step("echo " + codecDev + " > " + codecDrv + "/unbind"));
             steps.put(step("sleep 1"));
             steps.put(step("echo " + codecDev + " > " + codecDrv + "/bind"));
-            steps.put(step("sleep 2"));
-            steps.put(step("echo " + usbDev + " > /sys/bus/usb/drivers/usb/bind"));
-            steps.put(step("sleep 2"));
+            steps.put(step("sleep 1"));
+            // restart Android's audio service BEFORE the mic comes back, so the fresh service is told about the mic
             steps.put(step("killall audioserver"));   // init restarts it; it opens card 0 = the codec again
+            steps.put(step("sleep 4"));
+            steps.put(step("echo " + usbDev + " > /sys/bus/usb/drivers/usb/bind"));
+            steps.put(step("sleep 3"));
+            out.put("gain", MicGain.apply());          // the mic comes back with capture volume 0
             int[] after = cards();
             out.put("after", "usb card " + after[0] + ", codec card " + after[1]);
             out.put("result", after[1] == 0 ? "fixed" : "codec is still not card 0: reboot with the mic unplugged");
