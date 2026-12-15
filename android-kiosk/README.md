@@ -35,6 +35,61 @@ The page gets `window.fully` with the **same names as Fully Kiosk's JavaScript I
 | `textToSpeech(text[, locale])`, `showToast(text)`, `showSettings()` (still asks the PIN), `startApplication(pkg)` | Extras. |
 | `getInfo()` | JSON: version, Android, model, IP, Wi-Fi, WebView version, screen size, volume, brightness, screen on, mic, root, start URL. Also the single getters (`getIp4Address()`, `getDeviceModel()`, `getBatteryLevel()`, …) and `isProfessorHomeKiosk()`. |
 
+## Sleep and wake
+
+Two ways, pick one (they can fight if both decide):
+
+**A. Let the page decide (no Home Assistant automation).** In ProfessorHome, 🔑 → Night / screen settings: turn night mode on,
+pick the motion sensors, set the idle minutes (and "sleep in the day too" minutes if you want it off whenever nobody is around),
+and turn on **switch the backlight off**. The page then calls `fully.turnScreenOff()` / `turnScreenOn()` and this app really
+switches the screen off and back on. The page keeps listening to Home Assistant while the screen is off, so motion wakes it.
+
+**B. Let Home Assistant decide, with commands over the network.** The app answers on port **2323** (password = kiosk PIN):
+
+```
+http://192.168.68.127:2323/?cmd=screenOff&password=1234
+http://192.168.68.127:2323/?cmd=screenOn&password=1234
+```
+
+Other commands: `toggleScreen`, `reload`, `loadStartUrl`, `loadUrl&url=…`, `setAudioVolume&level=0-100`,
+`setScreenBrightness&level=0-255`, `restartApp`, `deviceInfo` (JSON). `sleep` / `wake` work as names too.
+Turn it off in the kiosk settings. (Fully's Remote Admin also uses 2323: this starts working once Fully is turned off.)
+
+Home Assistant, `configuration.yaml` (then restart HA):
+
+```yaml
+rest_command:
+  frame_sleep:
+    url: "http://192.168.68.127:2323/?cmd=screenOff&password=1234"
+  frame_wake:
+    url: "http://192.168.68.127:2323/?cmd=screenOn&password=1234"
+```
+
+Automation (change the sensor and the minutes):
+
+```yaml
+alias: Frame follows motion
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.hallway_motion
+    to: "on"
+    id: motion
+  - trigger: state
+    entity_id: binary_sensor.hallway_motion
+    to: "off"
+    for: { minutes: 5 }
+    id: still
+actions:
+  - choose:
+      - conditions: [{ condition: trigger, id: motion }]
+        sequence: [{ action: rest_command.frame_wake }]
+      - conditions: [{ condition: trigger, id: still }]
+        sequence: [{ action: rest_command.frame_sleep }]
+mode: restart
+```
+
+Any other "sleep" / "wake" message (a button, a schedule, a voice command, an MQTT message) can call the same two actions.
+
 ## Install (Windows, PowerShell, in `C:\Workspace\Tools\android-platform-tools`)
 
 1. Download `ProfessorHome.apk` from this folder on GitHub (or the project files) into the platform-tools folder.

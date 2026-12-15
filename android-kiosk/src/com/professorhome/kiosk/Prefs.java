@@ -15,6 +15,8 @@ final class Prefs {
     static final String OFF_MODE = "screenOffMode";   // "power" (device admin / root) or "dim" (black + backlight 0)
     static final String RETRY_SEC = "retrySeconds";
     static final String ZOOM = "zoom";                  // page zoom in percent, 0 = WebView default
+    static final String REMOTE = "remote";              // HTTP command endpoint on/off
+    static final String REMOTE_PORT = "remotePort";
     static final String BRIGHTNESS = "brightness";      // last brightness asked for by the page (0-255), -1 = system
 
     static final String DEFAULT_PIN = "1234";
@@ -34,5 +36,7 @@ final class Prefs {
     static boolean immersive(Context c) { return get(c).getBoolean(IMMERSIVE, true); }
     static String offMode(Context c) { return get(c).getString(OFF_MODE, "power"); }
     static int retrySec(Context c) { return get(c).getInt(RETRY_SEC, 15); }
+    static boolean remote(Context c) { return get(c).getBoolean(REMOTE, true); }
+    static int remotePort(Context c) { return get(c).getInt(REMOTE_PORT, 2323); }
     static int zoom(Context c) { return get(c).getInt(ZOOM, 0); }
 }

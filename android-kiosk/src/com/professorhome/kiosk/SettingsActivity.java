@@ -40,7 +40,7 @@ public class SettingsActivity extends Activity {
 
     private LinearLayout box;
     private EditText url, pin, retry, zoom;
-    private CheckBox ssl, keepOn, mic, autoplay, immersive;
+    private CheckBox ssl, keepOn, mic, autoplay, immersive, remote;
     private RadioButton offPower, offDim;
     private TextView status;
 
@@ -82,6 +82,7 @@ public class SettingsActivity extends Activity {
 
         heading("Security");
         pin = field("Kiosk PIN (default 1234)", Prefs.pin(this), InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        remote = check("Allow commands over the network: http://<frame>:" + Prefs.remotePort(this) + "/?cmd=screenOff&password=<PIN>", Prefs.remote(this));
 
         Button save = button("Save and show the page", new View.OnClickListener() {
             @Override public void onClick(View v) { save(); }
@@ -206,6 +207,7 @@ public class SettingsActivity extends Activity {
                 .putBoolean(Prefs.AUTOPLAY, autoplay.isChecked())
                 .putBoolean(Prefs.KEEP_ON, keepOn.isChecked())
                 .putBoolean(Prefs.IMMERSIVE, immersive.isChecked())
+                .putBoolean(Prefs.REMOTE, remote.isChecked())
                 .putString(Prefs.OFF_MODE, offDim.isChecked() ? "dim" : "power")
                 .putInt(Prefs.RETRY_SEC, num(retry, 15))
                 .putInt(Prefs.ZOOM, num(zoom, 0))

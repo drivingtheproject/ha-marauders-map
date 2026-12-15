@@ -66,6 +66,7 @@ public class MainActivity extends Activity {
     private TextView errorView;
     private View blackout;
     KioskBridge bridge;
+    private RemoteServer remote;
 
     private String loadedUrl = "";
     private boolean mainFrameFailed;
@@ -133,6 +134,7 @@ public class MainActivity extends Activity {
 
         rootSetup();
         askMic();
+        startRemote();
 
         if (Prefs.url(this).isEmpty()) openSettings();    // first start: nothing to show yet, so no PIN
         else loadStart();
@@ -161,6 +163,7 @@ public class MainActivity extends Activity {
         try { unregisterReceiver(systemEvents); } catch (Exception ignored) {}
         try { ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(netCallback); } catch (Exception ignored) {}
         releaseCpu();
+        if (remote != null) remote.shutdown();
         bridge.shutdown();
         if (web != null) web.destroy();
         super.onDestroy();
@@ -406,6 +409,7 @@ public class MainActivity extends Activity {
         } else if (code == REQ_SETTINGS) {
             applyWebSettings();
             applyKeepOn();
+            startRemote();
             if (result == SettingsActivity.RESULT_RELOAD) loadStart();
             if (Prefs.url(this).isEmpty()) {
                 errorView.setText("No start address yet.\n\nTap here to set it.");
@@ -531,6 +535,12 @@ public class MainActivity extends Activity {
             ui.post(new Runnable() { @Override public void run() { bridge.fire("networkDisconnect"); } });
         }
     };
+
+    /** (Re)starts the HTTP command endpoint to match the settings. */
+    private void startRemote() {
+        if (remote != null) { remote.shutdown(); remote = null; }
+        if (Prefs.remote(this)) { remote = new RemoteServer(this, Prefs.remotePort(this)); remote.start(); }
+    }
 
     // ---------------------------------------------------------------- permissions
 
