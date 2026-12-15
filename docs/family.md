@@ -1,0 +1,97 @@
+# Family, kids and points
+
+## People and roles
+
+Add everyone in 🔑 → 👪 **People**.
+
+| Role | Can do |
+|---|---|
+| **Parent** | Everything: the whole Grown-ups' Room, settings included, plus approvals and unlocking kids |
+| **Kid** | Their own day: tick tasks, pick rewards, add to the shopping list, play, log reading |
+
+There is no separate admin user. A new home starts with a starter **Admin** (PIN `1234`) only until a parent has a PIN.
+
+Each person has: a **name** and **nickname** (shown on their face), a **picture**, an **emoji or cartoon avatar**,
+a **colour**, a **PIN**, an optional **Home Assistant person** (for who's home), a **birthday**, a **travel-time sensor**
+(minutes to home), **their calendars** (the ones they may add to and change), and for kids, their **screen-time limits**.
+
+PINs keep little hands out. They are not a lock against people on your home network.
+
+## Who is using the screen
+
+The top of the side menu shows who is using this screen. Tap it (or **Switch person** in the Grown-ups' Room) to change:
+kids tap their face (or type their PIN if ⚙️ Settings → "Kids use their PIN" is on), and grown-ups type their PIN.
+A grown-up who just switched in can open 🔑 without typing the PIN again for 5 minutes.
+
+Each screen remembers its own person. After a few untouched minutes, kids switch back to the person the frame
+"rests on" (⚙️ Settings: "The frame rests on", "Kids switch back after").
+
+## Tasks and points
+
+Set in 🔑 → 🧹 **Tasks**. A task has a name, an icon, who does it, its points, a part of the day
+(morning, afternoon, evening) and how it repeats: **every day**, **on some days** or **once** (a one-off stays until it's done).
+
+- Ticking adds the points straight away. Unticking takes them back.
+- **"A grown-up must OK it"**: the points wait in ✅ Approvals.
+- **Homework**: finishing it can end a "homework first" quiet time.
+- **Paused** hides a task until you switch it back on.
+- **Streaks** count days when everything was done.
+
+In ✅ **Approvals** a parent can **approve** (with an optional ✨ bonus) or mark **Not done**, which takes points off.
+The "Not done (yet)" list shows today's and yesterday's open tasks. Points can go below zero: the badge turns red with ⚠️.
+
+Points look like 💎 in Marauder and 🥣 dog food in Bluey.
+
+## Rewards
+
+🔑 → 🎁 **Rewards**: what points can buy (with an icon and a price). A reward can also give **extra screen-time minutes** for today.
+A kid picks one on the Rewards card, and a parent says yes with their PIN, now or later in ✅ Approvals.
+Home Assistant gets the event `professorhome_reward`.
+
+## Pocket money and savings goals
+
+- **Pocket money** card: a parent swaps a kid's points for money at the family's rate (e.g. 10 points = £1), then pays it out.
+  The card shows points, money saved and a short history.
+- **Savings goals** card: each kid picks something to save for (money or points) and watches a jar fill up.
+  When it's full, a parent hands it over: the price comes off and it goes on the shelf of things they saved for.
+
+## Chore rota, routines, school bag, reading
+
+- **Chore rota** (🔑 → 🔄 Chore rota): jobs that take turns between the kids, every day or every week, fairly.
+  The card shows whose turn it is, this week's scoreboard and the **star of the week**.
+- **Routines** card: morning and bedtime as big picture cards, one column per kid, built from the tasks for that part of the day.
+  Finishing the whole routine gets a cheer (and an optional bonus).
+- **School bag** (🔑 → 🎒 School bag): what each kid packs on each weekday (PE kit on Tuesday…). From the afternoon it shows tomorrow's bag.
+- **Reading & homework log** card: minutes read or spent on homework, a bar for today against the goal, the last 7 days and a streak.
+  Points can be earned per minutes.
+- **Riddle of the day**: four answers to pick from. A right answer unlocks another riddle (and optional points).
+
+## Kids' screen time
+
+Each kid's time on any screen is counted (every 20 seconds while their profile is in use).
+
+| Limit | Default | Set in |
+|---|---|---|
+| Screen time in one go | 15 minutes | ⚙️ Settings, or per kid in 👪 People |
+| Then locked for | 2 hours | The same |
+| Screen time a day, in all | 60 minutes | The same (used up = locked until tomorrow) |
+
+Rewards can add minutes for the day. A locked kid sees why and when it ends, and can **ask a parent to unlock**:
+the ask shows in ✅ Approvals and pings the parents' phones (📱 Phone pings). A parent can unlock from Approvals,
+People or Switch person, with their PIN.
+
+## Quiet times
+
+🔑 → 🌙 **Night & bedtime** → Quiet times. Each one has days, from and to, and which kids (none = every kid).
+
+| Kind | What it does |
+|---|---|
+| **Lock** | The kid's profile is locked on every screen (school, bedtime) |
+| **Homework first** | The Game zone is locked |
+
+A quiet time can **end early**: when that day's homework tasks are done, and/or after reading enough minutes.
+A parent can also let a kid off for this time.
+
+## The log
+
+📜 **Log**: every tick, approval, reward, change and setting, with who and when. Also sent over MQTT if that's on.
