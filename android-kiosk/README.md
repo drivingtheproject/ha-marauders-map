@@ -51,7 +51,7 @@ http://192.168.68.127:7979/?cmd=screenOff&password=1234
 http://192.168.68.127:7979/?cmd=screenOn&password=1234
 ```
 
-Other commands: `micTest`, `toggleScreen`, `reload`, `loadStartUrl`, `loadUrl&url=…`, `setAudioVolume&level=0-100`,
+Other commands: `micTest`, `micGain`, `toggleScreen`, `reload`, `loadStartUrl`, `loadUrl&url=…`, `setAudioVolume&level=0-100`,
 `setScreenBrightness&level=0-255`, `restartApp`, `deviceInfo` (JSON). `sleep` / `wake` work as names too.
 Turn it off or change the port in the kiosk settings. (7979 is chosen so it never clashes with Fully's Remote Admin on 2323 or adb on 5555.)
 
@@ -94,6 +94,10 @@ Any other "sleep" / "wake" message (a button, a schedule, a voice command, an MQ
 
 The kiosk asks the page's mic **without echo cancellation** by default (setting "Plain mic"): with echo cancellation on,
 Chromium uses Android's VOICE_COMMUNICATION source, which many drivers never route to a USB mic, so it records silence.
+
+With root the kiosk also turns the USB mic's capture volume to maximum and unmutes it (at start, when a USB device is plugged in, and before each recording; `?cmd=micGain` does it by hand and shows the result).
+
+**The USB-A port only works while no USB cable connects the frame to a computer** (they share one controller): use adb over Wi-Fi.
 
 To see what Android itself hears, speak near the mic while this runs (about 15 s):
 

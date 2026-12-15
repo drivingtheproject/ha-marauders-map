@@ -127,6 +127,7 @@ public class MainActivity extends Activity {
         f.addAction(Intent.ACTION_SCREEN_OFF);
         f.addAction(Intent.ACTION_POWER_CONNECTED);
         f.addAction(Intent.ACTION_POWER_DISCONNECTED);
+        f.addAction("android.hardware.usb.action.USB_DEVICE_ATTACHED");
         registerReceiver(systemEvents, f);
         try {
             ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).registerDefaultNetworkCallback(netCallback);
@@ -381,6 +382,7 @@ public class MainActivity extends Activity {
             ui.post(new Runnable() {
                 @Override public void run() {
                     if (!Prefs.mic(MainActivity.this)) { request.deny(); return; }
+                    for (String r : request.getResources()) if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) MicGain.async();
                     if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                         request.grant(request.getResources());
                     } else {
@@ -538,6 +540,10 @@ public class MainActivity extends Activity {
             else if (Intent.ACTION_SCREEN_OFF.equals(a)) bridge.fire("screenOff");
             else if (Intent.ACTION_POWER_CONNECTED.equals(a)) bridge.fire("pluggedAC");
             else if (Intent.ACTION_POWER_DISCONNECTED.equals(a)) bridge.fire("unplugged");
+            else if ("android.hardware.usb.action.USB_DEVICE_ATTACHED".equals(a)) {
+                // the sound card appears a moment after the device
+                ui.postDelayed(new Runnable() { @Override public void run() { MicGain.async(); } }, 3000);
+            }
         }
     };
 
@@ -580,6 +586,7 @@ public class MainActivity extends Activity {
                         "appops set " + pkg + " WRITE_SETTINGS allow",
                         "dumpsys deviceidle whitelist +" + pkg,
                         "dpm set-active-admin " + pkg + "/.AdminReceiver");
+                MicGain.apply();
             }
         }, "root-setup").start();
     }

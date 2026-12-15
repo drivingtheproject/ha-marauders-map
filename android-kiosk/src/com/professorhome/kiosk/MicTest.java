@@ -25,6 +25,7 @@ final class MicTest {
     private static final String[] NAMES = { "MIC", "VOICE_RECOGNITION", "VOICE_COMMUNICATION", "CAMCORDER", "UNPROCESSED", "DEFAULT" };
 
     static JSONObject run(Context ctx) throws Exception {
+        MicGain.apply();
         AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
         JSONObject out = new JSONObject();
         out.put("audioMode", am.getMode());

@@ -304,7 +304,7 @@ public class KioskBridge {
     public String getKioskVersion() { return BuildInfo.VERSION; }
 
     @JavascriptInterface
-    public int getFullyVersionCode() { return 4; }
+    public int getFullyVersionCode() { return 5; }
 
     @JavascriptInterface
     public String getWebviewVersion() {
@@ -397,6 +397,10 @@ public class KioskBridge {
     public String micTest() {
         try { return MicTest.run(ctx).toString(); } catch (Exception e) { return "{\"error\":\"" + e.getMessage() + "\"}"; }
     }
+
+    /** Turns the USB mic's capture gain to max and unmutes it (root). Returns what it did (JSON). */
+    @JavascriptInterface
+    public String micGain() { return MicGain.apply().toString(); }
 
     /** Everything above in one JSON string. */
     @JavascriptInterface

@@ -18,7 +18,7 @@ import java.net.Socket;
  *   http://<frame>:7979/?cmd=screenOff&password=<kiosk PIN>
  *
  * Commands: screenOn, screenOff, toggleScreen, reload, loadStartUrl, loadUrl&url=, setAudioVolume&level=0-100,
- * setScreenBrightness&level=0-255, restartApp, micTest (~15 s, speak meanwhile), deviceInfo (or no cmd). Fully-Kiosk-style names; answers JSON.
+ * setScreenBrightness&level=0-255, restartApp, micGain (USB mic capture to max), micTest (~15 s, speak meanwhile), deviceInfo (or no cmd). Fully-Kiosk-style names; answers JSON.
  * Switched off in the kiosk settings, or by leaving the PIN empty.
  */
 final class RemoteServer extends Thread {
@@ -110,7 +110,8 @@ final class RemoteServer extends Thread {
             case "setAudioVolume": b.setAudioVolume(num(u, "level", 50), num(u, "stream", 3)); break;
             case "setScreenBrightness": b.setScreenBrightness(num(u, "level", 128)); break;
             case "restartApp": b.restartApp(); break;
-            case "micTest": return MicTest.run(act).put("status", "OK");
+            case "micTest": return MicTest.run(act).put("gain", MicGain.apply()).put("status", "OK");
+            case "micGain": return MicGain.apply().put("status", "OK");
             case "deviceInfo": return new JSONObject(b.getInfo()).put("status", "OK");
             default: return new JSONObject().put("status", "Error").put("statustext", "unknown cmd " + cmd);
         }
