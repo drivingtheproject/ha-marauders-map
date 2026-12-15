@@ -7,16 +7,7 @@
   var U = PH.util, D = PH.data;
 
   // ── sound: a little three-note chime, made on the spot (no sound files needed) ──
-  var audio = null;
-  function ac() {
-    var C = window.AudioContext || window.webkitAudioContext;
-    if (!C) return null;
-    if (!audio) audio = new C();
-    if (audio.state === 'suspended') audio.resume();
-    return audio;
-  }
-  // browsers only allow sound after the screen has been touched once: wake the sound up on the first touch
-  ['pointerdown', 'keydown'].forEach(function (t) { document.addEventListener(t, function () { ac(); }, { once: true, capture: true }); });
+  function ac() { return PH.sound.ac(); }   // master volume lives in core/sound.js
   function chime(soft) {
     var a = ac();
     if (!a) return;
@@ -27,7 +18,7 @@
       g.gain.setValueAtTime(0, now + n[1]);
       g.gain.linearRampToValueAtTime(soft ? 0.18 : 0.32, now + n[1] + 0.02);
       g.gain.exponentialRampToValueAtTime(0.001, now + n[1] + 0.9);
-      o.connect(g); g.connect(a.destination);
+      o.connect(g); g.connect(PH.sound.out());
       o.start(now + n[1]); o.stop(now + n[1] + 1);
     });
   }

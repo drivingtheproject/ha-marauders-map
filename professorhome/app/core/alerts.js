@@ -29,17 +29,15 @@
     return kind === 'doorbell' ? st.state === 'on' : st.state === 'on' || st.state === 'detected' || st.state === 'wet';
   }
   function tone(danger) {
-    var C = window.AudioContext || window.webkitAudioContext;
-    if (!C) return;
-    if (!audio) audio = new C();
-    if (audio.state === 'suspended') audio.resume();
+    audio = PH.sound.ac();
+    if (!audio) return;
     var now = audio.currentTime;
     (danger ? [[880, 0], [660, 0.3], [880, 0.6], [660, 0.9]] : [[988, 0], [784, 0.35]]).forEach(function (n) {
       var o = audio.createOscillator(), g = audio.createGain();
       o.type = danger ? 'square' : 'sine'; o.frequency.value = n[0];
       g.gain.setValueAtTime(0, now + n[1]); g.gain.linearRampToValueAtTime(danger ? 0.15 : 0.3, now + n[1] + 0.02);
       g.gain.exponentialRampToValueAtTime(0.001, now + n[1] + 0.28);
-      o.connect(g); g.connect(audio.destination); o.start(now + n[1]); o.stop(now + n[1] + 0.3);
+      o.connect(g); g.connect(PH.sound.out()); o.start(now + n[1]); o.stop(now + n[1] + 0.3);
     });
   }
   function cameraUrl(cam) {

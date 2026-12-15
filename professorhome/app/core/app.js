@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.28.1';
+  var VERSION = PH.VERSION = '3.29.0';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -243,7 +243,7 @@
     migrate: function (c) {
       App.addPages(c);
       if (!c || c.calV >= 1) return;
-      // 3.28.1: calendars open in Month view (the old starter page said Week)
+      // 3.29.0: calendars open in Month view (the old starter page said Week)
       (c.pages || []).forEach(function (p) { (p.modules || []).forEach(function (m) { if (m.type === 'calendar' && m.view === 'week') m.view = 'month'; }); });
       c.calV = 1;
     },
@@ -527,6 +527,17 @@
             { who: me.name, what: 'switched the theme to ' + (bl ? 'Marauder' : 'Bluey') }).catch(function (e) { PH.toast('Could not switch: ' + e.message); });
         };
         foot.appendChild(th);
+        // grown-ups: quick volume for every screen
+        var vol = item('🔊', 'Volume', 'ph-volbtn');
+        vol.onclick = function () {
+          var c = ((App.store.config.settings || {}).sound) || {}, night = c.nightVolume != null && c.nightVolume !== '' && PH.sound.isNight();
+          var key = night ? 'nightVolume' : 'volume', cur = night ? c.nightVolume : c.volume == null ? 70 : c.volume;
+          var box = U.el('div', 'ph-volpop');
+          box.appendChild(PH.sound.slider(cur, function (v) { var p = {}; p[key] = v; PH.sound.save(p, me.name); }));
+          box.appendChild(U.el('p', 'ph-hint', night ? 'Night volume (until ' + ((App.store.config.settings.night || {}).to || '06:30') + ')' : 'Every screen plays timers and alerts at this volume.'));
+          PH.ask('🔊 Volume', box, [{ label: 'Done', value: true }]);
+        };
+        foot.appendChild(vol);
       }
       var key = item('🔑', 'Grown-ups');
       var badge = U.el('span', 'ph-dbadge');
