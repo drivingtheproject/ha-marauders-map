@@ -39,7 +39,7 @@ public class SettingsActivity extends Activity {
     static final String FULLY = "de.ozerov.fully";
 
     private LinearLayout box;
-    private EditText url, pin, retry, zoom, port;
+    private EditText url, pin, retry, zoom, port, boost;
     private CheckBox ssl, keepOn, mic, rawMic, nativeMic, autoplay, immersive, remote;
     private RadioButton offPower, offDim;
     private TextView status;
@@ -66,6 +66,7 @@ public class SettingsActivity extends Activity {
         ssl = check("Accept self-signed certificates (the NAS's https)", Prefs.ignoreSsl(this));
         mic = check("Allow the microphone (voice notes)", Prefs.mic(this));
         nativeMic = check("Record through the kiosk (most reliable with USB mics)", Prefs.nativeMic(this));
+        boost = field("Mic boost when recording through the kiosk (1 = none, default 4)", String.valueOf(Prefs.micBoost(this)), InputType.TYPE_CLASS_NUMBER);
         rawMic = check("USB mic fixes: plain mic (no echo cancellation), offer only the mic that works", Prefs.rawMic(this));
         autoplay = check("Play sound without a tap first", Prefs.autoplay(this));
         retry = field("Try again after an error every (seconds)", String.valueOf(Prefs.retrySec(this)), InputType.TYPE_CLASS_NUMBER);
@@ -209,6 +210,7 @@ public class SettingsActivity extends Activity {
                 .putBoolean(Prefs.MIC, mic.isChecked())
                 .putBoolean(Prefs.RAW_MIC, rawMic.isChecked())
                 .putBoolean(Prefs.NATIVE_MIC, nativeMic.isChecked())
+                .putInt(Prefs.MIC_BOOST, Math.max(1, Math.min(16, num(boost, 4))))
                 .putBoolean(Prefs.AUTOPLAY, autoplay.isChecked())
                 .putBoolean(Prefs.KEEP_ON, keepOn.isChecked())
                 .putBoolean(Prefs.IMMERSIVE, immersive.isChecked())

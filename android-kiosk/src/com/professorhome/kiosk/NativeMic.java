@@ -51,12 +51,21 @@ final class NativeMic {
             running = true;
             lastRead = System.currentTimeMillis();
             final AudioRecord r = rec;
+            final int boost = Math.max(1, Math.min(16, Prefs.micBoost(ctx)));
             reader = new Thread(new Runnable() {
                 @Override public void run() {
                     byte[] buf = new byte[RATE / 25 * 2];   // 40 ms
                     while (running) {
                         int n = r.read(buf, 0, buf.length);
                         if (n <= 0) break;
+                        if (boost > 1) {
+                            // the USB mic is quiet even at full gain: amplify, clipping at full scale
+                            for (int i = 0; i + 1 < n; i += 2) {
+                                int v = (short) ((buf[i] & 0xff) | (buf[i + 1] << 8)) * boost;
+                                if (v > 32767) v = 32767; else if (v < -32768) v = -32768;
+                                buf[i] = (byte) v; buf[i + 1] = (byte) (v >> 8);
+                            }
+                        }
                         synchronized (lock) {
                             if (pending.size() < RATE * 2 * 5) pending.write(buf, 0, n);   // keep at most 5 s if the page stops reading
                             if (System.currentTimeMillis() - lastRead > 15000) { running = false; }   // page went away: stop
