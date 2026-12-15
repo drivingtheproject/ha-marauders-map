@@ -469,6 +469,8 @@ button { font-family: inherit; }
 .draw-paper { position: relative; border-radius: 12px; overflow: hidden; flex: 0 0 auto;
   box-shadow: inset 0 0 0 1px rgba(var(--ink-rgb), .25), inset 0 2px 12px rgba(var(--ink-rgb), .15); }
 .draw-canvas { position: absolute; inset: 0; touch-action: none; cursor: crosshair; }
+/* while a pen is down, everything else holds still so the frame's small processor only draws ink */
+.ph-inking body *:not(.draw-canvas) { animation-play-state: paused !important; }
 .draw-wrap.erasing .draw-canvas { cursor: cell; }
 /* the post-it */
 .ph-drawing.as-postit { min-height: 230px; }

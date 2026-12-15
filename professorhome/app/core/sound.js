@@ -37,6 +37,9 @@
     if (!audio) { audio = new C(); master = audio.createGain(); master.connect(audio.destination); }
     if (audio.state === 'suspended') audio.resume();
     master.gain.value = gainFor(S.level());
+    // a running audio engine keeps the frame's small processor busy even in silence: rest it when quiet
+    clearTimeout(S._rest);
+    S._rest = setTimeout(function () { if (audio && audio.state === 'running') audio.suspend(); }, 30000);
     return audio;
   };
   // where chimes connect (instead of audio.destination)

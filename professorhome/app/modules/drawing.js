@@ -65,7 +65,8 @@
     var cv = U.el('canvas', 'draw-canvas');
     paper.appendChild(cv); wrap.appendChild(paper);
     host.appendChild(bar); host.appendChild(wrap);
-    var g = cv.getContext('2d');
+    // low-latency canvas: the pen draws straight to the screen without waiting for the page (Chrome 75+, ignored elsewhere)
+    var g = cv.getContext('2d', { desynchronized: true }) || cv.getContext('2d');
 
     var inkBtns = [], sizeBtns = [];
     var inks = U.el('div', 'draw-group');
@@ -139,26 +140,40 @@
       keep.disabled = !d.strokes.length || d.saved;
     }
     function changed() { store(d); redraw(); }
-    function at(e) { var r = cv.getBoundingClientRect(); return [+((e.clientX - r.left) / r.width).toFixed(4), +((e.clientY - r.top) / r.height).toFixed(4)]; }
+    var box = null, raf = 0, drawnTo = 1;   // the paper's place while a stroke is drawn, the frame that paints it
+    function at(e) { var r = box || cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / r.width * 1e4) / 1e4, Math.round((e.clientY - r.top) / r.height * 1e4) / 1e4]; }
+    // paint what the pen added since the last screen frame: once a frame, however many touch events came in
+    function flush() {
+      raf = 0;
+      if (!cur || !dim || cur.pts.length <= drawnTo) return;
+      stroke(g, cur, dim.W, dim.H, dim.R, Math.max(1, drawnTo - 1));
+      drawnTo = cur.pts.length;
+    }
+    function inking(on) { document.documentElement.classList.toggle('ph-inking', on); }
 
     cv.addEventListener('pointerdown', function (e) {
       if (cur || !dim) return;
       cv.setPointerCapture(e.pointerId);
+      box = cv.getBoundingClientRect();
+      inking(true);
       if (!d.strokes.length && !d.by && ctx.me) { d.by = ctx.me.id; who.value = d.by; }
       cur = { color: ink, size: size * (erase ? 2.5 : 1), erase: erase, pts: [at(e)], id: e.pointerId };
       d.strokes.push(cur); d.saved = false;
       stroke(g, cur, dim.W, dim.H, dim.R);
+      drawnTo = 1;
       e.preventDefault();
     });
     cv.addEventListener('pointermove', function (e) {
       if (!cur || e.pointerId !== cur.id) return;
       var evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-      var n = cur.pts.length;
       evs.forEach(function (x) { cur.pts.push(at(x)); });
-      stroke(g, cur, dim.W, dim.H, dim.R, Math.max(1, n - 1));
+      if (!raf) raf = requestAnimationFrame(flush);
     });
     function end(e) {
       if (!cur || e.pointerId !== cur.id) return;
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      flush();
+      box = null; inking(false);
       delete cur.id;
       cur = null;
       if (d.strokes.length > 400) d.strokes.shift();
@@ -205,6 +220,8 @@
     return {
       fit: fit,
       destroy: function () {
+        if (raf) cancelAnimationFrame(raf);
+        inking(false);
         window.removeEventListener('ph-draw', fresh);
         if (ro) ro.disconnect(); else window.removeEventListener('resize', fit);
         host.textContent = '';
@@ -242,7 +259,8 @@
         function paint() {
           var dim = fitCanvas(n, cv), d = load();
           if (dim) {
-            var g = cv.getContext('2d');
+            // low-latency canvas: the pen draws straight to the screen without waiting for the page (Chrome 75+, ignored elsewhere)
+    var g = cv.getContext('2d', { desynchronized: true }) || cv.getContext('2d');
             g.clearRect(0, 0, cv.width, cv.height);
             d.strokes.forEach(function (s) { stroke(g, s, dim.W, dim.H, dim.R); });
           }
