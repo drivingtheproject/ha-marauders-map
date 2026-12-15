@@ -1648,8 +1648,9 @@
         if (sky) { var ca = artOf(cur); set(sky, b ? ca.sky + b + '.svg' : null); }
         stars.forEach(function (s, i) { set(s, n ? 'star' + (i % 3 + 1) + '.svg?' + i : null); });
         // Ground Floor nights: a bat crosses, and later a cat strolls along the terrace (same loop)
-        var visitors = cur && cur.builtin === 'ground-floor';
-        set(owl, n ? (visitors ? 'night-ground.svg' : 'owl.svg') : null);
+        // Bluey nights (any floor): shooting stars instead
+        var bl = blueyNow(), visitors = bl || (cur && cur.builtin === 'ground-floor');
+        set(owl, n ? (bl ? 'bluey-shooting.svg' : visitors ? 'night-ground.svg' : 'owl.svg') : null);
         if (owl) owl.classList.toggle('visitors', !!visitors);
         updateSun();
       }
