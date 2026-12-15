@@ -93,6 +93,10 @@
         // a level bar: shows the microphone really hears something
         var meter = U.el('div', 'ms-meter'), bar = U.el('i');
         meter.appendChild(bar); box.appendChild(meter);
+        // which microphone (kept on this screen): a frame may offer a built-in input that isn't there besides the USB one
+        var pick = U.el('select', 'ms-mic');
+        pick.style.display = 'none';
+        box.appendChild(pick);
         var r = U.el('div', 'ph-modal-buttons'), stop = U.el('button', 'ph-btn', '■ Stop and pin it up'), no = U.el('button', 'ph-btn ghost', 'Cancel');
         stop.disabled = true;
         r.appendChild(stop); r.appendChild(no); box.appendChild(r);
@@ -125,12 +129,49 @@
           } catch (e) { /* no meter, still records */ }
         }
         no.onclick = function () { cancelled = true; if (rec && rec.state !== 'inactive') rec.stop(); end(); };
-        navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) {
+        function micId() { try { return localStorage.getItem('ph.micId') || ''; } catch (e) { return ''; } }
+        function fillPick(s) {
+          var cur = '';
+          try { cur = s.getAudioTracks()[0].getSettings().deviceId || ''; } catch (e) {}
+          navigator.mediaDevices.enumerateDevices().then(function (list) {
+            var mics = list.filter(function (d) { return d.kind === 'audioinput'; });
+            pick.textContent = '';
+            mics.forEach(function (d, i) {
+              var o = U.el('option', null, '🎙 ' + (d.label || 'Microphone ' + (i + 1)));
+              o.value = d.deviceId; pick.appendChild(o);
+            });
+            pick.value = cur;
+            pick.style.display = mics.length > 1 ? '' : 'none';
+          }).catch(function () {});
+        }
+        // a different microphone: throw away what was recorded and start again with it
+        pick.onchange = function () {
+          try { localStorage.setItem('ph.micId', pick.value); } catch (e) {}
+          cancelled = true;
+          if (rec && rec.state !== 'inactive') rec.stop();
+          clearInterval(tick);
+          if (lev) { cancelAnimationFrame(lev.raf); try { lev.ac.close(); } catch (e) {} lev = null; }
+          if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+          chunks = []; loud = 0; metered = false; cancelled = false; stop.disabled = true;
+          status.textContent = 'Getting the microphone…';
+          begin();
+        };
+        function begin() {
+          var id = micId();
+          navigator.mediaDevices.getUserMedia(id ? { audio: { deviceId: { exact: id } } } : { audio: true }).then(got, function (e) {
+            if (id) { try { localStorage.removeItem('ph.micId'); } catch (x) {} begin(); return; }   // that microphone is gone: use the default
+            failed(e);
+          });
+        }
+        function got(s) {
+          var mine = rec = null;
           stream = s; rec = new MediaRecorder(s);
+          mine = rec;
           listen(s);
+          fillPick(s);
           rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
           rec.onstop = function () {
-            if (cancelled) return;
+            if (cancelled || mine !== rec) return;
             var secs = Math.round((Date.now() - started) / 1000), blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' }), heard = loud;
             end();
             if (!blob.size) { ctx.toast('Nothing was recorded. Try again.'); return; }
@@ -142,17 +183,19 @@
           rec.start(1000); started = Date.now(); stop.disabled = false;
           tick = setInterval(function () {
             var s2 = Math.round((Date.now() - started) / 1000);
-            status.textContent = '● Recording… ' + s2 + ' s';
+            status.textContent = '● Recording… ' + s2 + ' s' + (metered && loud < 0.02 && s2 >= 3 ? ' (hearing nothing' + (pick.options.length > 1 ? ': try another microphone below' : '') + ')' : '');
             if (s2 >= 60) rec.stop();
           }, 250);
           stop.onclick = function () { if (rec.state !== 'inactive') rec.stop(); };
-        }, function (e) {
+        }
+        begin();
+        function failed(e) {
           var n = e && e.name;
           status.textContent = n === 'NotFoundError' || n === 'DevicesNotFoundError' ? 'No microphone found. Plug one in (a USB microphone works on the frame) and try again.'
             : n === 'NotAllowedError' || n === 'PermissionDeniedError' || n === 'SecurityError' ? 'The microphone was not allowed. In Fully Kiosk turn on Web Content Settings → Enable Microphone Access, and allow Fully to use the microphone in Android (see the guide: Family → Voice notes).'
             : n === 'NotReadableError' ? 'The microphone is busy or not working. Unplug it, plug it back in and try again.'
             : 'Could not use the microphone' + (e && e.message ? ': ' + e.message : '.');
-        });
+        }
       }
       // why this screen can't record: browsers only lend the microphone to https:// pages (or localhost)
       function noMic() {
