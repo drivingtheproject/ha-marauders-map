@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only used to switch the screen off (DevicePolicyManager.lockNow). Enable once with:
+     adb shell dpm set-active-admin com.professorhome.kiosk/.AdminReceiver -->
+<device-admin>
+    <uses-policies>
+        <force-lock />
+    </uses-policies>
+</device-admin>
