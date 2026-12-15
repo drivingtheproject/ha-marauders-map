@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1672 941" width="1672" height="941" preserveAspectRatio="none">
+<style>
+/* Bluey days on the Ground Floor: Gecky, a purple squishy sticky gecko, scurries along the terrace (seen from above) */
+.g{animation:g 60s linear infinite;opacity:0}
+@keyframes g{0%{transform:translate(720px,226px);opacity:0}2%{transform:translate(760px,226px);opacity:1}
+ 18%{transform:translate(1040px,222px)}30%{transform:translate(1040px,222px)}
+ 46%{transform:translate(1390px,228px);opacity:1}48%,100%{transform:translate(1420px,228px);opacity:0}}
+.leg{transform-box:fill-box;animation:leg .45s ease-in-out infinite alternate}
+.l1,.l4{transform-origin:100% 50%}.l2,.l3{transform-origin:0 50%}
+.l2,.l4{animation-delay:-.45s}
+@keyframes leg{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
+.tail{transform-box:fill-box;transform-origin:0 50%;animation:tail .9s ease-in-out infinite alternate}
+@keyframes tail{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+.squish{transform-box:fill-box;transform-origin:50% 50%;animation:sq .9s ease-in-out infinite alternate}
+@keyframes sq{to{transform:scale(1.06,.92)}}
+.blink{animation:bl 3.5s steps(1) infinite}@keyframes bl{0%,92%{opacity:0}93%,100%{opacity:1}}
+</style>
+<g class="g"><g transform="scale(.55)" stroke="#3d2466" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" fill="#9a6ad8">
+ <!-- faces right (direction of travel) -->
+ <path class="tail" d="M-20 0c-14 2-26 10-38 8s-18-8-10-12c8-2 10 4 18 2 10-2 18-6 30-6z"/>
+ <g class="leg l1"><path d="M8 -8l10 -14" fill="none"/><circle cx="19" cy="-23" r="4" fill="#c9a6f2"/></g>
+ <g class="leg l2"><path d="M8 8l10 14" fill="none"/><circle cx="19" cy="23" r="4" fill="#c9a6f2"/></g>
+ <g class="leg l3"><path d="M-12 -8l-10 -14" fill="none"/><circle cx="-23" cy="-23" r="4" fill="#c9a6f2"/></g>
+ <g class="leg l4"><path d="M-12 8l-10 14" fill="none"/><circle cx="-23" cy="23" r="4" fill="#c9a6f2"/></g>
+ <g class="squish">
+  <ellipse cx="-2" cy="0" rx="24" ry="12"/>
+  <circle cx="-8" cy="-3" r="2.2" fill="#c9a6f2" stroke="none"/><circle cx="2" cy="3" r="2.6" fill="#c9a6f2" stroke="none"/><circle cx="-14" cy="4" r="1.8" fill="#c9a6f2" stroke="none"/>
+  <ellipse cx="28" cy="0" rx="12" ry="11"/>
+  <circle cx="32" cy="-8" r="5.5" fill="#fff"/><circle cx="32" cy="8" r="5.5" fill="#fff"/>
+  <circle cx="34" cy="-8" r="2.6" fill="#2a1840" stroke="none"/><circle cx="34" cy="8" r="2.6" fill="#2a1840" stroke="none"/>
+  <g class="blink"><path d="M27 -8h10M27 8h10" stroke-width="2.4"/></g>
+  <path d="M38 -3q3 3 0 6" fill="none" stroke-width="1.8"/>
+ </g>
+</g></g>
+</svg>

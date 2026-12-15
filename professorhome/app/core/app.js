@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.29.0';
+  var VERSION = PH.VERSION = '3.30.1';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -243,7 +243,7 @@
     migrate: function (c) {
       App.addPages(c);
       if (!c || c.calV >= 1) return;
-      // 3.29.0: calendars open in Month view (the old starter page said Week)
+      // 3.30.1: calendars open in Month view (the old starter page said Week)
       (c.pages || []).forEach(function (p) { (p.modules || []).forEach(function (m) { if (m.type === 'calendar' && m.view === 'week') m.view = 'month'; }); });
       c.calV = 1;
     },
@@ -599,10 +599,14 @@
     },
     // which pages a person can see: page.who is roles and/or member ids; empty = everyone; parents see every page
     canSee: function (page, me) {
-      var who = page.who;
+      var who = page.who, mine = me && (App.store.config.menu || {})[me.id];
+      if (mine && page.id && mine.indexOf(page.id) < 0) return false;
       if (!who || !who.length) return true;
       if (!(App.store.config.members || []).length) return true;
       if (!me) return false;
+      // 🔑 → 🧭 Sidebar menu: a person's own list of pages (missing = every page they're allowed)
+      var mine = (App.store.config.menu || {})[me.id];
+      if (mine && page.id && mine.indexOf(page.id) < 0) return false;
       if (PH.data.canManage(me)) return true;
       return who.indexOf(me.role) >= 0 || who.indexOf(me.id) >= 0;
     },

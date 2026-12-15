@@ -350,7 +350,7 @@
       ['rewards', '🎁 Rewards'], ['rota', '🔄 Chore rota'], ['bag', '🎒 School bag'], ['lists', '🛒 Lists'], ['bins', '🗑 Bins'], ['alerts', '🚨 Alerts'], ['sound', '🔊 Sound'], ['night', '🌙 Night & bedtime'], ['phones', '📱 Phone pings'], ['photos', '🖼 Photos'], ['log', '📜 Log']
     ];
     tabs = tabs.concat([['me', '🔐 PIN & theme']]);
-    if (isAdmin) tabs = [['home', '🏡 Home'], ['connections', '🔌 Connections']].concat(tabs).concat([['pages', '🗂 Pages'], ['calendars', '📅 Calendars'], ['floors', '🏠 Floors'], ['spells', '🪄 Spells'], ['guests', '🛎 Guests'], ['backup', '💾 Backup'], ['settings', '⚙️ Settings']]);
+    if (isAdmin) tabs = [['home', '🏡 Home'], ['connections', '🔌 Connections']].concat(tabs).concat([['menu', '🧭 Sidebar menu'], ['pages', '🗂 Pages'], ['calendars', '📅 Calendars'], ['floors', '🏠 Floors'], ['spells', '🪄 Spells'], ['guests', '🛎 Guests'], ['backup', '💾 Backup'], ['settings', '⚙️ Settings']]);
     if (tab === 'hass') tab = 'connections';      // the old Home Assistant tab
     if (me.setup) tab = 'people';
     var root = el('div', 'ph-admin');
@@ -1122,6 +1122,72 @@
   };
 
   // ── pages and modules ────────────────────────────────────────────────────
+  // ── sidebar menu: which pages each person sees in the side drawer (config.menu {memberId: [pageIds]}) ──
+  A.tabs.menu = function (main, S) {
+    var ctx = S.ctx, cfg = ctx.store.config;
+    var pages = JSON.parse(JSON.stringify(cfg.pages || PH.defaultPages()));
+    pages.forEach(function (p) { if (!p.id) p.id = D.id(); });
+    var people = F.members(ctx), menu = JSON.parse(JSON.stringify(cfg.menu || {}));
+    main.appendChild(el('h2', null, '🧭 Sidebar menu'));
+    main.appendChild(el('p', 'ad-hint', 'Tick the pages each person sees in the side menu. Kids then only see what is meant for them. The 🔑 Grown-ups button always stays for parents.'));
+    if (!people.length) { main.appendChild(el('p', 'ad-hint', 'Add people first (👪 People).')); return; }
+    function whoAllows(p, m) {
+      if (!p.who || !p.who.length || D.canManage(m)) return true;
+      return p.who.indexOf(m.role) >= 0 || p.who.indexOf(m.id) >= 0;
+    }
+    function sees(p, m) { var l = menu[m.id]; return (!l || l.indexOf(p.id) >= 0) && whoAllows(p, m); }
+    function set(p, m, on) {
+      var l = menu[m.id] || pages.filter(function (q) { return sees(q, m); }).map(function (q) { return q.id; });
+      l = l.filter(function (id) { return id !== p.id; });
+      if (on) {
+        l.push(p.id);
+        if (!whoAllows(p, m)) { p.who = (p.who || []).concat([m.id]); }
+      }
+      menu[m.id] = l;
+    }
+    var table = el('table', 'ad-menu');
+    main.appendChild(el('div', 'ad-menuwrap')).appendChild(table);
+    function draw() {
+      table.textContent = '';
+      var head = el('tr');
+      head.appendChild(el('th', null, 'Page'));
+      people.forEach(function (m) {
+        var th = el('th');
+        th.appendChild(el('div', 'ad-menu-face', m.emoji || (m.name || '?').charAt(0)));
+        th.appendChild(el('div', 'ad-menu-name', (m.nick || m.name)));
+        th.appendChild(el('div', 'ad-menu-role', D.canManage(m) ? 'Parent' : 'Kid'));
+        var all = btn('All', 'ghost small', function () { delete menu[m.id]; pages.forEach(function (p) { if (!whoAllows(p, m)) p.who = (p.who || []).concat([m.id]); }); draw(); });
+        th.appendChild(all);
+        head.appendChild(th);
+      });
+      table.appendChild(head);
+      pages.forEach(function (p) {
+        var tr = el('tr');
+        tr.appendChild(el('td', 'ad-menu-page', (p.icon || '✦') + ' ' + (p.title || 'Page')));
+        people.forEach(function (m) {
+          var td = el('td'), c = el('input'); c.type = 'checkbox'; c.checked = sees(p, m);
+          c.setAttribute('aria-label', (p.title || 'Page') + ' for ' + m.name);
+          c.onchange = function () { set(p, m, c.checked); draw(); };
+          td.appendChild(c); tr.appendChild(td);
+        });
+        table.appendChild(tr);
+      });
+      var foot = el('tr');
+      foot.appendChild(el('td', 'ad-menu-page', 'Pages shown'));
+      people.forEach(function (m) {
+        var n = pages.filter(function (p) { return sees(p, m); }).length;
+        foot.appendChild(el('td', n ? 'ad-menu-n' : 'ad-menu-n none', n ? String(n) : '0 ⚠️'));
+      });
+      table.appendChild(foot);
+    }
+    draw();
+    main.appendChild(row(btn('Save menus', '', function () {
+      var empty = people.filter(function (m) { return !pages.some(function (p) { return sees(p, m); }); });
+      if (empty.length) return PH.toast(empty.map(function (m) { return m.name; }).join(', ') + ' would see no pages. Tick at least one.');
+      S.save('changed the sidebar menus', function (c) { c.pages = pages; c.menu = menu; });
+    })));
+  };
+
   A.tabs.pages = function (main, S) {
     var ctx = S.ctx;
     var pages = JSON.parse(JSON.stringify(ctx.store.config.pages || PH.defaultPages()));
@@ -1140,7 +1206,7 @@
         card.appendChild(row(icon, title, lay,
           btn('↑', 'ghost small', function () { if (pi) { pages.splice(pi - 1, 0, pages.splice(pi, 1)[0]); draw(); } }),
           btn('✕', 'ghost small danger', function () { pages.splice(pi, 1); draw(); })));
-        card.appendChild(field('Who can see it (nothing ticked = everyone; parents see every page)', A.whoPicks(ctx, p)));
+        card.appendChild(field('Who can see it (nothing ticked = everyone; parents see every page). Per person: 🧭 Sidebar menu', A.whoPicks(ctx, p)));
         var L = PH.layoutOf(p);
         card.appendChild(preview(L));
         (p.modules || []).forEach(function (m, mi) {

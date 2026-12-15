@@ -486,7 +486,7 @@
       var floors = cfg.floor ? allFloors.filter(function (f) { return f.id === cfg.floor; }) : allFloors;
       if (!floors.length) floors = allFloors;
       var movers = {}, extras = [], editing = false, draft = null, editBar = null, panelEl = null;
-      var dockPrefix = '', seq = 0, cur = null, R = {}, map, sky, stars, owl, watch = {}, doors = [], devices = [], furn = null;
+      var dockPrefix = '', seq = 0, cur = null, R = {}, map, sky, stars, owl, critter, watch = {}, doors = [], devices = [], furn = null;
       var intro = cfg.intro !== false && !reducedMotion();
       var inkT = [];
 
@@ -1425,6 +1425,7 @@
         buildShutters(floor, art);
         buildExtras(floor);
         owl = full(null, 'mmap-owl');
+        critter = full(null, 'mmap-critter');
         watch = { 'sun.sun': ['_sky'] }; dockPrefix = '';
         extras.forEach(function (o) { if (o.x.entity) (watch[o.x.entity] = watch[o.x.entity] || []).push('_x:' + o.x.id); });
         doors.concat(devices).concat(sunlit ? sunlit.wins : []).forEach(function (d) { if (d.id) (watch[d.id] = watch[d.id] || []).push('_things'); });
@@ -1652,6 +1653,8 @@
         var bl = blueyNow(), visitors = bl || (cur && cur.builtin === 'ground-floor');
         set(owl, n ? (bl ? 'bluey-shooting.svg' : visitors ? 'night-ground.svg' : 'owl.svg') : null);
         if (owl) owl.classList.toggle('visitors', !!visitors);
+        // Bluey Ground Floor terrace: Gecky the purple gecko by day, Mr Cottonsocks the naughty toy cat at night
+        set(critter, bl && cur && cur.builtin === 'ground-floor' ? (n ? 'bluey-cat.svg' : 'bluey-gecko.svg') : null);
         updateSun();
       }
       function on(id) { var s = ctx.state(id); return !!s && s.state === 'on'; }
