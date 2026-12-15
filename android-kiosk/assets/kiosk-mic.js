@@ -72,15 +72,34 @@
 
   // Voice notes play from the NAS (https, self-signed). The frame's media player can refuse that certificate even
   // though the page itself was allowed, so new Audio(url) first fetches the file and plays it from memory.
+  var waiting = {}, seq = 0;
+  window.__phFetched = function (id, err, type, b64) {
+    var w = waiting[id]; delete waiting[id];
+    if (!w) return;
+    if (err) { w.no(new Error(err)); return; }
+    var bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    w.ok(new Blob([bytes], { type: (type || '').split(';')[0] || 'audio/webm' }));
+  };
+  // the kiosk downloads it (accepts the NAS certificate); the page's own fetch as a fallback
+  function load(src) {
+    var url = new URL(src, location.href).href;
+    var viaKiosk = K.fetchNative ? new Promise(function (ok, no) {
+      var id = 'f' + (++seq);
+      waiting[id] = { ok: ok, no: no };
+      try { K.fetchNative(id, url); } catch (e) { delete waiting[id]; no(e); }
+    }) : Promise.reject(new Error('no bridge'));
+    return viaKiosk.catch(function () {
+      return fetch(url, { credentials: 'include' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); });
+    });
+  }
+
   var A = window.Audio;
   if (A && !A.__phKiosk) {
     var Wrapped = function (src) {
       var a = new A();
       if (!src) return a;
-      var ready = fetch(src, { credentials: 'include' }).then(function (r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.blob();
-      }).then(function (b) { a.src = URL.createObjectURL(b); }, function () { a.src = src; });
+      var ready = load(src).then(function (b) { a.src = URL.createObjectURL(b); }, function () { a.src = src; });
       var play = a.play.bind(a);
       a.play = function () { return ready.then(function () { return play(); }); };
       return a;

@@ -304,7 +304,7 @@ public class KioskBridge {
     public String getKioskVersion() { return BuildInfo.VERSION; }
 
     @JavascriptInterface
-    public int getFullyVersionCode() { return 10; }
+    public int getFullyVersionCode() { return 11; }
 
     @JavascriptInterface
     public String getWebviewVersion() {
@@ -413,6 +413,10 @@ public class KioskBridge {
 
     @JavascriptInterface
     public boolean nativeMicEnabled() { return Prefs.nativeMic(ctx) && Prefs.mic(ctx); }
+
+    /** Downloads url (start address's host only) outside the web engine; answers window.__phFetched(id, error, type, base64). */
+    @JavascriptInterface
+    public void fetchNative(String id, String url) { NativeFetch.start(act, id, url); }
 
     /** Name of the USB mic Android sees, or "" when there is none. */
     @JavascriptInterface

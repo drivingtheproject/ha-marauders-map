@@ -66,7 +66,6 @@ public class MainActivity extends Activity {
     private TextView errorView;
     private View blackout;
     KioskBridge bridge;
-    private RemoteServer remote;
 
     private String loadedUrl = "";
     private boolean mainFrameFailed;
@@ -164,7 +163,7 @@ public class MainActivity extends Activity {
         try { unregisterReceiver(systemEvents); } catch (Exception ignored) {}
         try { ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(netCallback); } catch (Exception ignored) {}
         releaseCpu();
-        if (remote != null) remote.shutdown();
+        RemoteServer.stopFor(this);
         bridge.shutdown();
         if (web != null) web.destroy();
         super.onDestroy();
@@ -567,8 +566,7 @@ public class MainActivity extends Activity {
 
     /** (Re)starts the HTTP command endpoint to match the settings. */
     private void startRemote() {
-        if (remote != null) { remote.shutdown(); remote = null; }
-        if (Prefs.remote(this)) { remote = new RemoteServer(this, Prefs.remotePort(this)); remote.start(); }
+        RemoteServer.ensure(this, Prefs.remote(this), Prefs.remotePort(this));
     }
 
     // ---------------------------------------------------------------- permissions

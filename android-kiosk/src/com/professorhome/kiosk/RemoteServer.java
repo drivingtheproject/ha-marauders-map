@@ -22,12 +22,26 @@ import java.net.Socket;
  * Switched off in the kiosk settings, or by leaving the PIN empty.
  */
 final class RemoteServer extends Thread {
-    private final MainActivity act;
+    /** One server per process: a second MainActivity (or a settings save) reuses it instead of fighting for the port. */
+    private static RemoteServer instance;
+
+    static synchronized void ensure(MainActivity act, boolean on, int port) {
+        if (instance != null && (!on || instance.port != port)) { instance.shutdown(); instance = null; }
+        if (!on) return;
+        if (instance == null) { instance = new RemoteServer(act, port); instance.start(); }
+        else instance.act = act;
+    }
+
+    static synchronized void stopFor(MainActivity act) {
+        if (instance != null && instance.act == act) { instance.shutdown(); instance = null; }
+    }
+
+    private volatile MainActivity act;
     private final int port;
     private volatile ServerSocket server;
     private volatile boolean running = true;
 
-    RemoteServer(MainActivity act, int port) {
+    private RemoteServer(MainActivity act, int port) {
         super("remote-server");
         this.act = act;
         this.port = port;
@@ -47,9 +61,14 @@ final class RemoteServer extends Thread {
                 server.setReuseAddress(true);
                 server.bind(new InetSocketAddress(port));
                 Log.i(MainActivity.TAG, "remote commands on port " + port);
-                while (running) {
-                    final Socket s = server.accept();
-                    new Thread(new Runnable() { @Override public void run() { handle(s); } }, "remote").start();
+                try {
+                    while (running) {
+                        final Socket s = server.accept();
+                        if (!running) { s.close(); break; }
+                        new Thread(new Runnable() { @Override public void run() { handle(s); } }, "remote").start();
+                    }
+                } finally {
+                    try { server.close(); } catch (Exception ignored) {}
                 }
             } catch (Exception e) {
                 if (!running) return;
