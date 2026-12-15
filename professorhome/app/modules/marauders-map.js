@@ -80,7 +80,7 @@
                 lampGlow: { 1: [[1250, 273, 158, 150]] }, lampIcons: { 1: 'floorlamp' },
                 trail: { kind: 'straight', at: [1110, 360], rotate: 90 }, readings: [940, 300] },
     wc:       { zones: [[265, 567, 138, 145]], label: [334, 700], lamps: [[345, 645]],
-                trail: { kind: 'turn', at: [372, 615], rotate: 0, width: 2.4 }, readings: [282, 585] },
+                trail: { kind: 'short', at: [316, 640], rotate: 0, width: 3.6 }, readings: [282, 585] },
     hallway:  { zones: [[415, 567, 507, 150]], label: [810, 700], lamps: [[470, 640], [655, 640]],
                 trail: { kind: 'long', at: [790, 625], rotate: 90 }, readings: [430, 690] },
     foyer:    { zones: [[265, 722, 303, 136]], label: [345, 742], lamps: [[530, 785]], lampGlow: { 0: [[548, 722, 274, 136]] },
