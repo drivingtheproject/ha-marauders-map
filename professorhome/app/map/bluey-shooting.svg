@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" width="1000" height="600" preserveAspectRatio="none">
+<defs><linearGradient id="t" x1="0" x2="1"><stop offset="0" stop-color="#fff6c8" stop-opacity="0"/><stop offset="1" stop-color="#fff6c8" stop-opacity=".95"/></linearGradient></defs>
+<style>
+/* Bluey nights: a few shooting stars streak across now and then (30 s loop) */
+.s{opacity:0;animation:30s linear infinite}
+.s1{animation-name:a}.s2{animation-name:b}.s3{animation-name:c}
+@keyframes a{0%{transform:translate(80px,40px);opacity:0}1%{opacity:1}5%{transform:translate(520px,250px);opacity:0}100%{transform:translate(520px,250px);opacity:0}}
+@keyframes b{0%,40%{transform:translate(620px,20px);opacity:0}41%{opacity:1}45%{transform:translate(960px,190px);opacity:0}100%{transform:translate(960px,190px);opacity:0}}
+@keyframes c{0%,72%{transform:translate(300px,120px);opacity:0}73%{opacity:1}77.5%{transform:translate(780px,360px);opacity:0}100%{transform:translate(780px,360px);opacity:0}}
+.h{animation:tw .3s ease-in-out infinite alternate}@keyframes tw{to{opacity:.55}}
+</style>
+<defs><g id="star"><g transform="rotate(26.6)"><path d="M-130 0L0 -2.6L0 2.6z" fill="url(#t)"/></g>
+ <path class="h" d="M0 -9l2.6 6.4 6.4 2.6-6.4 2.6-2.6 6.4-2.6-6.4-6.4-2.6 6.4-2.6z" fill="#fff9d6" stroke="#ffd34d" stroke-width="1"/></g></defs>
+<g class="s s1"><use href="#star"/></g><g class="s s2"><use href="#star"/></g><g class="s s3"><use href="#star"/></g>
+</svg>

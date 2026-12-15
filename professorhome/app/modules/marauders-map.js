@@ -138,8 +138,8 @@
   // appliances: drawn in the art already, they glow or spin while they are working; the robot has no drawing, so it gets one
   var GROUND_DEVICES = {
     tv:      { name: 'TV', kind: 'tv', box: [1378, 350, 32, 134] },
-    vacuum:  { name: 'Robot vacuum', kind: 'vacuum', dock: [1385, 530],
-               path: [[1385, 530], [1370, 425], [980, 425], [900, 535], [640, 535], [620, 300], [940, 300], [1340, 300], [1370, 425], [1385, 530]] },
+    vacuum:  { name: 'Robot vacuum', kind: 'vacuum', dock: [1377, 505], station: [1377, 540, 54, 30, 'up'],
+               path: [[1377, 505], [1355, 425], [980, 425], [900, 535], [640, 535], [620, 300], [940, 300], [1340, 300], [1355, 425], [1377, 505]] },
     heating: { name: 'Heating', kind: 'heater', box: [1302, 690, 96, 172] },
     washer:  { name: 'Washer', kind: 'washer', box: [1050, 798, 48, 62], drum: [1074, 832] },
     dryer:   { name: 'Dryer', kind: 'dryer', box: [1100, 798, 50, 62], drum: [1125, 832] }
@@ -171,7 +171,9 @@
       paper: 'ground-paper.jpg', ink: 'ground-ink.webp', sky: 'ground-sky-',
       bluey: { view: [205, 120, 1470, 922], base: 'bluey-ground.jpg', night: 'bluey-ground-night.jpg', paper: 'bluey-ground-paper.jpg', ink: 'bluey-ground-ink.webp' },
       sunPath: { x0: 300, x1: 1340, y: 224, lift: 26, aim: [836, 900] }, geometry: GROUND_GEOMETRY, rooms: GROUND_ROOMS, names: GROUND_NAMES,
-      doors: GROUND_DOORS, doorSensors: GROUND_DOOR_SENSORS, windows: GROUND_WINDOWS, shutters: GROUND_SHUTTERS, inside: [266, 273, 1140, 587], power: GROUND_POWER, devices: GROUND_DEVICES, deviceEntities: GROUND_DEVICE_ENTITIES }
+      doors: GROUND_DOORS, doorSensors: GROUND_DOOR_SENSORS, windows: GROUND_WINDOWS, shutters: GROUND_SHUTTERS, inside: [266, 273, 1140, 587], power: GROUND_POWER,
+      // furniture the robot vacuum drives UNDER (island + stools, dining table + chairs, L-sofa); art px [x, y, w, h], same in both themes
+      furniture: [[429, 317, 72, 149], [699, 319, 160, 204], [1051, 435, 64, 62], [1051, 492, 298, 58]], devices: GROUND_DEVICES, deviceEntities: GROUND_DEVICE_ENTITIES }
   };
   PH.MAP_ART = ART;
   PH.MAP_GROUND = { rooms: GROUND_ROOMS, doors: GROUND_DOOR_SENSORS, devices: GROUND_DEVICE_ENTITIES, shutters: GROUND_SHUTTERS,
@@ -241,6 +243,78 @@
       if (!q || q.x == null) throw new Error('no position in the answer');
       return { x: +q.x, y: +q.y };
     });
+  };
+  // ── Roborock: the robot and its dock station, from the entities the Roborock integration makes ──
+  // They share the robot's name: vacuum.roborock_s8 → sensor.roborock_s8_status, binary_sensor.roborock_s8_dirty_water_box …
+  // Any of them can be picked by hand in 🔑 → Floors (floor.dock { key: entity }).
+  var DOCK_PARTS = [
+    ['status', 'sensor', ['status'], 'Status'],
+    ['battery', 'sensor', ['battery'], 'Battery'],
+    ['progress', 'sensor', ['cleaning_progress'], 'Cleaning progress'],
+    ['area', 'sensor', ['cleaning_area'], 'Cleaned area'],
+    ['time', 'sensor', ['cleaning_time'], 'Cleaning time'],
+    ['clean', 'binary_sensor', ['clean_water_box', 'clean_water_tank', 'clean_water'], 'Clean water tank'],
+    ['dirty', 'binary_sensor', ['dirty_water_box', 'dirty_water_tank', 'dirty_water'], 'Dirty water tank'],
+    ['shortage', 'binary_sensor', ['water_shortage'], 'Water shortage'],
+    ['fluid', 'binary_sensor', ['cleaning_fluid'], 'Cleaning fluid'],
+    ['mop', 'binary_sensor', ['mop_attached'], 'Mop attached'],
+    ['waterbox', 'binary_sensor', ['water_box_attached'], 'Water box attached'],
+    ['drying', 'binary_sensor', ['mop_drying_status', 'mop_drying'], 'Mop drying'],
+    ['dryLeft', 'sensor', ['mop_drying_remaining_time'], 'Drying time left'],
+    ['charging', 'binary_sensor', ['charging'], 'Charging'],
+    ['dockError', 'sensor', ['dock_error'], 'Dock error'],
+    ['vacError', 'sensor', ['vacuum_error'], 'Robot error'],
+    ['mainBrush', 'sensor', ['main_brush_time_left'], 'Main brush'],
+    ['sideBrush', 'sensor', ['side_brush_time_left'], 'Side brush'],
+    ['filter', 'sensor', ['filter_time_left'], 'Filter'],
+    ['sensors', 'sensor', ['sensor_time_left'], 'Sensors'],
+    ['dockBrush', 'sensor', ['maintenance_brush_time_left'], 'Dock brush'],
+    ['strainer', 'sensor', ['strainer_time_left'], 'Dock strainer'],
+    ['resolve', 'button', ['resolve_dock_error'], 'Resolve dock error']
+  ];
+  PH.DOCK_PARTS = DOCK_PARTS;
+  PH.roborock = {
+    // the entity for each part: the family's pick, else the one named like the robot
+    parts: function (ctx, vac, over) {
+      var out = {}, base = String(vac || '').split('.')[1] || '', states = ctx.states || {};
+      DOCK_PARTS.forEach(function (p) {
+        if (over && over[p[0]]) { out[p[0]] = over[p[0]]; return; }
+        if (!base) return;
+        for (var i = 0; i < p[2].length; i++) {
+          var id = p[1] + '.' + base + '_' + p[2][i];
+          if (states[id]) { out[p[0]] = id; return; }
+        }
+      });
+      return out;
+    },
+    // what the robot and the dock are up to, in words and flags for the drawing
+    info: function (ctx, vac, parts) {
+      var st = ctx.state(vac), a = (st && st.attributes) || {};
+      var g = function (k) { var s = parts[k] && ctx.state(parts[k]); return U.missing(s) ? null : s; };
+      var val = function (k) { var s = g(k); return s ? s.state : null; };
+      var on = function (k) { var s = g(k); return s ? s.state === 'on' : null; };
+      var okText = function (v) { return v == null || /^(ok|none|no_error|0|false|off)$/i.test(String(v)); };
+      var status = val('status') || a.status || (st && st.state) || 'unknown';
+      var bat = g('battery') ? parseFloat(val('battery')) : a.battery_level != null ? +a.battery_level : null;
+      var i = {
+        state: st ? st.state : 'unavailable', status: String(status).replace(/_/g, ' '),
+        battery: isFinite(bat) ? Math.round(bat) : null, progress: g('progress') ? parseFloat(val('progress')) : null,
+        area: g('area') ? val('area') + ' ' + (g('area').attributes.unit_of_measurement || 'm²') : null,
+        time: g('time') ? val('time') + ' ' + (g('time').attributes.unit_of_measurement || 'min') : null,
+        // the dock's tank sensors are "problem" sensors: on = it needs you (clean tank empty, dirty tank full)
+        cleanLow: on('clean') || on('shortage'), dirtyFull: on('dirty'), fluidLow: on('fluid'),
+        hasClean: !!parts.clean || !!parts.shortage, hasDirty: !!parts.dirty,
+        drying: on('drying'), dryLeft: g('dryLeft') ? val('dryLeft') + ' ' + (g('dryLeft').attributes.unit_of_measurement || 'min') : null,
+        mop: on('mop'), waterbox: on('waterbox'), charging: on('charging'),
+        dockError: okText(val('dockError')) ? null : String(val('dockError')).replace(/_/g, ' '),
+        vacError: okText(val('vacError')) ? (st && st.state === 'error' ? (a.error || 'error') : null) : String(val('vacError')).replace(/_/g, ' ')
+      };
+      i.docked = /docked|charging|idle/.test(i.state) && !/return/.test(String(status));
+      i.returning = i.state === 'returning' || /return|docking/.test(String(status));
+      i.cleaning = i.state === 'cleaning' || /clean|mopping|vacuuming/.test(String(status)) && !i.returning && !/^(charging|idle)/.test(String(status));
+      i.attention = !!(i.cleanLow || i.dirtyFull || i.fluidLow || i.dockError || i.vacError);
+      return i;
+    }
   };
   PH.seedFloors = function () { return [PH.builtinFloor(null, 'ground-floor'), PH.builtinFloor()]; };
 
@@ -315,7 +389,7 @@
   PH.mapIconFile = function (kind, shape, st) {
     if (kind === 'light') return (shape === 'candle' ? 'candle-' : shape === 'bulb' ? 'bulb-' : 'light-' + shape + '-') + (st || 'on') + '.svg';
     if (kind === 'smoke') return (shape === 'detector' ? 'smoke-det-' : 'smoke-') + (st || 'ok') + '.svg';
-    if (kind === 'vacuum') return shape === 'dshape' ? 'vacuum-d.svg' : 'vacuum.svg';
+    if (kind === 'vacuum') return (shape === 'dshape' ? 'vacuum-d' : 'vacuum') + (blueyNow() ? '-bluey' : '') + '.svg';
     if (kind === 'motion') return shape === 'none' ? null : (shape === 'paws' ? 'bluey-trail-' : 'trail-') + 'straight-walk.svg';
     return null;
   };
@@ -412,7 +486,7 @@
       var floors = cfg.floor ? allFloors.filter(function (f) { return f.id === cfg.floor; }) : allFloors;
       if (!floors.length) floors = allFloors;
       var movers = {}, extras = [], editing = false, draft = null, editBar = null, panelEl = null;
-      var seq = 0, cur = null, R = {}, map, sky, stars, owl, watch = {}, doors = [], devices = [];
+      var dockPrefix = '', seq = 0, cur = null, R = {}, map, sky, stars, owl, watch = {}, doors = [], devices = [], furn = null;
       var intro = cfg.intro !== false && !reducedMotion();
       var inkT = [];
 
@@ -438,6 +512,26 @@
         if (src) i.src = A(src); else i.style.display = 'none';
         map.appendChild(i);
         return i;
+      }
+      // copies of the map's furniture, drawn on top of the robot vacuum so it slides under tables and sofas
+      function furnitureLayer(art) {
+        var box = U.el('div', 'mmap-furn');
+        art.furniture.forEach(function (r) {
+          var piece = U.el('div', 'mmap-furn-piece');
+          piece.style.left = r[0] / art.w * 100 + '%'; piece.style.top = r[1] / art.h * 100 + '%';
+          piece.style.width = r[2] / art.w * 100 + '%'; piece.style.height = r[3] / art.h * 100 + '%';
+          [[art.base, 'f-base'], [art.night, 'f-night']].forEach(function (s) {
+            if (!s[0]) return;
+            var i = U.el('img', s[1]);
+            i.alt = ''; i.draggable = false; i.src = A(s[0]);
+            i.style.width = art.w / r[2] * 100 + '%'; i.style.height = art.h / r[3] * 100 + '%';
+            i.style.left = -r[0] / r[2] * 100 + '%'; i.style.top = -r[1] / r[3] * 100 + '%';
+            piece.appendChild(i);
+          });
+          box.appendChild(piece);
+        });
+        map.appendChild(box);
+        return box;
       }
       function set(i, src) {
         if (!i || i._src === src) return;
@@ -507,6 +601,26 @@
         });
         map.appendChild(svg);
       }
+      // the dock station, seen from above: the ramp and mop tray in front, the clean and dirty water tanks at the back (against the wall)
+      function stationSvg(facing) {
+        // drawn with its back to the right; 'up' turns it so the back (the tanks) is against a wall below it
+        var up = facing === 'up';
+        return '<svg viewBox="' + (up ? '0 0 64 40' : '0 0 40 64') + '" class="dk-svg" aria-hidden="true">' + (up ? '<g transform="translate(64 0) rotate(90)">' : '<g>') +
+          '<rect class="dk-body" x="3" y="2" width="35" height="60" rx="7"/>' +
+          '<rect class="dk-ramp" x="5" y="10" width="13" height="44" rx="4"/>' +
+          '<path class="dk-ridge" d="M7 18h9M7 24h9M7 30h9M7 36h9M7 42h9M7 48h9"/>' +
+          '<g class="dk-tank clean"><rect class="dk-tbox" x="20" y="5" width="15" height="25" rx="3.5"/>' +
+          '<clipPath id="dkc' + seq + '"><rect x="21.5" y="6.5" width="12" height="22" rx="2.5"/></clipPath>' +
+          '<rect class="dk-water" clip-path="url(#dkc' + seq + ')" x="21" y="6" width="13" height="23"/>' +
+          '<path class="dk-drop" d="M27.5 12.5c2.4 3 3.4 4.6 3.4 6.2a3.4 3.4 0 0 1-6.8 0c0-1.6 1-3.2 3.4-6.2z"/></g>' +
+          '<g class="dk-tank dirty"><rect class="dk-tbox" x="20" y="34" width="15" height="25" rx="3.5"/>' +
+          '<clipPath id="dkd' + seq + '"><rect x="21.5" y="35.5" width="12" height="22" rx="2.5"/></clipPath>' +
+          '<rect class="dk-water" clip-path="url(#dkd' + (seq++) + ')" x="21" y="35" width="13" height="23"/>' +
+          '<path class="dk-swirl" d="M24 46c2-3 5-3 7 0M24 50c2-3 5-3 7 0"/></g>' +
+          '<circle class="dk-led" cx="11.5" cy="6.5" r="2.2"/>' +
+          '<path class="dk-dry" d="M8 20q2 -3 4 0t4 0M8 31q2 -3 4 0t4 0M8 42q2 -3 4 0t4 0"/>' +
+          '</g></svg>';
+      }
       function buildDevices(floor, art) {
         devices = [];
         if (!art || !art.devices) return;
@@ -516,7 +630,22 @@
           if (!id && !o.power) return;
           var X = function (x) { return x / art.w * 100; }, Y = function (y) { return y / art.h * 100; };
           if (d.kind === 'vacuum') {
-            o.el = img(PH.mapIconFile('vacuum', PH.mapIconShape('vacuum', (floor.icons || {})[k])), X(d.dock[0]), Y(d.dock[1]), 2.3, 'mmap-tap mmap-vacuum');
+            if (d.station) {
+              var sb = d.station;
+              o.station = U.el('div', 'mmap-dock mmap-tap');
+              o.station.innerHTML = stationSvg(sb[4]);
+              o.station.style.left = X(sb[0]) + '%'; o.station.style.top = Y(sb[1]) + '%';
+              o.station.style.width = X(sb[2]) + '%'; o.station.style.height = Y(sb[3]) + '%';
+              o.chip = U.el('div', 'mmap-dockchip');
+              if (sb[4] === 'up') { o.chip.style.left = X(d.dock[0]) + '%'; o.chip.style.top = Y(d.dock[1] - 22) + '%'; o.chip.classList.add('above'); }
+              else { o.chip.style.left = X(sb[0] - sb[2] * 0.6) + '%'; o.chip.style.top = Y(sb[1] + sb[3] / 2 + 4) + '%'; }
+              map.appendChild(o.station); map.appendChild(o.chip);
+              o.station.addEventListener('click', function () { vacuumPanel(o, floor); });
+              o.chip.addEventListener('click', function () { vacuumPanel(o, floor); });
+            }
+            o.el = img(PH.mapIconFile('vacuum', PH.mapIconShape('vacuum', (floor.icons || {})[k])), X(d.dock[0]), Y(d.dock[1]), 2.1, 'mmap-tap mmap-vacuum');
+            if (furn) { map.insertBefore(o.el, furn); o.el.classList.add('under'); }   // the furniture layer sits above the robot
+            o.floor = floor;
             o.path = d.path.map(function (p) { return { left: X(p[0]) + '%', top: Y(p[1]) + '%' }; });
             o.live = vacuumLive(floor, art, o);
           } else {
@@ -537,6 +666,7 @@
           o.el.classList.add('mmap-tap');
           o.el.addEventListener('click', function () {
             if (o.power) { switchPower(o); return; }
+            if (d.kind === 'vacuum' && id) { vacuumPanel(o, floor); return; }
             if (d.kind === 'tv' && /^(media_player|switch|light|input_boolean|remote)\./.test(id || '')) { switchTv(o); return; }
             tellState(d.name, id, function (st) {
               var s = String(st.state).replace(/_/g, ' '), a = st.attributes || {};
@@ -755,6 +885,93 @@
       }
       ctx.every(function () { if (map) vacuumTick(); }, 1000);
 
+      // ── the dock and the robot's state on the map ──
+      function paintDock(o, miss) {
+        var parts = PH.roborock.parts(ctx, o.id, o.floor && o.floor.dock), i = PH.roborock.info(ctx, o.id, parts);
+        o.info = i;
+        o.el.classList.toggle('returning', !miss && i.returning);
+        o.el.classList.toggle('lowbat', i.battery != null && i.battery < 20);
+        if (!o.station) return;
+        var c = o.station.classList;
+        c.toggle('unknown', miss);
+        c.toggle('clean-low', !!i.cleanLow); c.toggle('dirty-full', !!i.dirtyFull);
+        c.toggle('no-clean', !i.hasClean); c.toggle('no-dirty', !i.hasDirty);
+        c.toggle('drying', !!i.drying); c.toggle('error', !!i.dockError);
+        c.toggle('charging', !miss && (i.charging || (i.docked && i.battery != null && i.battery < 100)));
+        c.toggle('busy', !miss && i.cleaning);
+        var bits = [];
+        if (i.dockError || i.vacError) bits.push('⚠️');
+        if (i.cleanLow) bits.push('💧');
+        if (i.dirtyFull) bits.push('🪣');
+        if (i.fluidLow) bits.push('🧴');
+        if (i.drying) bits.push('〰️');
+        if (i.battery != null && !miss && !(i.docked && i.battery >= 100 && !bits.length)) bits.push((i.charging || (i.docked && i.battery < 100) ? '⚡' : '🔋') + i.battery + '%');
+        if (i.cleaning && i.progress != null && isFinite(i.progress)) bits.push(Math.round(i.progress) + '%✓');
+        o.chip.textContent = bits.join(' ');
+        o.chip.classList.toggle('alert', i.attention);
+        o.chip.style.display = bits.length ? '' : 'none';
+      }
+      // a tap on the robot or its dock: everything about it, and the buttons
+      function vacuumPanel(o, floor) {
+        var st = ctx.state(o.id);
+        if (U.missing(st)) { ctx.toast('Robot vacuum: ' + o.id + ' is not in Home Assistant yet'); return; }
+        var parts = PH.roborock.parts(ctx, o.id, floor && floor.dock), i = PH.roborock.info(ctx, o.id, parts);
+        var box = U.el('div', 'vp-box');
+        var head = U.el('div', 'vp-head');
+        head.appendChild(U.el('div', 'vp-status', (i.vacError ? '⚠️ ' : i.cleaning ? '🧹 ' : i.returning ? '🏠 ' : i.docked ? '🔌 ' : '🤖 ') + i.status.charAt(0).toUpperCase() + i.status.slice(1)));
+        if (i.battery != null) {
+          var bat = U.el('div', 'vp-bat' + (i.battery < 20 ? ' low' : '')), fill = U.el('i'); fill.style.width = i.battery + '%';
+          bat.appendChild(fill); bat.appendChild(U.el('span', null, (i.charging ? '⚡ ' : '') + i.battery + '%'));
+          head.appendChild(bat);
+        }
+        box.appendChild(head);
+        function line(icon, label, value, bad) {
+          var r = U.el('div', 'vp-line' + (bad ? ' bad' : ''));
+          r.appendChild(U.el('span', 'vp-ic', icon)); r.appendChild(U.el('span', 'vp-lab', label)); r.appendChild(U.el('b', null, value));
+          box.appendChild(r);
+        }
+        if (i.vacError) line('⚠️', 'Robot', i.vacError, true);
+        if (i.cleaning) {
+          if (i.progress != null && isFinite(i.progress)) line('📈', 'Progress', Math.round(i.progress) + '%');
+          if (i.area) line('📐', 'Cleaned', i.area);
+          if (i.time) line('⏱', 'Time', i.time);
+        }
+        box.appendChild(U.el('h3', 'vp-sub', '🏠 Dock station'));
+        if (i.dockError) line('⚠️', 'Dock', i.dockError, true);
+        if (i.hasClean) line('💧', 'Clean water tank', i.cleanLow ? 'Empty: fill it up' : 'OK', i.cleanLow);
+        if (i.hasDirty) line('🪣', 'Dirty water tank', i.dirtyFull ? 'Full: empty it' : 'OK', i.dirtyFull);
+        if (parts.fluid) line('🧴', 'Cleaning fluid', i.fluidLow ? 'Running out' : 'OK', i.fluidLow);
+        if (parts.drying) line('〰️', 'Mop drying', i.drying ? 'Drying' + (i.dryLeft ? ' · ' + i.dryLeft + ' left' : '') : 'Off');
+        if (parts.mop) line('🧽', 'Mop', i.mop ? 'Attached' : 'Not attached');
+        if (!i.hasClean && !i.hasDirty && !parts.dockError) box.appendChild(U.el('p', 'ph-muted', 'No dock sensors found for ' + o.id + '. Pick them in 🔑 → Floors → 🏠 Dock station.'));
+        // brushes and filters: hours left, the ones running out first
+        var care = [['mainBrush', 'Main brush'], ['sideBrush', 'Side brush'], ['filter', 'Filter'], ['sensors', 'Sensors'], ['dockBrush', 'Dock brush'], ['strainer', 'Dock strainer']]
+          .filter(function (c) { return parts[c[0]] && !U.missing(ctx.state(parts[c[0]])); })
+          .map(function (c) { var s = ctx.state(parts[c[0]]); return [c[1], parseFloat(s.state), s.attributes.unit_of_measurement || 'h']; });
+        if (care.length) {
+          box.appendChild(U.el('h3', 'vp-sub', '🧰 Care'));
+          var cw = U.el('div', 'vp-care');
+          care.sort(function (a, b) { return a[1] - b[1]; }).forEach(function (c) {
+            var hrs = c[2] === 's' ? c[1] / 3600 : c[2] === 'min' ? c[1] / 60 : c[1];
+            cw.appendChild(U.el('span', 'vp-chip' + (hrs < 10 ? ' bad' : ''), c[0] + ' ' + Math.round(hrs) + ' h'));
+          });
+          box.appendChild(cw);
+        }
+        var btns = [];
+        if (i.cleaning) btns.push({ label: '⏸ Pause', value: 'pause' }); else btns.push({ label: '▶️ Clean', value: 'start' });
+        if (!i.docked) btns.push({ label: '🏠 Go home', value: 'return_to_base', cls: 'ghost' });
+        btns.push({ label: '🔔 Find it', value: 'locate', cls: 'ghost' });
+        if (i.dockError && parts.resolve) btns.push({ label: '🔧 Resolve dock error', value: 'resolve', cls: 'ghost' });
+        ctx.ask(o.d.name, box, btns).then(function (v) {
+          if (!v) return;
+          var done = v === 'resolve' ? ctx.call('button', 'press', {}, { entity_id: parts.resolve }) : ctx.call('vacuum', v, {}, { entity_id: o.id });
+          done.then(function () {
+            var me = ctx.me, what = { start: 'started the robot vacuum', pause: 'paused the robot vacuum', return_to_base: 'sent the robot vacuum home', locate: 'looked for the robot vacuum', resolve: 'cleared the dock error' }[v];
+            ctx.store.edit('activity', function () {}, { who: me ? me.name : 'Someone', what: what });
+          }, function () {});
+        });
+      }
+
       // washer and dryer: a tap asks, then turns the power switch on or off
       function switchPower(o) {
         var st = ctx.state(o.power);
@@ -799,6 +1016,7 @@
           o.el.title = o.d.name + (miss ? ' (' + o.id + ')' : ': ' + st.state);
           if (o.drum) o.drum.classList.toggle('on', on);
           if (o.d.kind === 'vacuum') {
+            paintDock(o, miss);
             o.el.classList.toggle('error', !miss && st.state === 'error');
             if (on && !o.anim && o.el.animate && !(o.live && (o.live.on || Date.now() - o.live.failed > 60000))) {
               o.anim = o.el.animate(o.path, { duration: 46000, iterations: Infinity, easing: 'linear' });
@@ -872,7 +1090,7 @@
             e.style.transform = 'translate(-50%,-50%) rotate(' + (+x.rotate || 0) + 'deg)';
           } else if (x.kind === 'smoke') {
             o.shape = PH.mapIconShape('smoke', x.icon);
-            e = img(PH.mapIconFile('smoke', o.shape, 'unknown'), p[0], p[1], 3.0, 'mmap-tap');
+            e = img(PH.mapIconFile('smoke', o.shape, 'unknown'), p[0], p[1], 2.3, 'mmap-tap');
           } else e = chip(p[0], p[1], K.icon, 'x-' + x.kind);
           o.el = e;
           mover('x:' + x.id, p, [[e, 0, 0]], { extra: x, name: x.name || K.label });
@@ -1119,6 +1337,7 @@
         var baseImg = full(art ? art.base : floor.image, 'mmap-base');
         if (!art && !floor.width) baseImg.onload = function () { ratio = baseImg.naturalWidth / baseImg.naturalHeight; fit(); };
         if (art || floor.night) full(art ? art.night : floor.night, 'mmap-night');
+        furn = art && art.furniture ? furnitureLayer(art) : null;
         sky = art && art.sky ? full(null, 'mmap-sky') : null;
         stars = STARS.map(function (p) { return img(null, p[0], p[1], 1.5); });
         R = layout(floor);
@@ -1187,7 +1406,7 @@
           });
           if (r.cfg.smoke && r.g.smoke) {
             var sp = pos('smoke:' + k, r.g.smoke);
-            r.smoke = img('smoke-unknown.svg', sp[0], sp[1], 3.0);
+            r.smoke = img('smoke-unknown.svg', sp[0], sp[1], 2.3);
             mover('smoke:' + k, sp, [[r.smoke, 0, 0]], { room: k, what: 'smoke', name: (r.name || k) + ' smoke alarm' });
             r.smokeShape = PH.mapIconShape('smoke', (r.cfg.icons || {}).smoke);
           }
@@ -1206,12 +1425,18 @@
         buildShutters(floor, art);
         buildExtras(floor);
         owl = full(null, 'mmap-owl');
-        watch = { 'sun.sun': ['_sky'] };
+        watch = { 'sun.sun': ['_sky'] }; dockPrefix = '';
         extras.forEach(function (o) { if (o.x.entity) (watch[o.x.entity] = watch[o.x.entity] || []).push('_x:' + o.x.id); });
         doors.concat(devices).concat(sunlit ? sunlit.wins : []).forEach(function (d) { if (d.id) (watch[d.id] = watch[d.id] || []).push('_things'); });
         devices.forEach(function (d) {
           if (d.power) (watch[d.power] = watch[d.power] || []).push('_things');
           if (d.live && d.live.src !== d.id) (watch[d.live.src] = watch[d.live.src] || []).push('_things');
+          // the dock's sensors (picked by hand, or named like the robot: matched as they change)
+          if (d.d.kind === 'vacuum' && d.id) {
+            var dp = (d.floor && d.floor.dock) || {};
+            Object.keys(dp).forEach(function (k) { if (dp[k]) (watch[dp[k]] = watch[dp[k]] || []).push('_things'); });
+            dockPrefix = '.' + (d.id.split('.')[1] || '\u0000') + '_';
+          }
         });
         keys.forEach(function (k) {
           var c = R[k].cfg;
@@ -1422,7 +1647,11 @@
         var b = skyBucket();
         if (sky) { var ca = artOf(cur); set(sky, b ? ca.sky + b + '.svg' : null); }
         stars.forEach(function (s, i) { set(s, n ? 'star' + (i % 3 + 1) + '.svg?' + i : null); });
-        set(owl, n ? 'owl.svg' : null);
+        // Ground Floor nights: a bat crosses, and later a cat strolls along the terrace (same loop)
+        // Bluey nights (any floor): shooting stars instead
+        var bl = blueyNow(), visitors = bl || (cur && cur.builtin === 'ground-floor');
+        set(owl, n ? (bl ? 'bluey-shooting.svg' : visitors ? 'night-ground.svg' : 'owl.svg') : null);
+        if (owl) owl.classList.toggle('visitors', !!visitors);
         updateSun();
       }
       function on(id) { var s = ctx.state(id); return !!s && s.state === 'on'; }
@@ -1531,6 +1760,7 @@
           var todo = {}, other = false;
           changed.forEach(function (id) {
             (watch[id] || []).forEach(function (k) { todo[k] = 1; });
+            if (dockPrefix && id.indexOf(dockPrefix) > 0) todo._things = 1;
             if (!watch[id] && /^binary_sensor\./.test(id)) other = true;
           });
           Object.keys(todo).forEach(function (k) {

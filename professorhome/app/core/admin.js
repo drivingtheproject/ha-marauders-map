@@ -1305,7 +1305,33 @@
         main.appendChild(vd);
         collectors.push(function () { f.icons.vacuum = vIcon.value; });
       }
-      if (art.devices && art.devices.vacuum) vacuumCalibration(f, art);
+      if (art.devices && art.devices.vacuum) { vacuumCalibration(f, art); dockParts(f, art); }
+    }
+
+    // the dock station's sensors: found by the robot's name, or picked here
+    function dockParts(f, art) {
+      var vac = (f.devices && f.devices.vacuum) || (art.deviceEntities || {}).vacuum;
+      var found = PH.roborock ? PH.roborock.parts(ctx, vac, null) : {};
+      var d = el('details', 'ad-details');
+      d.appendChild(el('summary', null, '🏠 Dock station and robot sensors'));
+      d.appendChild(el('p', 'ad-hint', 'The map draws the dock next to the robot, with its clean and dirty water tanks, mop drying and errors, and a tap shows everything. ' +
+        'With the Roborock integration the sensors are found by the robot’s name (' + (vac || 'no robot picked') + '); pick one here only if it isn’t found.'));
+      var picks = {}, list = el('div', 'ad-dockgrid');
+      (PH.DOCK_PARTS || []).forEach(function (p) {
+        var s = entitySelect(ctx, [p[1]], (f.dock || {})[p[0]] || '');
+        if (s.placeholder !== undefined) s.placeholder = found[p[0]] ? 'Found: ' + found[p[0]] : 'Not found';
+        var inp = s.querySelector ? (s.querySelector('input') || s) : s;
+        if (inp && 'placeholder' in inp) inp.placeholder = found[p[0]] ? 'Found: ' + found[p[0]] : 'Not found';
+        picks[p[0]] = s;
+        list.appendChild(field(p[3], s));
+      });
+      d.appendChild(list);
+      main.appendChild(d);
+      collectors.push(function () {
+        var o = {};
+        Object.keys(picks).forEach(function (k) { var v = (picks[k].value || '').trim(); if (v) o[k] = v; });
+        f.dock = Object.keys(o).length ? o : undefined;
+      });
     }
 
     // the robot's live position: its own x/y (from Home Assistant) matched to spots on the floor picture

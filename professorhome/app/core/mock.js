@@ -55,7 +55,21 @@
         put(S(G.doors.kitchen_door, 'off', { device_class: 'door', friendly_name: 'Kitchen door' }));
         put(S(G.doors.slide_door, 'on', { device_class: 'door', friendly_name: 'Terrace door' }));
         put(S(G.devices.tv, 'playing', { friendly_name: 'TV' }));
-        put(S(G.devices.vacuum, 'docked', { friendly_name: 'Robot vacuum' }));
+        put(S(G.devices.vacuum, 'docked', { friendly_name: 'Robot vacuum', battery_level: 100 }));
+        // the Roborock integration's sensors for the robot and its dock (named like the robot)
+        var vb = G.devices.vacuum.split('.')[1];
+        [['sensor', 'status', 'charging'], ['sensor', 'battery', '100', { unit_of_measurement: '%', device_class: 'battery' }],
+          ['sensor', 'cleaning_progress', '0', { unit_of_measurement: '%' }], ['sensor', 'cleaning_area', '0', { unit_of_measurement: 'm²' }],
+          ['sensor', 'cleaning_time', '0', { unit_of_measurement: 'min' }],
+          ['binary_sensor', 'clean_water_box', 'off', { device_class: 'problem' }], ['binary_sensor', 'dirty_water_box', 'off', { device_class: 'problem' }],
+          ['binary_sensor', 'water_shortage', 'off', { device_class: 'problem' }], ['binary_sensor', 'mop_attached', 'on', { device_class: 'connectivity' }],
+          ['binary_sensor', 'mop_drying_status', 'off', { device_class: 'running' }], ['sensor', 'mop_drying_remaining_time', '0', { unit_of_measurement: 'min' }],
+          ['binary_sensor', 'charging', 'off', { device_class: 'battery_charging' }],
+          ['sensor', 'dock_error', 'ok'], ['sensor', 'vacuum_error', 'none'],
+          ['sensor', 'main_brush_time_left', '212', { unit_of_measurement: 'h' }], ['sensor', 'side_brush_time_left', '96', { unit_of_measurement: 'h' }],
+          ['sensor', 'filter_time_left', '8', { unit_of_measurement: 'h' }], ['sensor', 'sensor_time_left', '22', { unit_of_measurement: 'h' }],
+          ['button', 'resolve_dock_error', 'unknown']
+        ].forEach(function (e) { put(S(e[0] + '.' + vb + '_' + e[1], e[2], Object.assign({ friendly_name: 'Robot ' + e[1].replace(/_/g, ' ') }, e[3] || {}))); });
         put(S(G.devices.heating, 'heat', { friendly_name: 'Heating', hvac_action: 'heating', current_temperature: 19.5, temperature: 21 }));
         put(S(G.devices.washer, 'on', { friendly_name: 'Washer' }));
         put(S(G.devices.dryer, 'off', { friendly_name: 'Dryer' }));
@@ -139,12 +153,12 @@
     // the robot's own coordinates (mm, y pointing the other way, like a Roborock): it sweeps rows while cleaning
     _vacPos: function () {
       var v = PH.MAP_GROUND && PH.MAP_GROUND.devices.vacuum, st = v && this.states[v];
-      var px = [1385, 530];
+      var px = [1377, 505];
       if (st && st.state === 'cleaning') {
         if (!this._vac0) this._vac0 = Date.now();
         var rows = [], y, i = 0;
         for (y = 310; y <= 540; y += 46, i++) rows.push(i % 2 ? [[1340, y], [650, y]] : [[650, y], [1340, y]]);
-        var pts = [[1385, 530], [1370, 430]].concat([].concat.apply([], rows)), segs = [], total = 0;
+        var pts = [[1377, 505], [1370, 430]].concat([].concat.apply([], rows)), segs = [], total = 0;
         for (i = 1; i < pts.length; i++) { var l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); segs.push(l); total += l; }
         var d = ((Date.now() - this._vac0) / 1000 * 45) % total;
         for (i = 0; i < segs.length && d > segs[i]; i++) d -= segs[i];
@@ -188,6 +202,33 @@
       setInterval(function () { self._sun(); }, 60000);
       // doors open and shut now and then; the robot goes for a clean
       var G = PH.MAP_GROUND;
+      // the robot's sensors follow what it is doing: battery, progress, then the mop dries on the dock
+      setInterval(function () {
+        var G = PH.MAP_GROUND; if (!G) return;
+        var v = G.devices.vacuum, st = self.states[v]; if (!st) return;
+        var b = v.split('.')[1], k = function (d, n) { return d + '.' + b + '_' + n; }, num = function (id) { return +(self.states[id] || {}).state || 0; };
+        var bat = num(k('sensor', 'battery')), cleaning = st.state === 'cleaning', home = st.state === 'docked';
+        var ch = [];
+        function put2(id, val) { if (self.states[id] && String(self.states[id].state) !== String(val)) { self.states[id] = S(id, String(val), self.states[id].attributes); ch.push(id); } }
+        put2(k('sensor', 'status'), cleaning ? 'cleaning' : st.state === 'returning' ? 'returning_home' : st.state === 'paused' ? 'paused' : home && bat < 100 ? 'charging' : home ? 'charging_complete' : st.state);
+        put2(k('binary_sensor', 'charging'), home && bat < 100 ? 'on' : 'off');
+        if (cleaning) {
+          if (!self._vstart) self._vstart = Date.now();
+          var m = (Date.now() - self._vstart) / 60000 * 6;
+          put2(k('sensor', 'battery'), Math.max(15, Math.round(100 - m * 2)));
+          put2(k('sensor', 'cleaning_progress'), Math.min(99, Math.round(m * 3)));
+          put2(k('sensor', 'cleaning_area'), Math.round(m * 1.6)); put2(k('sensor', 'cleaning_time'), Math.round(m));
+        } else {
+          if (self._vstart && home) { self._dryUntil = Date.now() + 3 * 60000; put2(k('sensor', 'cleaning_progress'), 100); }
+          self._vstart = 0;
+          if (home && bat < 100) put2(k('sensor', 'battery'), Math.min(100, bat + 2));
+        }
+        var dry = self._dryUntil && Date.now() < self._dryUntil;
+        put2(k('binary_sensor', 'mop_drying_status'), dry ? 'on' : 'off');
+        put2(k('sensor', 'mop_drying_remaining_time'), dry ? Math.ceil((self._dryUntil - Date.now()) / 60000) : 0);
+        self.states[v] = S(v, st.state, Object.assign({}, st.attributes, { battery_level: num(k('sensor', 'battery')) }));
+        if (ch.length) self._emit(ch);
+      }, 2000);
       if (G) setInterval(function () {
         var ds = Object.keys(G.doors).map(function (k) { return G.doors[k]; });
         var id = ds[Math.floor(Math.random() * ds.length)];
@@ -237,6 +278,12 @@
               if (/^(switch|light)\./.test(k)) { self.states[k] = S(k, lit ? 'on' : 'off', self.states[k].attributes); ch.push(k); }
             });
             self._emit(ch);
+          } else if (domain === 'vacuum' && st) {
+            if (service === 'start') self.set(id, 'cleaning');
+            else if (service === 'pause') self.set(id, 'paused');
+            else if (service === 'return_to_base') { self.set(id, 'returning'); setTimeout(function () { self.set(id, 'docked'); }, 6000); }
+          } else if (domain === 'button' && service === 'press' && /resolve_dock_error$/.test(id || '')) {
+            self.set(id.replace(/^button\./, 'sensor.').replace(/resolve_dock_error$/, 'dock_error'), 'ok');
           } else if (domain === 'lock' && /^(lock|unlock)$/.test(service)) {
             self.set(id, service + 'ed');
           } else if (domain === 'homeassistant' && service === 'turn_off' && st) {
@@ -599,6 +646,11 @@
         ids.forEach(function (id) { conn.set(id, shut ? 'closed' : 'open', { current_position: shut ? 0 : 100 }); });
       });
             btn('Robot cleans', function () { var v = G.devices.vacuum; conn.set(v, conn.states[v].state === 'cleaning' ? 'docked' : 'cleaning'); });
+      var vb = G.devices.vacuum.split('.')[1], flip = function (id, a, b) { conn.set(id, conn.states[id].state === a ? b : a); };
+      btn('Dock: clean water', function () { flip('binary_sensor.' + vb + '_clean_water_box', 'on', 'off'); });
+      btn('Dock: dirty water', function () { flip('binary_sensor.' + vb + '_dirty_water_box', 'on', 'off'); });
+      btn('Dock: error', function () { flip('sensor.' + vb + '_dock_error', 'duct_blockage', 'ok'); });
+      btn('Dock: mop drying', function () { conn._dryUntil = conn._dryUntil > Date.now() ? 0 : Date.now() + 3 * 60000; });
     }
     btn('Everyone walks', function () { each('motion', function (id) { conn.set(id, 'on'); setTimeout(function () { conn.set(id, 'off'); }, 7000); }); });
     btn('Doorbell!', function () { conn.set('binary_sensor.front_doorbell', 'on'); setTimeout(function () { conn.set('binary_sensor.front_doorbell', 'off'); }, 3000); });
