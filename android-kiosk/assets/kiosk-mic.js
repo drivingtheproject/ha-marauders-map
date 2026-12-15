@@ -97,8 +97,9 @@
   var A = window.Audio;
   if (A && !A.__phKiosk) {
     var Wrapped = function (src) {
+      // only files on the server: blob:/data: sounds the page made itself (test sound, pips) play as they are
+      if (!src || !/^https:/i.test(new URL(src, location.href).href)) return src === undefined ? new A() : new A(src);
       var a = new A();
-      if (!src) return a;
       var ready = load(src).then(function (b) { a.src = URL.createObjectURL(b); }, function () { a.src = src; });
       var play = a.play.bind(a);
       a.play = function () { return ready.then(function () { return play(); }); };
