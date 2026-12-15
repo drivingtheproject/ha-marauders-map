@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.33.1';
+  var VERSION = PH.VERSION = '3.33.2';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -512,7 +512,7 @@
       var foot = U.el('div', 'ph-drawer-foot');
       if (!App.draft && (!me || PH.data.canManage(me) || !people.length)) {
         var des = item('✎', 'Design', 'ph-design');
-        des.onclick = function () { App.design(); };
+        des.title = 'Design this page'; des.onclick = function () { App.design(); };
         foot.appendChild(des);
       }
       // grown-ups: one tap swaps the look of every screen (Marauder ⇄ Bluey)
@@ -528,7 +528,7 @@
         };
         foot.appendChild(th);
         // grown-ups: quick volume for every screen
-        var vol = item('🔊', 'Volume', 'ph-volbtn');
+        var vol = item('🔊', 'Volume', 'ph-volbtn'); vol.title = 'Volume';
         vol.onclick = function () {
           var c = ((App.store.config.settings || {}).sound) || {}, night = c.nightVolume != null && c.nightVolume !== '' && PH.sound.isNight();
           var key = night ? 'nightVolume' : 'volume', cur = night ? c.nightVolume : c.volume == null ? 70 : c.volume;
