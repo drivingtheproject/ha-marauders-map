@@ -1319,3 +1319,17 @@ html[data-theme="bluey"] .mmap-dock { --dk-ink: #1d3557; --dk-body: #ffffff; --d
 .ph-vol-n { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
 .ph-volpop { min-width: min(420px, 80vw); padding: 6px 0; }
 .ph-volpop .ph-hint { opacity: .7; font-size: .9em; margin: 10px 0 0; }
+
+/* ── 🔑 → 🧭 Sidebar menu grid ── */
+.ad-menuwrap { overflow-x: auto; margin: 8px 0 14px; }
+.ad-menu { border-collapse: collapse; min-width: 100%; }
+.ad-menu th, .ad-menu td { padding: 6px 10px; text-align: center; border-bottom: 1px solid rgba(0, 0, 0, .1); }
+.ad-menu th:first-child, .ad-menu .ad-menu-page { text-align: left; white-space: nowrap; }
+.ad-menu th { vertical-align: bottom; font-weight: normal; }
+.ad-menu-face { font-size: 1.6em; line-height: 1.2; }
+.ad-menu-name { font-weight: bold; }
+.ad-menu-role { font-size: .8em; opacity: .65; margin-bottom: 4px; }
+.ad-menu input[type=checkbox] { width: 24px; height: 24px; cursor: pointer; }
+.ad-menu tr:hover td { background: rgba(0, 0, 0, .04); }
+.ad-menu-n { font-weight: bold; }
+.ad-menu-n.none { color: #c62828; }
