@@ -26,7 +26,7 @@
     return c.nightVolume != null && c.nightVolume !== '' && S.isNight(now) ? +c.nightVolume : day;
   };
   function gainFor(level) {
-    if (fullyOk()) return level > 0 ? 1 : 0;           // the device volume does the work
+    if (fullyOk()) return level > 0 ? (level < 5 ? level / 5 : 1) : 0;   // the device volume does the work (never below 5 there)
     var v = Math.max(0, Math.min(100, level)) / 100;
     return v * v;                                     // ears hear loudness roughly squared
   }
@@ -89,7 +89,7 @@
   // for the Sound tab: what this screen's sound is doing
   S.status = function () {
     return { engine: S.engine(), state: audio ? audio.state : 'not started', rate: audio ? audio.sampleRate : null,
-      fully: S.hasDevice(), level: Math.round(S.level()), applied: S.applied };
+      fully: S.hasDevice(), level: Math.round(S.level()), applied: S.applied, device: S.deviceVolume() };
   };
 
   // browsers only allow sound after the screen has been touched once: wake it on the first touch
@@ -99,9 +99,15 @@
   S.apply = function (force) {
     var lv = Math.round(S.level());
     if (master) master.gain.value = gainFor(lv);
-    if (!fullyOk() || (!force && S.applied === lv)) return;
-    S.applied = lv;
-    try { window.fully.setAudioVolume(lv, 3); } catch (e) {}   // 3 = the media / music stream
+    if (!fullyOk()) return;
+    var dev = Math.max(lv, 5);            // never 0 on the device: Android then mutes the media stream for every app; the app's own gain mutes instead
+    if (!force && S.applied === dev && S.deviceVolume() !== 0) return;
+    S.applied = dev;
+    try { window.fully.setAudioVolume(dev, 3); } catch (e) {}   // 3 = the media / music stream, level 0-100
+  };
+  // what the frame's media volume really is now (Fully Kiosk), or null
+  S.deviceVolume = function () {
+    try { return window.fully && typeof window.fully.getAudioVolume === 'function' ? +window.fully.getAudioVolume(3) : null; } catch (e) { return null; }
   };
   setInterval(function () { S.apply(); }, 30000);
   setTimeout(function () { S.apply(true); }, 1500);

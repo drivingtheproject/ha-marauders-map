@@ -618,10 +618,11 @@
     function showStatus() {
       var st = PH.sound.status();
       stat.textContent = 'This screen: ' + (st.engine === 'media' ? 'media player' : 'Web Audio ' + st.state + (st.rate ? ' at ' + st.rate + ' Hz' : '')) +
-        ' · level ' + st.level + '%' + (st.fully ? ' · Fully volume ' + (st.applied == null ? 'not set yet' : st.applied + '%') : ' · not Fully Kiosk');
+        ' · level ' + st.level + '%' + (st.fully ? ' · frame media volume ' + (st.device == null ? '?' : st.device + '%') + (st.applied == null ? '' : ' (app asked ' + st.applied + '%)') : ' · not Fully Kiosk');
     }
     showStatus();
     main.appendChild(stat);
+    if (PH.sound.hasDevice()) main.appendChild(row(btn('🔁 Set the frame\'s volume again', 'ghost', function () { PH.sound.apply(true); PH.sound.ac(); if (PH.chime) PH.chime(); setTimeout(showStatus, 600); })));
   };
 
   // ── night: the frame sleeps, and kids' quiet times (school, bedtime, homework first) ──
