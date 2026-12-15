@@ -11,7 +11,9 @@ Fully's **Autoplay Audio**. Check 🔑 → 🔊 Sound isn't at 0, press **🔔 T
 
 **🔔 Test sound is silent on the frame but works on a laptop.** In 🔑 → 🔊 Sound on the frame, set **This screen plays
 sounds with** to **Media player** and test again. Some Android frames stay silent with Web Audio but play ordinary audio.
-Also check the frame's own media volume isn't at 0 (Android Settings → Sound) and nothing is in the headphone jack.
+Also check the frame's own media volume isn't at 0 (the status line shows it; Android Settings → Sound) and nothing is in the
+headphone jack. **🔁 Set the frame's volume again** puts it back to the app's level. The app never sets it below 5%, because 0 mutes
+Android's media sound for every app.
 
 **The volume slider doesn't change the frame's volume.** Turn on Fully → Advanced Web Settings → **Enable JavaScript Interface**.
 🔑 → 🔊 Sound says whether this screen can set it.
