@@ -1,5 +1,6 @@
 # Synology: Container Manager → Project → Create, point it at a folder (e.g. /docker/professorhome)
-# and paste this. Then open http://<synology-ip>:8099/ on the frame.
+# and paste this. Then open http://<synology-ip>:8099/ on the frame
+# (or https://<synology-ip>:8443/ where a microphone is used: voice notes need https).
 services:
   professorhome:
     image: ghcr.io/drivingtheproject/professorhome:latest
@@ -7,6 +8,7 @@ services:
     container_name: professorhome
     ports:
       - "8099:8099"
+      - "8443:8443"           # https (needed for voice notes / the microphone)
     volumes:
       - ./data:/data          # family, tasks, lists, photos, sign-ins: back this folder up
     environment:

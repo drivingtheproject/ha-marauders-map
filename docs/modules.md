@@ -42,7 +42,7 @@ Cards marked **HA** need Home Assistant. Everything else works without it.
 | **To-do / shopping list** | Lists kept on the server. Ticked items come back as one-tap chips. Kids can add to the shopping list | Which list, icon, anyone can add, chips, ticked items to show |
 | **Meal planner** | This week's dinners. Tap a day to pick a saved meal; 🛒 puts its ingredients on the shopping list | Which meal |
 | **Birthdays and countdowns** | "12 days to holiday ✈", "Riri turns 9 in 3 days 🎂". Birthdays come from People; add other countdowns on the card | How many, only within … days |
-| **Message board** | Short notes on the wall, typed or as voice notes (from a phone or tablet with a microphone) | Hide notes older than (days) |
+| **Message board** | Short notes on the wall, typed or as voice notes (any screen with a microphone, on the https address: [how](setup.md#voice-notes-and-a-usb-microphone)) | Hide notes older than (days) |
 | **Weather and what to wear** | Today's weather and a plain hint, like "Rain at 3 PM, take a jacket". Uses the place set in 🔑 → 🏡 Home | Talk about tomorrow from (hour) |
 
 ## Photos and drawing

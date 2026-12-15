@@ -509,15 +509,31 @@ async function route(req, res) {
   return serveFile(req, res, APP_DIR, p === '/' || p === '/admin' ? 'index.html' : p.slice(1));
 }
 
-const server = http.createServer((req, res) => {
+function handle(req, res) {
   route(req, res).catch(e => {
     if (!e.status) console.error(e);
     if (!res.headersSent) fail(res, e.status || 500, e.message || 'error');
     else res.end();
   });
-});
-server.on('upgrade', (req, sock, head) => {
+}
+function upgrade(req, sock, head) {
   if (new URL(req.url, 'http://x').pathname === '/api/hass/websocket') return hass.upgrade(req, sock, head);
   sock.destroy();
-});
+}
+const server = http.createServer(handle);
+server.on('upgrade', upgrade);
 server.listen(PORT, () => console.log('ProfessorHome on http://0.0.0.0:' + PORT + '  (data: ' + DATA_DIR + ')'));
+
+// HTTPS too (HTTPS_PORT, 8443; 0 = off). Browsers only lend a page the microphone (voice notes) on https:// or localhost.
+// Uses DATA_DIR/tls/cert.pem + key.pem: your own, or a self-signed pair made here with openssl on first start.
+const HTTPS_PORT = process.env.HTTPS_PORT == null ? 8443 : +process.env.HTTPS_PORT;
+if (HTTPS_PORT) {
+  const tls = require('./tls');
+  const pair = tls.ensure(path.join(DATA_DIR, 'tls'));
+  if (pair) {
+    const secure = require('https').createServer(pair, handle);
+    secure.on('upgrade', upgrade);
+    secure.on('error', e => console.log('HTTPS is off: ' + e.message));
+    secure.listen(HTTPS_PORT, () => console.log('ProfessorHome on https://0.0.0.0:' + HTTPS_PORT + (pair.selfSigned ? '  (self-signed certificate)' : '')));
+  }
+}

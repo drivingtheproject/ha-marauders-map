@@ -12,6 +12,9 @@ Fully's **Autoplay Audio**. Check 🔑 → 🔊 Sound isn't at 0, press **🔔 T
 **The volume slider doesn't change the frame's volume.** Turn on Fully → Advanced Web Settings → **Enable JavaScript Interface**.
 🔑 → 🔊 Sound says whether this screen can set it.
 
+**Voice notes say "need https" or "not allowed".** Open the app at `https://<server>:8443/` and turn on Fully's
+**Ignore SSL Errors** and **Enable Microphone Access**. See [Voice notes and a USB microphone](setup.md#voice-notes-and-a-usb-microphone).
+
 **The map says "Connect Home Assistant".** Add the address and a long-lived token in 🔑 → 🔌 Connections. The server must be
 able to reach Home Assistant's address.
 

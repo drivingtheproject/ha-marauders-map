@@ -1,5 +1,5 @@
 /* Message board: short notes on the wall, like "Back at 6, dinner in the fridge". Typed, or spoken as a
- * voice note from any screen with a microphone (a phone or tablet; the frame itself has none, so it only plays
+ * voice note from any screen with a microphone (a phone, a tablet, or the frame with a USB microphone; needs https, port 8443; others only play
  * them). Notes are kept in the lists document (lists.notes) and voice files on the app server.
  * Options: title, days (notes older than this are hidden, 7). */
 (function () {
@@ -32,7 +32,7 @@
         write.onclick = function () { typeNote(); };
         head.appendChild(write);
         var talk = U.el('button', 'ph-btn small ghost', '🎙 Voice');
-        talk.onclick = function () { canRecord() ? record() : ctx.toast('This screen has no microphone. Use a phone or tablet to leave a voice note.'); };
+        talk.onclick = function () { canRecord() ? record() : noMic(); };
         head.appendChild(talk);
         el.appendChild(head);
         var keep = (+cfg.days || 7) * 86400000;
@@ -114,7 +114,25 @@
             if (s2 >= 60) rec.stop();
           }, 250);
           stop.onclick = function () { if (rec.state !== 'inactive') rec.stop(); };
-        }, function () { status.textContent = 'No microphone here (or it was not allowed).'; });
+        }, function (e) {
+          var n = e && e.name;
+          status.textContent = n === 'NotFoundError' || n === 'DevicesNotFoundError' ? 'No microphone found. Plug one in (a USB microphone works on the frame) and try again.'
+            : n === 'NotAllowedError' || n === 'PermissionDeniedError' || n === 'SecurityError' ? 'The microphone was not allowed. In Fully Kiosk turn on Web Content Settings → Enable Microphone Access, and allow Fully to use the microphone in Android (see the guide: Family → Voice notes).'
+            : n === 'NotReadableError' ? 'The microphone is busy or not working. Unplug it, plug it back in and try again.'
+            : 'Could not use the microphone' + (e && e.message ? ': ' + e.message : '.');
+        });
+      }
+      // why this screen can't record: browsers only lend the microphone to https:// pages (or localhost)
+      function noMic() {
+        if (window.isSecureContext === false) {
+          var https = 'https://' + location.hostname + ':8443' + location.pathname + location.search;
+          ctx.ask('🎙 Voice notes need https',
+            'Browsers only use the microphone on a secure address. Open the app at ' + https + ' on this screen instead ' +
+            '(the certificate is self-signed: in Fully Kiosk turn on Advanced Web Settings → Ignore SSL Errors; in a browser tap Advanced → Proceed).',
+            [{ label: 'OK', value: true }]);
+          return;
+        }
+        ctx.toast('This screen has no microphone. Plug one in, or use a phone or tablet to leave a voice note.');
       }
       function play(n, b) {
         if (playing) { playing.pause(); playing = null; }
