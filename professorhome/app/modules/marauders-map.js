@@ -171,7 +171,9 @@
       paper: 'ground-paper.jpg', ink: 'ground-ink.webp', sky: 'ground-sky-',
       bluey: { view: [205, 120, 1470, 922], base: 'bluey-ground.jpg', night: 'bluey-ground-night.jpg', paper: 'bluey-ground-paper.jpg', ink: 'bluey-ground-ink.webp' },
       sunPath: { x0: 300, x1: 1340, y: 224, lift: 26, aim: [836, 900] }, geometry: GROUND_GEOMETRY, rooms: GROUND_ROOMS, names: GROUND_NAMES,
-      doors: GROUND_DOORS, doorSensors: GROUND_DOOR_SENSORS, windows: GROUND_WINDOWS, shutters: GROUND_SHUTTERS, inside: [266, 273, 1140, 587], power: GROUND_POWER, devices: GROUND_DEVICES, deviceEntities: GROUND_DEVICE_ENTITIES }
+      doors: GROUND_DOORS, doorSensors: GROUND_DOOR_SENSORS, windows: GROUND_WINDOWS, shutters: GROUND_SHUTTERS, inside: [266, 273, 1140, 587], power: GROUND_POWER,
+      // furniture the robot vacuum drives UNDER (island + stools, dining table + chairs, L-sofa); art px [x, y, w, h], same in both themes
+      furniture: [[429, 317, 72, 149], [699, 319, 160, 204], [1051, 435, 64, 62], [1051, 492, 298, 58]], devices: GROUND_DEVICES, deviceEntities: GROUND_DEVICE_ENTITIES }
   };
   PH.MAP_ART = ART;
   PH.MAP_GROUND = { rooms: GROUND_ROOMS, doors: GROUND_DOOR_SENSORS, devices: GROUND_DEVICE_ENTITIES, shutters: GROUND_SHUTTERS,
@@ -484,7 +486,7 @@
       var floors = cfg.floor ? allFloors.filter(function (f) { return f.id === cfg.floor; }) : allFloors;
       if (!floors.length) floors = allFloors;
       var movers = {}, extras = [], editing = false, draft = null, editBar = null, panelEl = null;
-      var dockPrefix = '', seq = 0, cur = null, R = {}, map, sky, stars, owl, watch = {}, doors = [], devices = [];
+      var dockPrefix = '', seq = 0, cur = null, R = {}, map, sky, stars, owl, watch = {}, doors = [], devices = [], furn = null;
       var intro = cfg.intro !== false && !reducedMotion();
       var inkT = [];
 
@@ -510,6 +512,26 @@
         if (src) i.src = A(src); else i.style.display = 'none';
         map.appendChild(i);
         return i;
+      }
+      // copies of the map's furniture, drawn on top of the robot vacuum so it slides under tables and sofas
+      function furnitureLayer(art) {
+        var box = U.el('div', 'mmap-furn');
+        art.furniture.forEach(function (r) {
+          var piece = U.el('div', 'mmap-furn-piece');
+          piece.style.left = r[0] / art.w * 100 + '%'; piece.style.top = r[1] / art.h * 100 + '%';
+          piece.style.width = r[2] / art.w * 100 + '%'; piece.style.height = r[3] / art.h * 100 + '%';
+          [[art.base, 'f-base'], [art.night, 'f-night']].forEach(function (s) {
+            if (!s[0]) return;
+            var i = U.el('img', s[1]);
+            i.alt = ''; i.draggable = false; i.src = A(s[0]);
+            i.style.width = art.w / r[2] * 100 + '%'; i.style.height = art.h / r[3] * 100 + '%';
+            i.style.left = -r[0] / r[2] * 100 + '%'; i.style.top = -r[1] / r[3] * 100 + '%';
+            piece.appendChild(i);
+          });
+          box.appendChild(piece);
+        });
+        map.appendChild(box);
+        return box;
       }
       function set(i, src) {
         if (!i || i._src === src) return;
@@ -622,6 +644,7 @@
               o.chip.addEventListener('click', function () { vacuumPanel(o, floor); });
             }
             o.el = img(PH.mapIconFile('vacuum', PH.mapIconShape('vacuum', (floor.icons || {})[k])), X(d.dock[0]), Y(d.dock[1]), 2.1, 'mmap-tap mmap-vacuum');
+            if (furn) { map.insertBefore(o.el, furn); o.el.classList.add('under'); }   // the furniture layer sits above the robot
             o.floor = floor;
             o.path = d.path.map(function (p) { return { left: X(p[0]) + '%', top: Y(p[1]) + '%' }; });
             o.live = vacuumLive(floor, art, o);
@@ -1314,6 +1337,7 @@
         var baseImg = full(art ? art.base : floor.image, 'mmap-base');
         if (!art && !floor.width) baseImg.onload = function () { ratio = baseImg.naturalWidth / baseImg.naturalHeight; fit(); };
         if (art || floor.night) full(art ? art.night : floor.night, 'mmap-night');
+        furn = art && art.furniture ? furnitureLayer(art) : null;
         sky = art && art.sky ? full(null, 'mmap-sky') : null;
         stars = STARS.map(function (p) { return img(null, p[0], p[1], 1.5); });
         R = layout(floor);
