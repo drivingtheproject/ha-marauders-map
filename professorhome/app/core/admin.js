@@ -605,7 +605,23 @@
     main.appendChild(el('p', 'ad-hint', PH.sound.hasDevice()
       ? '✅ This screen is Fully Kiosk: the slider sets its speaker volume.'
       : 'This screen is not Fully Kiosk (or its JavaScript Interface is off), so only the app\'s own sounds get louder or softer. In Fully: Advanced Web Settings → Enable JavaScript Interface.'));
-    main.appendChild(row(btn('🔔 Test sound', '', function () { PH.sound.ac(); if (PH.chime) PH.chime(); else PH.sound.beep(); })));
+    main.appendChild(row(btn('🔔 Test sound', '', function () { PH.sound.ac(); if (PH.chime) PH.chime(); else PH.sound.beep(); setTimeout(showStatus, 600); })));
+    // this screen only: some tablets stay silent with Web Audio but play ordinary audio fine
+    var eng = el('select');
+    [['webaudio', 'Web Audio (normal)'], ['media', 'Media player (try this if the frame stays silent)']].forEach(function (o) {
+      var op = el('option', null, o[1]); op.value = o[0]; eng.appendChild(op);
+    });
+    eng.value = PH.sound.engine();
+    eng.addEventListener('change', function () { PH.sound.setEngine(eng.value); PH.sound.ac(); if (PH.chime) PH.chime(); setTimeout(showStatus, 600); });
+    main.appendChild(field('This screen plays sounds with', eng, 'Kept on this screen only. If 🔔 Test sound is silent here but works on a laptop, switch to Media player and test again.'));
+    var stat = el('p', 'ad-hint');
+    function showStatus() {
+      var st = PH.sound.status();
+      stat.textContent = 'This screen: ' + (st.engine === 'media' ? 'media player' : 'Web Audio ' + st.state + (st.rate ? ' at ' + st.rate + ' Hz' : '')) +
+        ' · level ' + st.level + '%' + (st.fully ? ' · Fully volume ' + (st.applied == null ? 'not set yet' : st.applied + '%') : ' · not Fully Kiosk');
+    }
+    showStatus();
+    main.appendChild(stat);
   };
 
   // ── night: the frame sleeps, and kids' quiet times (school, bedtime, homework first) ──

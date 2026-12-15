@@ -63,7 +63,8 @@ Timers, reminders and alerts all play through one volume.
 - **🔊 Volume** in the side menu (parents): drag the slider. Each step plays a short pip at that level, a higher note
   when louder. Tap the speaker icon to mute or unmute. At night it changes the night volume.
 - 🔑 → 🔊 **Sound**: the volume, **Quieter at night** with its own slider (same hours as the night screen),
-  **Also set the frame's own speaker volume (Fully Kiosk)**, and **🔔 Test sound**.
+  **Also set the frame's own speaker volume (Fully Kiosk)**, **🔔 Test sound**, and **This screen plays sounds with**
+  (Web Audio, or Media player for screens that stay silent with Web Audio; kept per screen). A status line shows what this screen's sound is doing.
 
 On the frame with Fully Kiosk's **JavaScript Interface** on, the slider sets the device's real media volume
 (`fully.setAudioVolume`). On other screens it makes the app's own sounds louder or softer.

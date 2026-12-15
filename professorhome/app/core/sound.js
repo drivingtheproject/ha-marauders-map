@@ -31,7 +31,49 @@
     return v * v;                                     // ears hear loudness roughly squared
   }
 
+  // How this screen makes sound (kept per screen, localStorage ph.soundEngine):
+  //  'webaudio' (default) plays straight through Web Audio;
+  //  'media' renders the same sound off-screen and plays it as a little WAV through an <audio> element, for
+  //  screens whose Web Audio output stays silent (some Android tablets / frames).
+  S.engine = function () { try { return localStorage.getItem('ph.soundEngine') === 'media' ? 'media' : 'webaudio'; } catch (e) { return 'webaudio'; } };
+  S.setEngine = function (e) { try { localStorage.setItem('ph.soundEngine', e === 'media' ? 'media' : 'webaudio'); } catch (x) {} batch = null; };
+  var batch = null, player = null;
+  function wav(buf) {
+    var d = buf.getChannelData(0), n = d.length, end = n;
+    while (end > 0 && Math.abs(d[end - 1]) < 1e-4) end--;                 // trim the silent tail
+    end = Math.min(n, end + 2400);
+    var rate = buf.sampleRate, out = new DataView(new ArrayBuffer(44 + end * 2));
+    function str(o, t) { for (var i = 0; i < t.length; i++) out.setUint8(o + i, t.charCodeAt(i)); }
+    str(0, 'RIFF'); out.setUint32(4, 36 + end * 2, true); str(8, 'WAVEfmt '); out.setUint32(16, 16, true);
+    out.setUint16(20, 1, true); out.setUint16(22, 1, true); out.setUint32(24, rate, true); out.setUint32(28, rate * 2, true);
+    out.setUint16(32, 2, true); out.setUint16(34, 16, true); str(36, 'data'); out.setUint32(40, end * 2, true);
+    for (var i = 0; i < end; i++) out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, d[i])) * 0x7fff, true);
+    return new Blob([out], { type: 'audio/wav' });
+  }
+  function mediaBatch() {
+    if (batch) return batch;
+    var O = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!O) return null;
+    var oc = new O(1, 22050 * 4, 22050), g = oc.createGain();
+    g.connect(oc.destination);
+    batch = { ac: oc, out: g };
+    setTimeout(function () {                                              // everything this tick goes in one sound
+      var b = batch; batch = null;
+      var lv = S.level(), vol = gainFor(lv);
+      if (!(vol > 0)) return;
+      var p = b.ac.startRendering(), go = function (buf) {
+        if (player && player.src) { try { player.pause(); URL.revokeObjectURL(player.src); } catch (e) {} }
+        player = new Audio(URL.createObjectURL(wav(buf)));
+        player.volume = Math.min(1, vol);
+        var q = player.play(); if (q && q.catch) q.catch(function () {});
+      };
+      if (p && p.then) p.then(go); else b.ac.oncomplete = function (e) { go(e.renderedBuffer); };
+    }, 0);
+    return batch;
+  }
+
   S.ac = function () {
+    if (S.engine() === 'media') { var mb = mediaBatch(); if (mb) return mb.ac; }
     var C = window.AudioContext || window.webkitAudioContext;
     if (!C) return null;
     if (!audio) { audio = new C(); master = audio.createGain(); master.connect(audio.destination); }
@@ -43,10 +85,15 @@
     return audio;
   };
   // where chimes connect (instead of audio.destination)
-  S.out = function () { S.ac(); return master; };
+  S.out = function () { if (S.engine() === 'media' && mediaBatch()) return batch.out; S.ac(); return master; };
+  // for the Sound tab: what this screen's sound is doing
+  S.status = function () {
+    return { engine: S.engine(), state: audio ? audio.state : 'not started', rate: audio ? audio.sampleRate : null,
+      fully: S.hasDevice(), level: Math.round(S.level()), applied: S.applied };
+  };
 
   // browsers only allow sound after the screen has been touched once: wake it on the first touch
-  ['pointerdown', 'keydown'].forEach(function (t) { document.addEventListener(t, function () { S.ac(); }, { once: true, capture: true }); });
+  ['pointerdown', 'keydown'].forEach(function (t) { document.addEventListener(t, function () { if (S.engine() !== 'media') S.ac(); }, { once: true, capture: true }); });
 
   // set the frame's own speaker volume (Fully Kiosk), only when it changes
   S.apply = function (force) {
@@ -69,7 +116,7 @@
     o.type = 'sine'; o.frequency.value = 520 + S.level() * 5;
     g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.35, now + 0.01);
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-    o.connect(g); g.connect(master); o.start(now); o.stop(now + 0.18);
+    o.connect(g); g.connect(S.out()); o.start(now); o.stop(now + 0.18);
   };
 
   // a volume slider with sound feedback: onDone(level) when let go
