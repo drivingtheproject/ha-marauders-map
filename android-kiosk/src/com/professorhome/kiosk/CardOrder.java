@@ -69,6 +69,12 @@ final class CardOrder {
             steps.put(step("sleep 4"));
             steps.put(step("echo " + usbDev + " > /sys/bus/usb/drivers/usb/bind"));
             steps.put(step("sleep 3"));
+            // Android matched that first re-attach against its old card list (mic = card 0) and opened the codec.
+            // A second "replug", with nothing else changing, makes it find the mic on its new card, like plugging it in by hand.
+            steps.put(step("echo " + usbDev + " > /sys/bus/usb/drivers/usb/unbind"));
+            steps.put(step("sleep 3"));
+            steps.put(step("echo " + usbDev + " > /sys/bus/usb/drivers/usb/bind"));
+            steps.put(step("sleep 3"));
             out.put("gain", MicGain.apply());          // the mic comes back with capture volume 0
             int[] after = cards();
             out.put("after", "usb card " + after[0] + ", codec card " + after[1]);

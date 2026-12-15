@@ -146,6 +146,13 @@ final class RemoteServer extends Thread {
                 if ("fixed".equals(r.optString("result"))) { Thread.sleep(3000); b.reload(); }
                 return r;
             }
+            case "replugMic": {
+                // like pulling the USB mic out and plugging it back in
+                Root.Result r = Root.run("for d in /sys/bus/usb/devices/[0-9]*-[0-9]*; do case $d in *:*) continue;; esac; "
+                        + "if grep -q 01 $d/*/bInterfaceClass 2>/dev/null; then n=$(basename $d); echo $n > /sys/bus/usb/drivers/usb/unbind; sleep 3; echo $n > /sys/bus/usb/drivers/usb/bind; echo replugged $n; fi; done");
+                Thread.sleep(3000);
+                return new JSONObject().put("status", "OK").put("result", r.out.trim()).put("gain", MicGain.apply());
+            }
             case "speaker": return new JSONObject().put("status", "OK").put("forceUse", SpeakerRoute.apply(act)).put("outputs", SpeakerRoute.outputs(act));
             case "micGain": return MicGain.apply().put("status", "OK");
             case "deviceInfo": return new JSONObject(b.getInfo()).put("status", "OK");
