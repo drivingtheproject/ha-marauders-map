@@ -35,7 +35,7 @@ TMP=$OUT/tmp
 rm -rf "$TMP"; mkdir -p "$TMP/gen" "$TMP/classes" "$TMP/dex"
 
 # ---- resources + manifest
-"$AAPT" package -f -m -J "$TMP/gen" -M AndroidManifest.xml -S res -I "$PLATFORM_JAR" -F "$TMP/app.unsigned.apk"
+"$AAPT" package -f -m -J "$TMP/gen" -M AndroidManifest.xml -S res -A assets -I "$PLATFORM_JAR" -F "$TMP/app.unsigned.apk"
 
 # ---- java -> class -> dex
 find src "$TMP/gen" -name '*.java' > "$TMP/sources.txt"

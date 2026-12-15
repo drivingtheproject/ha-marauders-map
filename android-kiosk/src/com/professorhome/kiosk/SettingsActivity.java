@@ -40,7 +40,7 @@ public class SettingsActivity extends Activity {
 
     private LinearLayout box;
     private EditText url, pin, retry, zoom, port;
-    private CheckBox ssl, keepOn, mic, rawMic, autoplay, immersive, remote;
+    private CheckBox ssl, keepOn, mic, rawMic, nativeMic, autoplay, immersive, remote;
     private RadioButton offPower, offDim;
     private TextView status;
 
@@ -65,6 +65,7 @@ public class SettingsActivity extends Activity {
         url = field("Start address (for example https://192.168.68.10:8443/ )", Prefs.url(this), InputType.TYPE_TEXT_VARIATION_URI);
         ssl = check("Accept self-signed certificates (the NAS's https)", Prefs.ignoreSsl(this));
         mic = check("Allow the microphone (voice notes)", Prefs.mic(this));
+        nativeMic = check("Record through the kiosk (most reliable with USB mics)", Prefs.nativeMic(this));
         rawMic = check("USB mic fixes: plain mic (no echo cancellation), offer only the mic that works", Prefs.rawMic(this));
         autoplay = check("Play sound without a tap first", Prefs.autoplay(this));
         retry = field("Try again after an error every (seconds)", String.valueOf(Prefs.retrySec(this)), InputType.TYPE_CLASS_NUMBER);
@@ -207,6 +208,7 @@ public class SettingsActivity extends Activity {
                 .putBoolean(Prefs.IGNORE_SSL, ssl.isChecked())
                 .putBoolean(Prefs.MIC, mic.isChecked())
                 .putBoolean(Prefs.RAW_MIC, rawMic.isChecked())
+                .putBoolean(Prefs.NATIVE_MIC, nativeMic.isChecked())
                 .putBoolean(Prefs.AUTOPLAY, autoplay.isChecked())
                 .putBoolean(Prefs.KEEP_ON, keepOn.isChecked())
                 .putBoolean(Prefs.IMMERSIVE, immersive.isChecked())

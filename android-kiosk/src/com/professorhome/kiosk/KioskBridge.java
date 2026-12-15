@@ -304,7 +304,7 @@ public class KioskBridge {
     public String getKioskVersion() { return BuildInfo.VERSION; }
 
     @JavascriptInterface
-    public int getFullyVersionCode() { return 6; }
+    public int getFullyVersionCode() { return 7; }
 
     @JavascriptInterface
     public String getWebviewVersion() {
@@ -397,6 +397,22 @@ public class KioskBridge {
     public String micTest() {
         try { return MicTest.run(ctx).toString(); } catch (Exception e) { return "{\"error\":\"" + e.getMessage() + "\"}"; }
     }
+
+    /** Native mic for the page (see NativeMic): start returns the sample rate (0 = failed). */
+    @JavascriptInterface
+    public int nativeMicStart() {
+        if (ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) return 0;
+        return NativeMic.start(ctx);
+    }
+
+    @JavascriptInterface
+    public String nativeMicRead() { return NativeMic.read(); }
+
+    @JavascriptInterface
+    public void nativeMicStop() { NativeMic.stop(); }
+
+    @JavascriptInterface
+    public boolean nativeMicEnabled() { return Prefs.nativeMic(ctx) && Prefs.mic(ctx); }
 
     /** Name of the USB mic Android sees, or "" when there is none. */
     @JavascriptInterface
