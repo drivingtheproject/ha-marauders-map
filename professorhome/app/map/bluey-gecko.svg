@@ -15,7 +15,7 @@
 @keyframes sq{to{transform:scale(1.06,.92)}}
 .blink{animation:bl 3.5s steps(1) infinite}@keyframes bl{0%,92%{opacity:0}93%,100%{opacity:1}}
 </style>
-<g class="g"><g stroke="#3d2466" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" fill="#9a6ad8">
+<g class="g"><g transform="scale(.55)" stroke="#3d2466" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" fill="#9a6ad8">
  <!-- faces right (direction of travel) -->
  <path class="tail" d="M-20 0c-14 2-26 10-38 8s-18-8-10-12c8-2 10 4 18 2 10-2 18-6 30-6z"/>
  <g class="leg l1"><path d="M8 -8l10 -14" fill="none"/><circle cx="19" cy="-23" r="4" fill="#c9a6f2"/></g>
