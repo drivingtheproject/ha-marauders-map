@@ -153,12 +153,12 @@
     // the robot's own coordinates (mm, y pointing the other way, like a Roborock): it sweeps rows while cleaning
     _vacPos: function () {
       var v = PH.MAP_GROUND && PH.MAP_GROUND.devices.vacuum, st = v && this.states[v];
-      var px = [1385, 530];
+      var px = [1377, 505];
       if (st && st.state === 'cleaning') {
         if (!this._vac0) this._vac0 = Date.now();
         var rows = [], y, i = 0;
         for (y = 310; y <= 540; y += 46, i++) rows.push(i % 2 ? [[1340, y], [650, y]] : [[650, y], [1340, y]]);
-        var pts = [[1385, 530], [1370, 430]].concat([].concat.apply([], rows)), segs = [], total = 0;
+        var pts = [[1377, 505], [1370, 430]].concat([].concat.apply([], rows)), segs = [], total = 0;
         for (i = 1; i < pts.length; i++) { var l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); segs.push(l); total += l; }
         var d = ((Date.now() - this._vac0) / 1000 * 45) % total;
         for (i = 0; i < segs.length && d > segs[i]; i++) d -= segs[i];

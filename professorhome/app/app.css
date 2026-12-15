@@ -1299,3 +1299,4 @@ html[data-theme="bluey"] .mmap-dock { --dk-ink: #1d3557; --dk-body: #ffffff; --d
 .vp-chip { padding: 2px 8px; border-radius: 10px; background: rgba(var(--ink-rgb), .08); font-size: 13px; }
 .vp-chip.bad { background: rgba(198, 40, 40, .15); color: #a01d1d; }
 .ad-dockgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 12px; }
+.mmap-dockchip.above { transform: translate(-50%, -100%); }

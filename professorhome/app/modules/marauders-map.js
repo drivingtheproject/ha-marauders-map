@@ -138,8 +138,8 @@
   // appliances: drawn in the art already, they glow or spin while they are working; the robot has no drawing, so it gets one
   var GROUND_DEVICES = {
     tv:      { name: 'TV', kind: 'tv', box: [1378, 350, 32, 134] },
-    vacuum:  { name: 'Robot vacuum', kind: 'vacuum', dock: [1360, 526], station: [1391, 526, 30, 54],
-               path: [[1360, 526], [1355, 425], [980, 425], [900, 535], [640, 535], [620, 300], [940, 300], [1340, 300], [1355, 425], [1360, 526]] },
+    vacuum:  { name: 'Robot vacuum', kind: 'vacuum', dock: [1377, 505], station: [1377, 540, 54, 30, 'up'],
+               path: [[1377, 505], [1355, 425], [980, 425], [900, 535], [640, 535], [620, 300], [940, 300], [1340, 300], [1355, 425], [1377, 505]] },
     heating: { name: 'Heating', kind: 'heater', box: [1302, 690, 96, 172] },
     washer:  { name: 'Washer', kind: 'washer', box: [1050, 798, 48, 62], drum: [1074, 832] },
     dryer:   { name: 'Dryer', kind: 'dryer', box: [1100, 798, 50, 62], drum: [1125, 832] }
@@ -580,8 +580,10 @@
         map.appendChild(svg);
       }
       // the dock station, seen from above: the ramp and mop tray in front, the clean and dirty water tanks at the back (against the wall)
-      function stationSvg() {
-        return '<svg viewBox="0 0 40 64" class="dk-svg" aria-hidden="true">' +
+      function stationSvg(facing) {
+        // drawn with its back to the right; 'up' turns it so the back (the tanks) is against a wall below it
+        var up = facing === 'up';
+        return '<svg viewBox="' + (up ? '0 0 64 40' : '0 0 40 64') + '" class="dk-svg" aria-hidden="true">' + (up ? '<g transform="translate(64 0) rotate(90)">' : '<g>') +
           '<rect class="dk-body" x="3" y="2" width="35" height="60" rx="7"/>' +
           '<rect class="dk-ramp" x="5" y="10" width="13" height="44" rx="4"/>' +
           '<path class="dk-ridge" d="M7 18h9M7 24h9M7 30h9M7 36h9M7 42h9M7 48h9"/>' +
@@ -595,7 +597,7 @@
           '<path class="dk-swirl" d="M24 46c2-3 5-3 7 0M24 50c2-3 5-3 7 0"/></g>' +
           '<circle class="dk-led" cx="11.5" cy="6.5" r="2.2"/>' +
           '<path class="dk-dry" d="M8 20q2 -3 4 0t4 0M8 31q2 -3 4 0t4 0M8 42q2 -3 4 0t4 0"/>' +
-          '</svg>';
+          '</g></svg>';
       }
       function buildDevices(floor, art) {
         devices = [];
@@ -609,11 +611,12 @@
             if (d.station) {
               var sb = d.station;
               o.station = U.el('div', 'mmap-dock mmap-tap');
-              o.station.innerHTML = stationSvg();
+              o.station.innerHTML = stationSvg(sb[4]);
               o.station.style.left = X(sb[0]) + '%'; o.station.style.top = Y(sb[1]) + '%';
               o.station.style.width = X(sb[2]) + '%'; o.station.style.height = Y(sb[3]) + '%';
               o.chip = U.el('div', 'mmap-dockchip');
-              o.chip.style.left = X(sb[0] - sb[2] * 0.6) + '%'; o.chip.style.top = Y(sb[1] + sb[3] / 2 + 4) + '%';
+              if (sb[4] === 'up') { o.chip.style.left = X(d.dock[0]) + '%'; o.chip.style.top = Y(d.dock[1] - 22) + '%'; o.chip.classList.add('above'); }
+              else { o.chip.style.left = X(sb[0] - sb[2] * 0.6) + '%'; o.chip.style.top = Y(sb[1] + sb[3] / 2 + 4) + '%'; }
               map.appendChild(o.station); map.appendChild(o.chip);
               o.station.addEventListener('click', function () { vacuumPanel(o, floor); });
               o.chip.addEventListener('click', function () { vacuumPanel(o, floor); });
