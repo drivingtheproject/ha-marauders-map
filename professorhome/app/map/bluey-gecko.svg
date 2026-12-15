@@ -9,15 +9,15 @@
 .l1,.l4{transform-origin:100% 50%}.l2,.l3{transform-origin:0 50%}
 .l2,.l4{animation-delay:-.45s}
 @keyframes leg{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
-.tail{transform-box:fill-box;transform-origin:0 50%;animation:tail .9s ease-in-out infinite alternate}
-@keyframes tail{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+.tail{transform-box:fill-box;transform-origin:100% 40%;animation:tail .9s ease-in-out infinite alternate}
+@keyframes tail{from{transform:rotate(-10deg)}to{transform:rotate(10deg)}}
 .squish{transform-box:fill-box;transform-origin:50% 50%;animation:sq .9s ease-in-out infinite alternate}
 @keyframes sq{to{transform:scale(1.06,.92)}}
 .blink{animation:bl 3.5s steps(1) infinite}@keyframes bl{0%,92%{opacity:0}93%,100%{opacity:1}}
 </style>
 <g class="g"><g transform="scale(.55)" stroke="#3d2466" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" fill="#9a6ad8">
  <!-- faces right (direction of travel) -->
- <path class="tail" d="M-20 0c-14 2-26 10-38 8s-18-8-10-12c8-2 10 4 18 2 10-2 18-6 30-6z"/>
+ <path class="tail" d="M-10 2c-24 2-36 10-48 8s-18-8-10-12c8-2 10 4 18 2 10-2 20-6 40-6z"/>
  <g class="leg l1"><path d="M8 -8l10 -14" fill="none"/><circle cx="19" cy="-23" r="4" fill="#c9a6f2"/></g>
  <g class="leg l2"><path d="M8 8l10 14" fill="none"/><circle cx="19" cy="23" r="4" fill="#c9a6f2"/></g>
  <g class="leg l3"><path d="M-12 -8l-10 -14" fill="none"/><circle cx="-23" cy="-23" r="4" fill="#c9a6f2"/></g>

@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.30.1';
+  var VERSION = PH.VERSION = '3.30.2';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -243,7 +243,7 @@
     migrate: function (c) {
       App.addPages(c);
       if (!c || c.calV >= 1) return;
-      // 3.30.1: calendars open in Month view (the old starter page said Week)
+      // 3.30.2: calendars open in Month view (the old starter page said Week)
       (c.pages || []).forEach(function (p) { (p.modules || []).forEach(function (m) { if (m.type === 'calendar' && m.view === 'week') m.view = 'month'; }); });
       c.calV = 1;
     },
