@@ -39,9 +39,9 @@ The page gets `window.fully` with the **same names as Fully Kiosk's JavaScript I
 
 Two ways, pick one (they can fight if both decide):
 
-**A. Let the page decide (no Home Assistant automation).** In ProfessorHome, 🔑 → Night / screen settings: turn night mode on,
+**A. Let the page decide (no Home Assistant automation).** In ProfessorHome, 🔑 → 🌙 Night & bedtime: turn night mode on,
 pick the motion sensors, set the idle minutes (and "sleep in the day too" minutes if you want it off whenever nobody is around),
-and turn on **switch the backlight off**. The page then calls `fully.turnScreenOff()` / `turnScreenOn()` and this app really
+and tick **Turn the screen off too**. The page then calls `fully.turnScreenOff()` / `turnScreenOn()` and this app really
 switches the screen off and back on. The page keeps listening to Home Assistant while the screen is off, so motion wakes it.
 
 **B. Let Home Assistant decide, with commands over the network.** The app answers on port **2323** (password = kiosk PIN):
