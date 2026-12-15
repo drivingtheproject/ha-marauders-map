@@ -773,12 +773,19 @@
   A.tabs.backup = function (main, S) {
     var ctx = S.ctx;
     main.appendChild(el('h2', null, '💾 Backup'));
-    main.appendChild(el('p', 'ad-hint', 'Everything the family made: people, tasks, points, pages, floors, lists, the calendar, notes. Not in it: passwords and tokens for Home Assistant, Google, Outlook and Immich (set those again), and the photo files themselves.'));
-    var a = el('a', 'ph-btn', '⬇️ Download a backup');
+    var where = el('p', 'ad-hint', 'Saved on the server…');
+    main.appendChild(where);
+    fetch('api/storage', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (st) {
+      where.textContent = (st.engine === 'sqlite' ? '🗄 Saved in a SQLite database on the server (' + st.file + ', ' : '🗄 Saved in a JSON file on the server (' + st.file + ', ') +
+        Math.max(1, Math.round(st.size / 1024)) + ' KB).';
+    }).catch(function () { where.textContent = ''; });
+    main.appendChild(el('h3', null, 'Export as JSON'));
+    main.appendChild(el('p', 'ad-hint', 'One JSON file with everything the family made: people, tasks, points, pages, floors, lists, the calendar, notes and every setting. Not in it: passwords and tokens for Home Assistant, Google, Outlook, Immich and MQTT (set those again), and the photo files themselves.'));
+    var a = el('a', 'ph-btn', '⬇️ Export everything (JSON)');
     a.href = ctx.server.backupUrl(); a.download = 'professorhome-backup-' + D.dayKey() + '.json';
     main.appendChild(row(a));
-    main.appendChild(el('h2', null, 'Restore'));
-    main.appendChild(el('p', 'ad-hint', 'Restoring replaces everything on every screen. The server keeps a copy of what was there just before, in the list below.'));
+    main.appendChild(el('h3', null, 'Import JSON'));
+    main.appendChild(el('p', 'ad-hint', 'Importing replaces everything on every screen. The server keeps a copy of what was there just before, in the list below.'));
     var file = el('input'); file.type = 'file'; file.accept = '.json,application/json';
     file.onchange = function () {
       var f = file.files && file.files[0]; if (!f) return;
@@ -791,7 +798,7 @@
       };
       r.readAsText(f);
     };
-    main.appendChild(field('Restore from a downloaded file', file));
+    main.appendChild(field('Import an exported JSON file', file));
     main.appendChild(el('h3', null, 'Daily copies on the server (14 days)'));
     var list = el('div', 'ph-muted', 'Loading…');
     main.appendChild(list);

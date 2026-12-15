@@ -60,7 +60,7 @@ The same guides are built into the app as web pages: open `http://<server>:8099/
   a photo slideshow and the photo of the day.
 - **Screen.** A page designer, a sidebar menu chosen per person, night mode, volume control, full-screen
   smoke and doorbell alerts, and a guest card with a Wi-Fi QR code. It works on phones and tablets too.
-- **Grown-ups.** Every change goes in the log. It also has backups and restore, MQTT events and phone pings.
+- **Grown-ups.** Every change goes in the log. Data is kept in SQLite, with daily copies and export or import as JSON. It also has MQTT events and phone pings.
 
 ## Repository
 

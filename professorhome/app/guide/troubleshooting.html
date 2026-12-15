@@ -3,7 +3,7 @@
 <title>Troubleshooting · ProfessorHome guide</title><link rel="stylesheet" href="guide.css"></head>
 <body><div class="wrap">
 <button class="menu-btn" onclick="document.body.classList.toggle('open')">☰ ProfessorHome guide · Troubleshooting</button>
-<nav onclick="if(event.target.tagName==='A')document.body.classList.remove('open')"><a class="brand" href="index.html">ProfessorHome</a><div class="ver">Guide · version 3.31.0</div><a class="pg" href="index.html">Overview</a><a class="pg" href="setup.html">Setup</a><a class="pg" href="connections.html">Connections</a><a class="pg" href="map.html">The Marauder's Map</a><a class="pg" href="family.html">Family, kids and points</a><a class="pg" href="modules.html">Cards</a><a class="pg" href="screen.html">The screen</a><a class="pg" href="grown-ups-room.html">The Grown-ups' Room</a><a class="pg on" href="troubleshooting.html">Troubleshooting</a><a class="pg" href="developers.html">Developers</a><a class="pg" href="ha-card.html">Home Assistant card</a>
+<nav onclick="if(event.target.tagName==='A')document.body.classList.remove('open')"><a class="brand" href="index.html">ProfessorHome</a><div class="ver">Guide · version 3.32.0</div><a class="pg" href="index.html">Overview</a><a class="pg" href="setup.html">Setup</a><a class="pg" href="connections.html">Connections</a><a class="pg" href="map.html">The Marauder's Map</a><a class="pg" href="family.html">Family, kids and points</a><a class="pg" href="modules.html">Cards</a><a class="pg" href="screen.html">The screen</a><a class="pg" href="grown-ups-room.html">The Grown-ups' Room</a><a class="pg on" href="troubleshooting.html">Troubleshooting</a><a class="pg" href="developers.html">Developers</a><a class="pg" href="ha-card.html">Home Assistant card</a>
 <a class="back" href="../">← Back to the app</a></nav>
 <main>
 <h1 id="troubleshooting">Troubleshooting</h1>
@@ -18,7 +18,10 @@
 <p><strong>The dock shows 💧 or 🪣 when the tanks are fine.</strong> The app treats a tank sensor that's <strong>on</strong> as a problem. Pick the right sensors in 🔑 → Floors → 🏠 Dock station, and tell us if your robot reports it the other way round.</p>
 <p><strong>Google Calendar signs out after a week.</strong> Publish the app on Google's OAuth consent screen (Audience → Publish app).</p>
 <p><strong>A kid is locked out.</strong> A parent unlocks from ✅ Approvals, 👪 People or Switch person. Check their limits in People and the quiet times in 🌙 Night &amp; bedtime.</p>
-<p><strong>Forgot the parent PIN.</strong> Another parent can change it in 👪 People. If nobody can sign in, stop the server and edit <code>data/store.json</code> (back it up first): remove the <code>pin</code> from your member, start again, and set a new one.</p>
+<p><strong>Forgot the parent PIN.</strong> Another parent can change it in 👪 People. If nobody can sign in, remove your PIN with the small reset tool, then restart and set a new one in 👪 People. On the Synology: Container Manager → <strong>Container</strong> → <code>professorhome</code> → <strong>Terminal</strong> → <strong>Create</strong> → <code>sh</code>, then type:</p>
+<pre><code>node /opt/professorhome/server/reset-pin.js "Sam"</code></pre>
+<p>(with your name), and restart the container.</p>
+<p><strong>Which storage is in use?</strong> 🔑 → 💾 Backup says SQLite or JSON; <code>/api/ping</code> shows <code>storage</code>.</p>
 <p><strong>Something's broken after a change.</strong> 🔑 → 💾 Backup → go back to yesterday's copy. The current data is saved first.</p>
 <div class="pager"><a href="grown-ups-room.html">← The Grown-ups' Room</a><a href="developers.html">Developers →</a></div>
 </main></div></body></html>
