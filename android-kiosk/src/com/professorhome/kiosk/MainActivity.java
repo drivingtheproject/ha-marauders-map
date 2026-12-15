@@ -132,6 +132,7 @@ public class MainActivity extends Activity {
             ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).registerDefaultNetworkCallback(netCallback);
         } catch (Exception e) { Log.w(TAG, "network callback", e); }
 
+        MicGain.ctx = getApplicationContext();
         SpeakerRoute.apply(this);
         rootSetup();
         askMic();
@@ -324,7 +325,7 @@ public class MainActivity extends Activity {
     private String micJs;
 
     private void injectRawMic(WebView view) {
-        if (!Prefs.rawMic(this) && !Prefs.nativeMic(this)) return;
+        if (!Prefs.audioExtras(this) || (!Prefs.rawMic(this) && !Prefs.nativeMic(this))) return;
         if (micJs == null) {
             try (java.io.InputStream in = getAssets().open("kiosk-mic.js")) {
                 java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();

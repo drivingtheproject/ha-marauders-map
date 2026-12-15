@@ -130,6 +130,15 @@ final class RemoteServer extends Thread {
             case "setScreenBrightness": b.setScreenBrightness(num(u, "level", 128)); break;
             case "restartApp": b.restartApp(); break;
             case "micTest": return MicTest.run(act).put("gain", MicGain.apply()).put("status", "OK");
+            case "audioExtras": {
+                String on = u.getQueryParameter("on");
+                if (on != null) {
+                    Prefs.get(act).edit().putBoolean(Prefs.AUDIO_EXTRAS, !"0".equals(on) && !"false".equals(on)).apply();
+                    SpeakerRoute.apply(act);
+                    b.reload();
+                }
+                return new JSONObject().put("status", "OK").put("audioExtras", Prefs.audioExtras(act));
+            }
             case "speaker": return new JSONObject().put("status", "OK").put("forceUse", SpeakerRoute.apply(act)).put("outputs", SpeakerRoute.outputs(act));
             case "micGain": return MicGain.apply().put("status", "OK");
             case "deviceInfo": return new JSONObject(b.getInfo()).put("status", "OK");

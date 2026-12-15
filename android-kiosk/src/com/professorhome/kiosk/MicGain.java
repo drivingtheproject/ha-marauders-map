@@ -1,5 +1,6 @@
 package com.professorhome.kiosk;
 
+import android.content.Context;
 import android.util.Log;
 
 import org.json.JSONArray;
@@ -19,10 +20,13 @@ final class MicGain {
     private static final Pattern CARD = Pattern.compile("^\\s*(\\d+)\\s*\\[.*\\]:\\s*(.*)$");
     private static final Pattern RANGE = Pattern.compile("range\\s*(-?\\d+)\\s*->\\s*(-?\\d+)");
 
+    static Context ctx;
+
     static JSONObject apply() {
         JSONObject out = new JSONObject();
         try {
             if (!Root.available()) return out.put("error", "no root");
+            if (ctx != null && !Prefs.audioExtras(ctx)) return out.put("error", "audio extras are off");
             Root.Result cards = Root.run("cat /proc/asound/cards");
             JSONArray done = new JSONArray();
             for (String line : cards.out.split("\n")) {
