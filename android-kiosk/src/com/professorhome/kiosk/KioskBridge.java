@@ -305,7 +305,7 @@ public class KioskBridge {
     public String getKioskVersion() { return BuildInfo.VERSION; }
 
     @JavascriptInterface
-    public int getFullyVersionCode() { return 17; }
+    public int getFullyVersionCode() { return 18; }
 
     @JavascriptInterface
     public String getWebviewVersion() {

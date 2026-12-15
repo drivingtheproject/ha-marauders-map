@@ -587,19 +587,23 @@ public class MainActivity extends Activity {
         new Thread(new Runnable() {
             @Override public void run() {
                 if (!Root.available()) return;
-                if (Prefs.fixCards(MainActivity.this) && !cardsChecked) {
-                    cardsChecked = true;
-                    if (CardOrder.needed()) {
-                        String res = CardOrder.fix(MainActivity.this).optString("result");
-                        if ("fixed".equals(res)) ui.postDelayed(new Runnable() { @Override public void run() { reload(); } }, 3000);
-                    }
-                }
                 Root.run("pm grant " + pkg + " android.permission.RECORD_AUDIO",
                         "pm grant " + pkg + " android.permission.READ_EXTERNAL_STORAGE",
                         "appops set " + pkg + " WRITE_SETTINGS allow",
                         "dumpsys deviceidle whitelist +" + pkg,
                         "dpm set-active-admin " + pkg + "/.AdminReceiver");
                 MicGain.apply();
+                if (Prefs.fixCards(MainActivity.this) && !cardsChecked) {
+                    cardsChecked = true;
+                    for (int i = 0; i < 120 && !"1".equals(Root.run("getprop sys.boot_completed").out.trim()); i++) {
+                        try { Thread.sleep(1000); } catch (InterruptedException e) { return; }
+                    }
+                    try { Thread.sleep(15000); } catch (InterruptedException e) { return; }
+                    if (CardOrder.needed()) {
+                        String res = CardOrder.fix(MainActivity.this).optString("result");
+                        if ("fixed".equals(res)) ui.postDelayed(new Runnable() { @Override public void run() { reload(); } }, 3000);
+                    }
+                }
             }
         }, "root-setup").start();
     }

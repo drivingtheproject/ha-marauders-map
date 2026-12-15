@@ -57,24 +57,23 @@ final class CardOrder {
             if (usbDev.isEmpty() || codecDev.isEmpty() || codecDrv.isEmpty() || !usbDev.matches("\\d+-[\\d.]+"))
                 return out.put("error", "could not find the devices");
 
+            // The USB controller the mic hangs off (e.g. ff300000.usb, driver dwc2). Detaching the whole controller
+            // removes the device the same way pulling the plug does, so Android sees the mic leave and come back.
+            String[] ctl = controller(usbDev);
+            out.put("controller", ctl[0]).put("controllerDriver", ctl[1]);
+            if (ctl[0].isEmpty() || ctl[1].isEmpty()) return out.put("error", "could not find the USB controller");
+
             NativeMic.stop();
-            steps.put(step("echo " + usbDev + " > /sys/bus/usb/drivers/usb/unbind"));
-            steps.put(step("sleep 1"));
+            steps.put(step("echo " + ctl[0] + " > " + ctl[1] + "/unbind"));   // "unplug": mic card 0 goes away
+            steps.put(step("sleep 2"));
             steps.put(step("echo " + codecDev + " > " + codecDrv + "/unbind"));
             steps.put(step("sleep 1"));
-            steps.put(step("echo " + codecDev + " > " + codecDrv + "/bind"));
+            steps.put(step("echo " + codecDev + " > " + codecDrv + "/bind"));   // the codec takes card 0 again
             steps.put(step("sleep 1"));
-            // restart Android's audio service BEFORE the mic comes back, so the fresh service is told about the mic
-            steps.put(step("killall audioserver"));   // init restarts it; it opens card 0 = the codec again
-            steps.put(step("sleep 4"));
-            steps.put(step("echo " + usbDev + " > /sys/bus/usb/drivers/usb/bind"));
-            steps.put(step("sleep 3"));
-            // Android matched that first re-attach against its old card list (mic = card 0) and opened the codec.
-            // A second "replug", with nothing else changing, makes it find the mic on its new card, like plugging it in by hand.
-            steps.put(step("echo " + usbDev + " > /sys/bus/usb/drivers/usb/unbind"));
-            steps.put(step("sleep 3"));
-            steps.put(step("echo " + usbDev + " > /sys/bus/usb/drivers/usb/bind"));
-            steps.put(step("sleep 3"));
+            steps.put(step("killall audioserver"));   // init restarts it; it opens card 0 = the codec
+            steps.put(step("sleep 5"));
+            steps.put(step("echo " + ctl[0] + " > " + ctl[1] + "/bind"));     // "plug back in": mic becomes card 1
+            steps.put(step("sleep 5"));
             out.put("gain", MicGain.apply());          // the mic comes back with capture volume 0
             int[] after = cards();
             out.put("after", "usb card " + after[0] + ", codec card " + after[1]);
@@ -84,6 +83,52 @@ final class CardOrder {
         }
         try { out.put("steps", steps); } catch (Exception ignored) {}
         Log.i(MainActivity.TAG, "card order: " + out);
+        return out;
+    }
+
+    /** {controller device, its driver path} for a USB device like "1-1". */
+    static String[] controller(String usbDev) {
+        String bus = usbDev.split("-")[0];
+        String dev = Root.run("basename $(dirname $(readlink -f /sys/bus/usb/devices/usb" + bus + "))").out.trim();
+        String drv = Root.run("readlink -f $(dirname $(readlink -f /sys/bus/usb/devices/usb" + bus + "))/driver").out.trim();
+        return new String[]{dev, drv};
+    }
+
+    /** A soft "pull the plug and put it back" for the USB mic, in one of three ways (to compare on the frame). */
+    static JSONObject replug(String how) {
+        JSONObject out = new JSONObject();
+        JSONArray steps = new JSONArray();
+        try {
+            if (!Root.available()) return out.put("error", "no root");
+            int[] c = cards();
+            if (c[0] < 0) return out.put("error", "no USB sound card");
+            String usbDev = Root.run("basename $(dirname $(readlink -f /sys/class/sound/card" + c[0] + "/device))").out.trim();
+            out.put("usbDevice", usbDev).put("how", how);
+            NativeMic.stop();
+            if ("authorized".equals(how)) {
+                steps.put(step("echo 0 > /sys/bus/usb/devices/" + usbDev + "/authorized"));
+                steps.put(step("sleep 3"));
+                steps.put(step("echo 1 > /sys/bus/usb/devices/" + usbDev + "/authorized"));
+            } else if ("driver".equals(how)) {
+                steps.put(step("echo " + usbDev + " > /sys/bus/usb/drivers/usb/unbind"));
+                steps.put(step("sleep 3"));
+                steps.put(step("echo " + usbDev + " > /sys/bus/usb/drivers/usb/bind"));
+            } else {
+                String[] ctl = controller(usbDev);
+                out.put("controller", ctl[0]).put("controllerDriver", ctl[1]);
+                steps.put(step("echo " + ctl[0] + " > " + ctl[1] + "/unbind"));
+                steps.put(step("sleep 3"));
+                steps.put(step("echo " + ctl[0] + " > " + ctl[1] + "/bind"));
+            }
+            steps.put(step("sleep 5"));
+            out.put("gain", MicGain.apply());
+            int[] after = cards();
+            out.put("after", "usb card " + after[0] + ", codec card " + after[1]);
+        } catch (Exception e) {
+            try { out.put("error", String.valueOf(e.getMessage())); } catch (Exception ignored) {}
+        }
+        try { out.put("steps", steps); } catch (Exception ignored) {}
+        Log.i(MainActivity.TAG, "replug: " + out);
         return out;
     }
 
