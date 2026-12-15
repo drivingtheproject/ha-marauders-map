@@ -132,6 +132,7 @@ public class MainActivity extends Activity {
             ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).registerDefaultNetworkCallback(netCallback);
         } catch (Exception e) { Log.w(TAG, "network callback", e); }
 
+        SpeakerRoute.apply(this);
         rootSetup();
         askMic();
         startRemote();
@@ -434,6 +435,7 @@ public class MainActivity extends Activity {
             applyWebSettings();
             applyKeepOn();
             startRemote();
+            SpeakerRoute.apply(this);
             if (result == SettingsActivity.RESULT_RELOAD) loadStart();
             if (Prefs.url(this).isEmpty()) {
                 errorView.setText("No start address yet.\n\nTap here to set it.");
@@ -545,7 +547,7 @@ public class MainActivity extends Activity {
             else if (Intent.ACTION_POWER_DISCONNECTED.equals(a)) bridge.fire("unplugged");
             else if ("android.hardware.usb.action.USB_DEVICE_ATTACHED".equals(a)) {
                 // the sound card appears a moment after the device
-                ui.postDelayed(new Runnable() { @Override public void run() { MicGain.async(); } }, 3000);
+                ui.postDelayed(new Runnable() { @Override public void run() { MicGain.async(); SpeakerRoute.apply(MainActivity.this); } }, 3000);
             }
         }
     };

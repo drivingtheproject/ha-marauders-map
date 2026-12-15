@@ -96,7 +96,8 @@ public class KioskBridge {
         AudioManager am = audio();
         int s = stream(stream), max = am.getStreamMaxVolume(s);
         int pct = Math.max(MIN_VOLUME_PERCENT, Math.min(100, level));
-        int idx = Math.max(1, Math.round(pct * max / 100f));
+        int idx = Math.min(max, Math.max(1, Math.round(pct * max / 100f)));
+        if (am.getStreamVolume(s) == idx && !am.isStreamMute(s)) return;
         try {
             am.adjustStreamVolume(s, AudioManager.ADJUST_UNMUTE, 0);
             am.setStreamVolume(s, Math.min(max, idx), 0);
@@ -304,7 +305,7 @@ public class KioskBridge {
     public String getKioskVersion() { return BuildInfo.VERSION; }
 
     @JavascriptInterface
-    public int getFullyVersionCode() { return 12; }
+    public int getFullyVersionCode() { return 13; }
 
     @JavascriptInterface
     public String getWebviewVersion() {
@@ -451,6 +452,8 @@ public class KioskBridge {
             o.put("width", getDisplayWidth());
             o.put("height", getDisplayHeight());
             o.put("volume", getAudioVolume(AudioManager.STREAM_MUSIC));
+            o.put("outputs", SpeakerRoute.outputs(ctx));
+            o.put("speakerForced", Prefs.forceSpeaker(ctx));
             o.put("brightness", getScreenBrightness());
             o.put("screenOn", getScreenOn());
             o.put("mic", hasMicPermission());

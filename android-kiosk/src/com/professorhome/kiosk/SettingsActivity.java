@@ -40,7 +40,7 @@ public class SettingsActivity extends Activity {
 
     private LinearLayout box;
     private EditText url, pin, retry, zoom, port, boost;
-    private CheckBox ssl, keepOn, mic, rawMic, nativeMic, gate, autoplay, immersive, remote;
+    private CheckBox ssl, keepOn, mic, rawMic, nativeMic, gate, speaker, autoplay, immersive, remote;
     private RadioButton offPower, offDim;
     private TextView status;
 
@@ -64,6 +64,7 @@ public class SettingsActivity extends Activity {
         heading("Page");
         url = field("Start address (for example https://192.168.68.10:8443/ )", Prefs.url(this), InputType.TYPE_TEXT_VARIATION_URI);
         ssl = check("Accept self-signed certificates (the NAS's https)", Prefs.ignoreSsl(this));
+        speaker = check("Always play sound on the frame's speaker (not on a USB mic's headphone socket)", Prefs.forceSpeaker(this));
         mic = check("Allow the microphone (voice notes)", Prefs.mic(this));
         nativeMic = check("Record through the kiosk (most reliable with USB mics)", Prefs.nativeMic(this));
         boost = field("Mic boost when recording through the kiosk (1 = none, default 6)", String.valueOf(Prefs.micBoost(this)), InputType.TYPE_CLASS_NUMBER);
@@ -212,6 +213,7 @@ public class SettingsActivity extends Activity {
                 .putBoolean(Prefs.RAW_MIC, rawMic.isChecked())
                 .putBoolean(Prefs.NATIVE_MIC, nativeMic.isChecked())
                 .putBoolean(Prefs.NOISE_GATE, gate.isChecked())
+                .putBoolean(Prefs.FORCE_SPEAKER, speaker.isChecked())
                 .putInt(Prefs.MIC_BOOST, Math.max(1, Math.min(16, num(boost, 6))))
                 .putBoolean(Prefs.AUTOPLAY, autoplay.isChecked())
                 .putBoolean(Prefs.KEEP_ON, keepOn.isChecked())
