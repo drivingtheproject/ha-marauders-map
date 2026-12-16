@@ -36,6 +36,8 @@
     return api;
   }
   function choose(ctx, title, opts) { return ctx.ask(title, '', opts.map(function (o) { return { label: o[1], value: o[0] }; })); }
+  // the big celebration (core/celebrate.js), a moment after the last move shows
+  function party(title, sub, icon) { if (PH.celebrate) setTimeout(function () { PH.celebrate(title, sub, icon); }, 350); }
   function cheer(ctx, cfg, won) {
     if (!won || !(+cfg.points > 0) || !ctx.me || ctx.me.role !== 'kid') return;
     var me = ctx.me;
@@ -87,6 +89,7 @@
           if (w.line) w.line.forEach(function (i) { cells[i].classList.add('win'); });
           t.say(w.p === 'draw' ? 'A draw!' : mode === 'two' ? (w.p === 'X' ? '❌' : '⭕') + ' wins! 🎉' : w.p === 'X' ? 'You win! 🎉' : 'The frame wins this time');
           cheer(ctx, cfg, mode !== 'two' && w.p === 'X');
+          if (w.p !== 'draw' && (mode === 'two' || w.p === 'X')) party(mode === 'two' ? (w.p === 'X' ? '❌' : '⭕') + ' wins!' : 'You win!', 'Noughts & crosses');
           return true;
         }
         function play(i) {
@@ -143,7 +146,7 @@
         function say() { t.say(mode === 'two' ? (turn === 1 ? '🔴' : '🟡') + '’s turn' : turn === 1 ? 'Your turn 🔴' : 'Thinking…'); }
         function after(p) {
           var l = win(b, p);
-          if (l) { over = true; l.forEach(function (i) { cells[i].classList.add('win'); }); t.say(mode === 'two' ? (p === 1 ? '🔴' : '🟡') + ' wins! 🎉' : p === 1 ? 'You win! 🎉' : 'The frame wins this time'); cheer(ctx, cfg, mode !== 'two' && p === 1); return true; }
+          if (l) { over = true; l.forEach(function (i) { cells[i].classList.add('win'); }); t.say(mode === 'two' ? (p === 1 ? '🔴' : '🟡') + ' wins! 🎉' : p === 1 ? 'You win! 🎉' : 'The frame wins this time'); cheer(ctx, cfg, mode !== 'two' && p === 1); if (mode === 'two' || p === 1) party(mode === 'two' ? (p === 1 ? '🔴' : '🟡') + ' wins!' : 'You win!', 'Four in a row'); return true; }
           if (b.every(Boolean)) { over = true; t.say('A draw!'); return true; }
           return false;
         }
@@ -196,7 +199,7 @@
             tries++;
             if (open[0].p === open[1].p) {
               open.forEach(function (o) { o.c.classList.add('done'); }); open = []; found++;
-              if (found === n) { t.say('All found in ' + tries + ' goes! 🎉'); cheer(ctx, cfg, true); } else t.say(found + ' of ' + n + ' pairs · ' + tries + ' goes');
+              if (found === n) { t.say('All found in ' + tries + ' goes! 🎉'); cheer(ctx, cfg, true); party('All pairs found!', 'In ' + tries + ' goes', '🃏'); } else t.say(found + ' of ' + n + ' pairs · ' + tries + ' goes');
             } else {
               busy = true;
               setTimeout(function () { open.forEach(function (o) { o.c.classList.remove('up'); }); open = []; busy = false; }, 900);
@@ -260,7 +263,7 @@
         function put(v) {
           if (sel < 0 || puzzle[sel]) return;
           b[sel] = v; paint();
-          if (b.every(Boolean) && b.every(function (x, k) { return ok(b, N, box, k, x); })) { t.say('Solved! 🎉'); cheer(ctx, cfg, true); sel = -1; paint(); }
+          if (b.every(Boolean) && b.every(function (x, k) { return ok(b, N, box, k, x); })) { t.say('Solved! 🎉'); cheer(ctx, cfg, true); party('Sudoku solved!', null, '🧠'); sel = -1; paint(); }
         }
         function paint() {
           cells.forEach(function (x, k) {

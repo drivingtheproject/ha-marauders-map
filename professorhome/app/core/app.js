@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.35.2';
+  var VERSION = PH.VERSION = '3.36.0';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -538,6 +538,12 @@
           PH.ask('🔊 Volume', box, [{ label: 'Done', value: true }]);
         };
         foot.appendChild(vol);
+        // parental lock on: one tap locks this screen
+        if (PH.lock && PH.lock.on()) {
+          var lockb = item('🔒', 'Lock', 'ph-lockbtn'); lockb.title = 'Lock this screen';
+          lockb.onclick = function () { PH.lock.lockNow(); };
+          foot.appendChild(lockb);
+        }
       }
       var key = item('🔑', 'Grown-ups');
       var badge = U.el('span', 'ph-dbadge');

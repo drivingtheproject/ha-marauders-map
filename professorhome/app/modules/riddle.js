@@ -132,7 +132,7 @@
       function win() {
         solved = true;
         if (el._next) el._next();
-        ctx.toast('🎉 Yes! Well done!');
+        if (PH.celebrate) PH.celebrate('Well done!', 'Riddle solved', '🧩'); else ctx.toast('🎉 Yes! Well done!');
         var me = ctx.me;
         if (!me || me.role !== 'kid') return;
         var pts = +cfg.points || 0;

@@ -1819,6 +1819,28 @@
     main.appendChild(row(btn('Save theme', '', function () {
       S.save('changed the theme', function (c) { c.settings = Object.assign({}, c.settings, { theme: theme.value }); });
     })));
+
+    // parental lock: nobody uses any screen until a grown-up's PIN opens it (core/lock.js)
+    var lk = st.appLock || {};
+    main.appendChild(el('h2', null, '🔒 Parental lock'));
+    main.appendChild(el('p', 'ad-hint', 'A locked screen shows only a lock until a parent types their PIN. Once opened it stays open on that screen. Alerts and the night clock still show. Parents can lock any time with 🔒 in the side menu.'));
+    var lkOn = check(!!lk.on, 'Always start locked (a parent’s PIN opens each screen)');
+    var lkAfter = text(lk.after ? String(lk.after) : '0', '0'); lkAfter.type = 'number'; lkAfter.min = 0; lkAfter.style.width = '90px';
+    var lkEnt = entitySelect(ctx, ['input_boolean', 'switch', 'binary_sensor'], lk.entity || '');
+    main.appendChild(lkOn);
+    main.appendChild(field('Lock again after', lkAfter, 'Minutes without a touch before an opened screen locks again (with “Always start locked”). 0 = stays open until someone locks it.'));
+    main.appendChild(field('Lock from Home Assistant', lkEnt, 'Optional. When this turns ON every screen locks; OFF unlocks them all. An input_boolean (Helpers → Toggle, e.g. input_boolean.professorhome_lock) also follows locks and unlocks made here.'));
+    main.appendChild(row(
+      btn('Save lock', '', function () {
+        var on = lkOn.input.checked, after = Math.max(0, Math.round(+lkAfter.value || 0)), ent = (lkEnt.value || '').trim();
+        if (ent && !/^[a-z_]+\.[a-z0-9_]+$/.test(ent)) { PH.toast('That doesn’t look like an entity id'); return; }
+        if ((on || ent) && PH.lock) PH.lock.markOpen();     // this screen stays open for the grown-up turning it on
+        S.save(on || ent ? 'set up the parental lock' : 'turned off the parental lock', function (c) {
+          c.settings = Object.assign({}, c.settings, { appLock: { on: on, after: after, entity: ent || undefined } });
+        });
+      }),
+      btn('🔒 Lock this screen now', 'ghost', function () { if (PH.lock) { A.close(); PH.lock.lockNow(); } })
+    ));
   };
 
   // ── connections: Home Assistant, Immich, Google and Outlook, all in one place ──
