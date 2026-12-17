@@ -878,9 +878,12 @@ html[data-theme="bluey"] .ph-entpick .ep-chip.on { background: #41a7de; border-c
 .mmap-editbar { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; }
 .mmap-edithint { font-style: italic; opacity: .85; margin-right: 6px; }
 .mmap-edittools { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 3px; border-radius: 999px; background: rgba(var(--ink-rgb), .08); }
-.mmap-tool { min-width: 40px; height: 40px; border-radius: 999px; border: 1px solid rgba(var(--ink-rgb), .25); background: var(--parch); font-size: 20px; cursor: pointer; color: var(--ink); padding: 0 6px; }
+.mmap-tool { min-width: 40px; height: 40px; border-radius: 999px; border: 1px solid rgba(var(--ink-rgb), .25); background: var(--parch); font-size: 20px; cursor: grab; touch-action: none; color: var(--ink); padding: 0 6px; }
 .mmap-tool.wide { font-size: 15px; padding: 0 12px; }
 .mmap-tool:active { transform: scale(.94); }
+.mmap-ghost { position: fixed; z-index: 9999; pointer-events: none; transform: translate(-50%, -50%) scale(1.3); font-size: 30px; width: 52px; height: 52px; line-height: 52px; text-align: center; border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 4px 14px rgba(0,0,0,.35); opacity: .7; }
+.mmap-ghost.over { opacity: 1; box-shadow: 0 0 0 3px var(--accent, #c8102e), 0 4px 14px rgba(0,0,0,.35); }
+.mmap.dropping { outline: 3px dashed rgba(var(--ink-rgb), .5); outline-offset: -3px; }
 html[data-theme="bluey"] .mmap-tool { background: #fff; border-color: #41a7de; }
 .mmap-editpanel .ep-row { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid rgba(var(--ink-rgb), .1); }
 .mmap-editpanel .ep-rowmain { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 8px 2px; border: 0; background: none; text-align: left; cursor: pointer; color: inherit; font: inherit; }

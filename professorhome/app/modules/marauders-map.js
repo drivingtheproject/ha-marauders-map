@@ -1163,13 +1163,14 @@
         tabs.style.display = 'none';
         if (editBar) editBar.remove();
         editBar = U.el('div', 'mmap-editbar');
-        editBar.appendChild(U.el('span', 'mmap-edithint', '✎ ' + cur.name + ': drag to move · tap to change'));
+        editBar.appendChild(U.el('span', 'mmap-edithint', '✎ ' + cur.name + ': drag a tool onto the map to add · drag to move · tap to change'));
         // the toolbar: one button per kind of device or sensor to add, and the list of what is on this floor
         var tools = U.el('div', 'mmap-edittools');
         Object.keys(XKINDS).forEach(function (k) {
           var b = U.el('button', 'mmap-tool', XKINDS[k].icon);
           b.type = 'button'; b.title = 'Add: ' + XKINDS[k].label.replace(/^\S+\s/, ''); b.setAttribute('aria-label', b.title);
-          b.onclick = function () { addPanel(k); };
+          b.onclick = function () { if (!b._dragged) addPanel(k); b._dragged = false; };
+          toolDrag(b, k);
           tools.appendChild(b);
         });
         var listB = U.el('button', 'mmap-tool wide', '📋 On this floor'); listB.type = 'button'; listB.onclick = listPanel;
@@ -1179,6 +1180,39 @@
         var cancel = U.el('button', 'mmap-tab', 'Cancel'); cancel.onclick = editCancel;
         editBar.appendChild(save); editBar.appendChild(cancel);
         bar.appendChild(editBar);
+      }
+      // 3.38.0: drag a tool from the toolbar and drop it on the map: it is added where it lands
+      function toolDrag(b, k) {
+        b.addEventListener('pointerdown', function (e) {
+          if (e.button) return;
+          var sx = e.clientX, sy = e.clientY, ghost = null;
+          function inMap(ev) {
+            var r = map.getBoundingClientRect();
+            return ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom ? r : null;
+          }
+          function move(ev) {
+            if (!ghost) {
+              if (Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) < 8) return;
+              ghost = U.el('div', 'mmap-ghost', XKINDS[k].icon);
+              document.body.appendChild(ghost);
+              b._dragged = true; closePanel();
+            }
+            ev.preventDefault();
+            ghost.style.left = ev.clientX + 'px'; ghost.style.top = ev.clientY + 'px';
+            var over = !!inMap(ev);
+            ghost.classList.toggle('over', over); map.classList.toggle('dropping', over);
+          }
+          function up(ev) {
+            window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+            if (!ghost) return;
+            ghost.remove(); map.classList.remove('dropping');
+            var r = ev.type === 'pointerup' && inMap(ev);
+            if (r) addPanel(k, [+((ev.clientX - r.left) / r.width * 100).toFixed(2), +((ev.clientY - r.top) / r.height * 100).toFixed(2)]);
+            else ctx.toast('Drop it on the map to add it');
+            setTimeout(function () { b._dragged = false; }, 50);
+          }
+          window.addEventListener('pointermove', move, { passive: false }); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+        });
       }
       function editEnd() {
         editing = false; draft = null; closePanel();
@@ -1342,8 +1376,8 @@
         if (info.what === 'climate') { c.temperature = undefined; c.humidity = undefined; }
         preview();
       }
-      function addPanel(pre) {
-        var p = editPanel('＋ Add to ' + cur.name);
+      function addPanel(pre, at) {
+        var p = editPanel(at ? '＋ ' + XKINDS[pre].label + ' here' : '＋ Add to ' + cur.name);
         var kind = U.el('select');
         Object.keys(XKINDS).forEach(function (k) { var o = U.el('option', null, XKINDS[k].label); o.value = k; kind.appendChild(o); });
         if (typeof pre === 'string' && XKINDS[pre]) kind.value = pre;
@@ -1362,10 +1396,11 @@
           // it lands in the middle of what is showing; drag it to its place
           var mr = map.getBoundingClientRect(), sr = stage.getBoundingClientRect();
           var cx = ((sr.left + sr.width / 2) - mr.left) / mr.width * 100, cy = ((sr.top + sr.height / 2) - mr.top) / mr.height * 100;
+          if (at) { cx = at[0]; cy = at[1]; }
           draft.extras.push({ id: Date.now().toString(36), kind: kind.value, entity: ent.value.trim(), name: nm.value.trim() || undefined,
             x: +cx.toFixed(2), y: +cy.toFixed(2) });
           preview();
-          ctx.toast('Added: drag it to its place, then Save');
+          ctx.toast(at ? 'Added: Save when you are done' : 'Added: drag it to its place, then Save');
         }]]);
       }
 
