@@ -877,6 +877,19 @@ html[data-theme="bluey"] .ph-entpick .ep-chip.on { background: #41a7de; border-c
 .mmap-editbtn { font-size: 1.05em; }
 .mmap-editbar { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; }
 .mmap-edithint { font-style: italic; opacity: .85; margin-right: 6px; }
+.mmap-edittools { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 3px; border-radius: 999px; background: rgba(var(--ink-rgb), .08); }
+.mmap-tool { min-width: 40px; height: 40px; border-radius: 999px; border: 1px solid rgba(var(--ink-rgb), .25); background: var(--parch); font-size: 20px; cursor: pointer; color: var(--ink); padding: 0 6px; }
+.mmap-tool.wide { font-size: 15px; padding: 0 12px; }
+.mmap-tool:active { transform: scale(.94); }
+html[data-theme="bluey"] .mmap-tool { background: #fff; border-color: #41a7de; }
+.mmap-editpanel .ep-row { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid rgba(var(--ink-rgb), .1); }
+.mmap-editpanel .ep-rowmain { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 8px 2px; border: 0; background: none; text-align: left; cursor: pointer; color: inherit; font: inherit; }
+.mmap-editpanel .ep-rowic { font-size: 20px; width: 26px; text-align: center; }
+.mmap-editpanel .ep-rowtxt { display: flex; flex-direction: column; min-width: 0; }
+.mmap-editpanel .ep-rowtxt b { font-size: 14px; }
+.mmap-editpanel .ep-rowtxt small { font-size: 11px; opacity: .65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mmap-editpanel .ep-rowbtn { width: 36px; height: 36px; border-radius: 10px; border: 1px solid rgba(var(--ink-rgb), .2); background: transparent; cursor: pointer; font-size: 16px; color: inherit; }
+.mmap-editpanel .ep-rowbtn.danger { color: #b3261e; }
 .mmap.editing [data-mv] { pointer-events: auto !important; cursor: grab; outline: 2px dashed rgba(141, 42, 36, .85); outline-offset: 3px; border-radius: 6px; z-index: 6; touch-action: none; }
 .mmap.editing [data-mv].dragging { cursor: grabbing; outline-style: solid; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .45)); }
 .mmap.editing .mmap-doors, .mmap.editing .mmap-shutters, .mmap.editing .mmap-dev, .mmap.editing .mmap-vacuum, .mmap.editing .mmap-sunlight { pointer-events: none; opacity: .45; }

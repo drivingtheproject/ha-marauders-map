@@ -1164,10 +1164,20 @@
         if (editBar) editBar.remove();
         editBar = U.el('div', 'mmap-editbar');
         editBar.appendChild(U.el('span', 'mmap-edithint', '✎ ' + cur.name + ': drag to move · tap to change'));
-        var add = U.el('button', 'mmap-tab', '＋ Add'); add.onclick = addPanel;
+        // the toolbar: one button per kind of device or sensor to add, and the list of what is on this floor
+        var tools = U.el('div', 'mmap-edittools');
+        Object.keys(XKINDS).forEach(function (k) {
+          var b = U.el('button', 'mmap-tool', XKINDS[k].icon);
+          b.type = 'button'; b.title = 'Add: ' + XKINDS[k].label.replace(/^\S+\s/, ''); b.setAttribute('aria-label', b.title);
+          b.onclick = function () { addPanel(k); };
+          tools.appendChild(b);
+        });
+        var listB = U.el('button', 'mmap-tool wide', '📋 On this floor'); listB.type = 'button'; listB.onclick = listPanel;
+        tools.appendChild(listB);
+        editBar.appendChild(tools);
         var save = U.el('button', 'mmap-tab on', '💾 Save'); save.onclick = editSave;
         var cancel = U.el('button', 'mmap-tab', 'Cancel'); cancel.onclick = editCancel;
-        editBar.appendChild(add); editBar.appendChild(save); editBar.appendChild(cancel);
+        editBar.appendChild(save); editBar.appendChild(cancel);
         bar.appendChild(editBar);
       }
       function editEnd() {
@@ -1224,6 +1234,11 @@
         h.appendChild(x);
         panelEl.appendChild(h);
         el.appendChild(panelEl);
+        // just under the bar (the edit toolbar can wrap onto two lines)
+        try {
+          var er = el.getBoundingClientRect(), br = bar.getBoundingClientRect(), top = Math.max(8, br.bottom - er.top + 6);
+          panelEl.style.top = top + 'px'; panelEl.style.maxHeight = 'calc(100% - ' + (top + 12) + 'px)';
+        } catch (e) { /* keep the CSS place */ }
         return panelEl;
       }
       function pField(p, label, input) { var f = U.el('label', 'ep-field'); f.appendChild(U.el('span', null, label)); f.appendChild(input); p.appendChild(f); return input; }
@@ -1252,10 +1267,7 @@
               preview();
             }],
             reset,
-            ['🗑 Delete', function () {
-              draft.extras = draft.extras.filter(function (q) { return q.id !== x.id; });
-              delete draft.place['x:' + x.id]; preview();
-            }, 'ghost danger']
+            ['🗑 Delete', function () { removeThing(mv); }, 'ghost danger']
           ]);
           return;
         }
@@ -1275,29 +1287,66 @@
             preview();
           }],
           reset,
-          ['🗑 Take off the map', function () {
-            if (info.what === 'light') {
-              var n = (c.lights || []).length;
-              c.lights.splice(info.index, 1);
-              if (c.icons && c.icons.lights) c.icons.lights.splice(info.index, 1);
-              // the lights after it move up one: so do their places
-              for (var j = info.index; j < n; j++) {
-                var a = 'lamp:' + info.room + ':' + j, b = 'lamp:' + info.room + ':' + (j + 1);
-                if (draft.place[b]) draft.place[a] = draft.place[b]; else delete draft.place[a];
-              }
-              delete draft.place['lamp:' + info.room + ':' + (n - 1)];
-            }
-            if (info.what === 'motion') c.motion = undefined;
-            if (info.what === 'smoke') c.smoke = undefined;
-            if (info.what === 'climate') { c.temperature = undefined; c.humidity = undefined; }
-            preview();
-          }, 'ghost danger']
+          ['🗑 Take off the map', function () { removeThing(mv); }, 'ghost danger']
         ]);
       }
-      function addPanel() {
+      // everything on this floor that can be changed: tap a row to change it, 🗑 to take it off
+      function listPanel() {
+        var p = editPanel('📋 Devices & sensors on ' + cur.name);
+        var keys = Object.keys(movers).filter(function (k) { var i = movers[k].info; return i.extra || i.room; });
+        if (!keys.length) p.appendChild(U.el('p', 'ep-kind', 'Nothing yet: add one with the buttons above.'));
+        var icon = { light: '💡', motion: '👣', smoke: '🔥', climate: '🌡' };
+        keys.sort(function (a, b) { return String(movers[a].info.name).localeCompare(String(movers[b].info.name)); }).forEach(function (k) {
+          var mv = movers[k], i = mv.info, x = i.extra;
+          var r = U.el('div', 'ep-row');
+          var ic = x ? (XKINDS[x.kind] || XKINDS.sensor).icon : icon[i.what] || '📟';
+          var ent = x ? x.entity : i.what === 'light' ? ((R[i.room] || {}).cfg || {}).lights && R[i.room].cfg.lights[i.index]
+            : i.what === 'motion' ? (R[i.room].cfg || {}).motion : i.what === 'smoke' ? (R[i.room].cfg || {}).smoke : (R[i.room].cfg || {}).temperature;
+          var t = U.el('button', 'ep-rowmain');
+          t.type = 'button';
+          t.appendChild(U.el('span', 'ep-rowic', ic));
+          var txt = U.el('span', 'ep-rowtxt');
+          txt.appendChild(U.el('b', null, i.name || 'Thing'));
+          txt.appendChild(U.el('small', null, ent || 'no entity yet'));
+          t.appendChild(txt);
+          t.onclick = function () { openPanel(mv); };
+          r.appendChild(t);
+          var ed = U.el('button', 'ep-rowbtn', '✎'); ed.type = 'button'; ed.title = 'Change'; ed.onclick = function () { openPanel(mv); };
+          var del = U.el('button', 'ep-rowbtn danger', '🗑'); del.type = 'button'; del.title = 'Take it off the map';
+          del.onclick = function () { removeThing(mv); listPanel(); };
+          r.appendChild(ed); r.appendChild(del);
+          p.appendChild(r);
+        });
+        pButtons(p, [['＋ Add something', function () { addPanel(); }]]);
+      }
+      // take a device or sensor off the map (an added one, or one that belongs to a room)
+      function removeThing(mv) {
+        var info = mv.info;
+        if (info.extra) {
+          draft.extras = draft.extras.filter(function (q) { return q.id !== info.extra.id; });
+          delete draft.place['x:' + info.extra.id]; preview(); return;
+        }
+        var c = roomCfg(info.room);
+        if (info.what === 'light') {
+          var n = (c.lights || []).length;
+          c.lights.splice(info.index, 1);
+          if (c.icons && c.icons.lights) c.icons.lights.splice(info.index, 1);
+          for (var j = info.index; j < n; j++) {
+            var a = 'lamp:' + info.room + ':' + j, b = 'lamp:' + info.room + ':' + (j + 1);
+            if (draft.place[b]) draft.place[a] = draft.place[b]; else delete draft.place[a];
+          }
+          delete draft.place['lamp:' + info.room + ':' + (n - 1)];
+        }
+        if (info.what === 'motion') c.motion = undefined;
+        if (info.what === 'smoke') c.smoke = undefined;
+        if (info.what === 'climate') { c.temperature = undefined; c.humidity = undefined; }
+        preview();
+      }
+      function addPanel(pre) {
         var p = editPanel('＋ Add to ' + cur.name);
         var kind = U.el('select');
         Object.keys(XKINDS).forEach(function (k) { var o = U.el('option', null, XKINDS[k].label); o.value = k; kind.appendChild(o); });
+        if (typeof pre === 'string' && XKINDS[pre]) kind.value = pre;
         pField(p, 'What', kind);
         var holder = U.el('div');
         p.appendChild(holder);
