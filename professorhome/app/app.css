@@ -913,12 +913,12 @@ html[data-theme="bluey"] .mmap-editpanel { background: #fff; border-radius: 20px
 .ph-drawer { overflow-y: auto; scrollbar-width: none; }
 .ph-drawer::-webkit-scrollbar { display: none; }
 .ph-drawer-pages { flex: 1 1 auto; min-height: 160px; }        /* the page list scrolls; the grown-up buttons below stay in sight */
-.ph-drawer-foot { flex: 0 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.ph-drawer-foot { flex: 0 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(30px, 1fr)); gap: 4px; }
 .ph-drawer-foot > * { grid-column: 1 / -1; }
-.ph-drawer-foot > .ph-design, .ph-drawer-foot > .ph-themebtn, .ph-drawer-foot > .ph-volbtn { grid-column: auto; }
-.ph-drawer .ph-drawer-foot > .ph-design, .ph-drawer .ph-drawer-foot > .ph-themebtn, .ph-drawer .ph-drawer-foot > .ph-volbtn { min-height: 48px; padding: 4px 0; }
-.ph-drawer-foot > .ph-design .ph-dlabel, .ph-drawer-foot > .ph-themebtn .ph-dlabel, .ph-drawer-foot > .ph-volbtn .ph-dlabel { display: none; }
-.ph-drawer .ph-drawer-foot > .ph-design .ph-dicon, .ph-drawer .ph-drawer-foot > .ph-themebtn .ph-dicon, .ph-drawer .ph-drawer-foot > .ph-volbtn .ph-dicon { width: 34px; height: 34px; line-height: 34px; font-size: 20px; }
+.ph-drawer-foot > .ph-design, .ph-drawer-foot > .ph-themebtn, .ph-drawer-foot > .ph-volbtn, .ph-drawer-foot > .ph-lockbtn { grid-column: auto; }
+.ph-drawer .ph-drawer-foot > .ph-design, .ph-drawer .ph-drawer-foot > .ph-themebtn, .ph-drawer .ph-drawer-foot > .ph-volbtn, .ph-drawer .ph-drawer-foot > .ph-lockbtn { min-height: 48px; padding: 4px 0; }
+.ph-drawer-foot > .ph-design .ph-dlabel, .ph-drawer-foot > .ph-themebtn .ph-dlabel, .ph-drawer-foot > .ph-volbtn .ph-dlabel, .ph-drawer-foot > .ph-lockbtn .ph-dlabel { display: none; }
+.ph-drawer .ph-drawer-foot > .ph-design .ph-dicon, .ph-drawer .ph-drawer-foot > .ph-themebtn .ph-dicon, .ph-drawer .ph-drawer-foot > .ph-volbtn .ph-dicon, .ph-drawer .ph-drawer-foot > .ph-lockbtn .ph-dicon { width: 34px; height: 34px; line-height: 34px; font-size: 20px; }
 .ph-page.stacked.active { display: grid; align-content: start; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .ph-page.stacked .ph-slot { min-height: auto; }
 .ph-page.stacked .ph-module { flex: none; }
@@ -1352,3 +1352,29 @@ html[data-theme="bluey"] .mmap-dock { --dk-ink: #1d3557; --dk-body: #ffffff; --d
 .ad-menu tr:hover td { background: rgba(0, 0, 0, .04); }
 .ad-menu-n { font-weight: bold; }
 .ad-menu-n.none { color: #c62828; }
+
+/* ═════════ celebration (core/celebrate.js) ═════════ */
+.ph-party { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; background: rgba(10, 6, 2, .45); animation: ph-party-in .25s ease-out; cursor: pointer; }
+.ph-party.out { opacity: 0; transition: opacity .3s; }
+.ph-party-cv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ph-party-card { position: relative; text-align: center; padding: 4vmin 7vmin; border-radius: 24px; background: var(--parch); color: var(--ink);
+  box-shadow: 0 0 0 4px var(--gold, #d4a017), 0 20px 60px rgba(0, 0, 0, .5); animation: ph-party-pop .6s cubic-bezier(.2, 1.6, .4, 1) both; }
+.ph-party-icon { font-size: 16vmin; line-height: 1; animation: ph-party-bob 1.2s ease-in-out infinite; }
+.ph-party-title { font-size: 8vmin; font-weight: 800; margin-top: 1vmin; }
+.ph-party-sub { font-size: 3.4vmin; opacity: .8; margin-top: .6vmin; }
+html[data-theme="bluey"] .ph-party-card { background: #fff; color: #1d3f72; box-shadow: 0 0 0 6px #41a7de, 0 20px 60px rgba(20, 60, 110, .4); border-radius: 36px; }
+@keyframes ph-party-in { from { opacity: 0; } }
+@keyframes ph-party-pop { from { transform: scale(.3) rotate(-8deg); opacity: 0; } }
+@keyframes ph-party-bob { 50% { transform: translateY(-1.5vmin) rotate(6deg); } }
+
+/* ═════════ parental lock (core/lock.js): above the app and the Grown-ups' Room, under PIN pads, alerts and the night clock ═════════ */
+.ph-lock { position: fixed; inset: 0; z-index: 38; display: flex; align-items: center; justify-content: center; cursor: pointer;
+  background: var(--parch); background-image: radial-gradient(ellipse at 50% 30%, var(--parch-hi), var(--parch) 70%); color: var(--ink); }
+.ph-lock-card { text-align: center; padding: 4vmin; }
+.ph-lock-house { font-size: 4.2vmin; font-style: italic; opacity: .85; }
+.ph-lock-clock { font-size: 12vmin; font-weight: 700; line-height: 1.1; margin: 1vmin 0 3vmin; font-variant-numeric: tabular-nums; }
+.ph-lock-icon { font-size: 10vmin; line-height: 1; }
+.ph-lock-text { font-size: 3vmin; margin: 2vmin 0 3vmin; opacity: .8; }
+.ph-lock-btn { font-size: 3vmin; padding: 1.4vmin 5vmin; }
+html[data-theme="bluey"] .ph-lock { background: linear-gradient(#8fd3f4, #41a7de); color: #fff; }
+html[data-theme="bluey"] .ph-lock-clock { font-weight: 800; }

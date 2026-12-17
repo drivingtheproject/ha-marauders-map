@@ -92,6 +92,21 @@ People or Switch person, with their PIN.
 A quiet time can **end early**: when that day's homework tasks are done, and/or after reading enough minutes.
 A parent can also let a kid off for this time.
 
+## Parental lock
+
+🔑 → 🔐 **PIN & theme** → 🔒 **Parental lock**. A locked screen shows only the house name, the time and a lock. A parent's
+PIN opens it, and then it stays open on that screen.
+
+- **Always start locked**: every screen is locked until a parent opens it. **Lock again after** locks an opened screen
+  again after that many minutes without a touch (0 = stays open).
+- **Lock now**: 🔒 in the side menu (parents), or **🔒 Lock this screen now** in the same tab.
+- **Lock from Home Assistant**: pick an entity, best an `input_boolean` helper (Settings → Devices & services → Helpers →
+  Toggle, e.g. `input_boolean.professorhome_lock`). Turning it **on** locks every screen; **off** unlocks them all. Locking
+  or unlocking on a screen flips it too, so automations, the HA app and voice assistants stay in step. A `binary_sensor`
+  works one way (it can lock and unlock the screens, but the app can't change it).
+
+Safety alerts and the night clock still show over a locked screen.
+
 ## The log
 
 📜 **Log**: every tick, approval, reward, change and setting, with who and when. Also sent over MQTT if that's on.

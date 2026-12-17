@@ -30,7 +30,7 @@ Cards marked **HA** need Home Assistant. Everything else works without it.
 | **Pocket money** | Swap points for money, pay it out, history | Rate, money sign, step |
 | **Savings goals** | A jar per kid that fills up | Money sign, kids save (money / points / ask) |
 | **Riddle of the day** | Four answers to pick from, more riddles once solved | Points, extra riddles a day |
-| **Game zone** | Noughts and crosses, four in a row (two players or against the frame), memory match, sudoku (4×4, 9×9 easy or hard). Counts as screen time; locked during "homework first" | Points for a kid who wins |
+| **Game zone** | Noughts and crosses, four in a row (two players or against the frame), memory match, sudoku (4×4, 9×9 easy or hard). A win or a solved puzzle gets a big celebration (confetti in Bluey, golden sparks in Marauder, with a fanfare). Counts as screen time; locked during "homework first" | Points for a kid who wins |
 | **The week in our house** | Chores, points, reading, screen time, riddles and photos per kid for the week, plus a family total. Sunday evening it sums up the week | Show full screen on Sunday evening |
 
 ## Planning
