@@ -32,7 +32,7 @@
         var best = Math.max.apply(null, ms.map(function (m) { return m.points; }).concat(0));
         (conf.rewards || []).forEach(function (r) {
           var row = U.el('button', 'ph-reward' + (r.cost > best ? ' locked' : ''));
-          row.appendChild(U.el('span', 'ph-reward-icon', r.icon || '🎁'));
+          row.appendChild(U.el('span', 'ph-reward-icon', U.icon(r.icon, '🎁')));
           row.appendChild(U.el('span', 'ph-reward-name', r.name));
           row.appendChild(U.el('span', 'ph-reward-cost', PH.App.pointIcon() + ' ' + r.cost));
           row.onclick = function () { pick(r); };

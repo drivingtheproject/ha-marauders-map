@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.36.0';
+  var VERSION = PH.VERSION = '3.38.0';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -46,6 +46,11 @@
       if (U.sameDay(d, today)) return 'Today';
       if (U.sameDay(d, tom)) return 'Tomorrow';
       return d.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'short' });
+    },
+    // 3.37.1: an icon must be an emoji/symbol, not a word ("study" overlapped the task title)
+    icon: function (v, fb) {
+      v = String(v || '').trim();
+      return v && !/[A-Za-z0-9]/.test(v) && v.length <= 12 ? v : fb;
     },
     time: function (d, locale, h12) {
       return d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit', hour12: h12 });

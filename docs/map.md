@@ -89,7 +89,8 @@ Grown-ups tap **✎** in the map bar (it asks for a PIN). Then you can:
 
 - **Drag** any light, motion trail, smoke alarm or temperature reading to where it really is.
 - **Tap** one to change its entity, reset it, or take it off the map.
-- **＋ Add** your own extras: a light, switch, motion, smoke, door, temperature, humidity or any sensor.
+- **Add** from the toolbar: 💡 light, 🔌 switch, 👣 motion, 🔥 smoke, 🚪 door, 🌡 temperature, 💧 humidity or 📟 any sensor. **Drag** a tool onto the map and drop it where the device is, then pick its entity. Or tap a tool: it lands in the middle, and you drag it into place.
+- **📋 On this floor** lists every device and sensor on the floor with its entity: ✎ to change one, 🗑 to take it off the map.
 - **💾 Save** or **Cancel**.
 
 Doors, shutters and appliances are part of the drawing and can't be moved.

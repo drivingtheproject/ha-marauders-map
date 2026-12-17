@@ -1032,7 +1032,7 @@
     tasks.forEach(function (t) {
       var who = (t.assignees || []).map(function (id) { var m = D.member(cfg, id); return m ? m.name : null; }).filter(Boolean).join(', ') || 'nobody';
       var r = el('button', 'ad-item' + (t.paused ? ' paused' : ''));
-      r.appendChild(el('span', 'ad-icon', t.icon || '✨'));
+      r.appendChild(el('span', 'ad-icon', PH.util.icon(t.icon, '✨')));
       var b = el('span', 'ad-grow');
       b.appendChild(el('b', null, t.title));
       b.appendChild(el('div', 'ad-hint', who + ' · ' + repeatText(t.repeat) + ' · ' + (t.part || 'any') + (t.approval ? ' · needs OK' : '') + (t.paused ? ' · paused' : '')));
@@ -1048,7 +1048,7 @@
       t = t || { id: D.id(), title: '', icon: '', points: 5, assignees: [], repeat: { type: 'daily' }, part: 'any' };
       main.appendChild(el('h2', null, isNew ? 'New task' : t.title));
       var title = text(t.title, 'Make your bed');
-      var icon = text(t.icon, '🛏');
+      var icon = text(t.icon, '🛏 emoji only'); icon.maxLength = 12;
       var pts = num(t.points, 0);
       var picks = el('div', 'ad-faces'), chosen = (t.assignees || []).slice();
       ms.forEach(function (m) {
@@ -1092,7 +1092,7 @@
           if (r.type === 'once') r.date = date.value || D.dayKey();
           S.save((isNew ? 'added task ' : 'changed task ') + '“' + tt + '”', function (c) {
             c.tasks = c.tasks || [];
-            var rec = { id: t.id, title: tt, icon: icon.value.trim() || undefined, points: Math.max(0, +pts.value || 0), assignees: chosen,
+            var rec = { id: t.id, title: tt, icon: PH.util.icon(icon.value, undefined), points: Math.max(0, +pts.value || 0), assignees: chosen,
               repeat: r, part: part.value, approval: approval.input.checked || undefined, homework: homework.input.checked || undefined, paused: paused.input.checked || undefined };
             var i = c.tasks.map(function (x) { return x.id; }).indexOf(t.id);
             if (i >= 0) c.tasks[i] = rec; else c.tasks.push(rec);
@@ -1129,7 +1129,7 @@
       btn('Save rewards', '', function () {
         S.save('changed the rewards', function (c) {
           c.rewards = rows.filter(function (i) { return i.name.value.trim(); }).map(function (i) {
-            return { id: i.id, icon: i.icon.value.trim(), name: i.name.value.trim(), cost: Math.max(0, +i.cost.value || 0), screen: +i.screen.value > 0 ? +i.screen.value : undefined };
+            return { id: i.id, icon: PH.util.icon(i.icon.value, ''), name: i.name.value.trim(), cost: Math.max(0, +i.cost.value || 0), screen: +i.screen.value > 0 ? +i.screen.value : undefined };
           });
         });
       })
