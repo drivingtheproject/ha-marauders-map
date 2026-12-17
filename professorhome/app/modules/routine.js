@@ -41,7 +41,7 @@
           ts.forEach(function (t) {
             var st = D.status(act, day, t.id, m.id);
             var c = U.el('button', 'rt-card' + (st ? ' ' + st.state : ''));
-            c.appendChild(U.el('span', 'rt-pic', t.icon || '✨'));
+            c.appendChild(U.el('span', 'rt-pic', U.icon(t.icon, '✨')));
             c.appendChild(U.el('span', 'rt-name', t.title));
             c.appendChild(U.el('span', 'rt-tick', st && st.state === 'done' ? '✓' : st && st.state === 'pending' ? '⏳' : ''));
             c.onclick = function () {

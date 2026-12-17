@@ -271,7 +271,7 @@
       ts.forEach(function (t) {
         var st = D.status(act, day, t.id, m.id);
         var row = U.el('div', 'ph-task' + (st ? ' ' + st.state : ''));
-        row.appendChild(U.el('span', 'ph-task-icon', t.icon || '✨'));
+        row.appendChild(U.el('span', 'ph-task-icon', U.icon(t.icon, '✨')));
         var name = U.el('span', 'ph-task-name', t.title);
         if (st && st.state === 'pending') name.appendChild(U.el('small', null, 'waiting for a grown-up'));
         if (st && st.state === 'missed') name.appendChild(U.el('small', 'late', 'not done · \u2212' + Math.abs(st.pts || 0) + ' points'));
