@@ -99,6 +99,30 @@ mode: restart
 
 Any other "sleep" / "wake" message (a button, a schedule, a voice command, an MQTT message) can call the same two actions.
 
+## Motion sensor (the frame's own PIR)
+
+The S101 kernel has a `pir_gpio_status` file, but that only proves the driver is there, not that a sensor is fitted.
+The kiosk looks for the file at start (root), reads it twice a second, and when it reads "motion" it wakes a dark
+screen, counts as a touch for the idle timer and fires the page event `onMotion` (Fully's name). Untick
+*Wake the screen when the frame's own motion sensor sees someone* in the settings to stop it.
+
+Check it: `http://<frame>:7979/?cmd=pir&find=1&password=1234` (or *Test the motion sensor* in the settings). Wave at the
+frame and ask again: `"changed": true` means it works; `found: false` or a value that never changes means no sensor.
+By hand over adb:
+
+    .\adb shell "su -c 'find /sys /proc -name \"*pir*\" 2>/dev/null'"
+    .\adb shell "su -c 'while true; do cat <path>; sleep 0.5; done'"
+
+## Updates without adb
+
+The kiosk reads [`build/version.json`](build/version.json) from this repository's `main` branch every 6 hours. When a
+newer version is there it downloads `build/ProfessorHome.apk`, checks its SHA-256, that it is this app and that it is
+signed with the **same key**, then installs it with root (`pm install -r`) once nobody has touched the frame for
+10 minutes, and starts again. So merging a PR that changes the APK updates the frame. Turn it off with *Update the
+kiosk by itself* in the settings; *Check for a kiosk update now* installs straight away;
+`?cmd=update` checks and `?cmd=update&install=1` installs over the network. The first version with this (1.5.0) still
+goes on with adb once.
+
 ## Microphone not recording?
 
 The kiosk asks the page's mic **without echo cancellation** by default (setting "Plain mic"): with echo cancellation on,

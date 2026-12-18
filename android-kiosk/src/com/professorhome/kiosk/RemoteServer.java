@@ -18,7 +18,8 @@ import java.net.Socket;
  *   http://<frame>:7979/?cmd=screenOff&password=<kiosk PIN>
  *
  * Commands: screenOn, screenOff, toggleScreen, reload, loadStartUrl, loadUrl&url=, setAudioVolume&level=0-100,
- * setScreenBrightness&level=0-255, restartApp, micGain (USB mic capture to max), micTest (~15 s, speak meanwhile), deviceInfo (or no cmd). Fully-Kiosk-style names; answers JSON.
+ * setScreenBrightness&level=0-255, restartApp, micGain (USB mic capture to max), micTest (~15 s, speak meanwhile),
+ * pir (motion sensor; &find=1 lists candidate files, &on=0|1), update (check GitHub; &install=1 installs a newer kiosk), deviceInfo (or no cmd). Fully-Kiosk-style names; answers JSON.
  * Switched off in the kiosk settings, or by leaving the PIN empty.
  */
 final class RemoteServer extends Thread {
@@ -157,6 +158,17 @@ final class RemoteServer extends Thread {
                 return new JSONObject().put("status", "OK").put("idleSleepMinutes", Prefs.idleMin(act));
             }
             case "speaker": return new JSONObject().put("status", "OK").put("forceUse", SpeakerRoute.apply(act)).put("outputs", SpeakerRoute.outputs(act));
+            case "pir": case "motion": {
+                if (u.getQueryParameter("on") != null) {
+                    Prefs.get(act).edit().putBoolean(Prefs.PIR, !"0".equals(u.getQueryParameter("on"))).apply();
+                    final MainActivity a = act;
+                    a.ui.post(new Runnable() { @Override public void run() { a.startPir(); } });
+                }
+                JSONObject r = Pir.status(act).put("status", "OK");
+                if ("1".equals(u.getQueryParameter("find"))) r.put("candidates", Pir.candidates());
+                return r;
+            }
+            case "update": return ("1".equals(u.getQueryParameter("install")) ? Updater.update(act) : Updater.check(act)).put("cmd", "update");
             case "micGain": return MicGain.apply().put("status", "OK");
             case "deviceInfo": return new JSONObject(b.getInfo()).put("status", "OK");
             default: return new JSONObject().put("status", "Error").put("statustext", "unknown cmd " + cmd);
