@@ -10,6 +10,7 @@ Cards marked **HA** need Home Assistant. Everything else works without it.
 |---|---|---|
 | **Marauder's Map** · HA | The living house map. See [The Marauder's Map](map.md) | Floor, all floors at once, follow motion, thresholds, stretch, ink-in, spells, people, energy, ✎ |
 | **Clock** | Time, date, next sunrise or sunset | Show seconds |
+| **Voice assistant** · HA | A big 🎙 talk button, what the assistant is doing and its last answer, example questions. See [Voice assistant](assistant.md) | Hide the example questions |
 | **Who's home** · HA | Everyone's face, home or where they are, and minutes until home (travel-time sensor in 👪 People) | One small row |
 | **Energy today** · HA | Power now, the solar share, today's kWh and cost, and a line of the last hours | Power, solar, today, cost sensors; watts that count as a lot |
 | **Leaving home** · HA | What's still open, on or unlocked (doors, windows, lights, locks, garage, TV, robot). **All off** turns off the lights and the TV | Leave out, a script to run too, also lock the locks |

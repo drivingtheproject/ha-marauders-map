@@ -27,6 +27,7 @@ Every parent sees every tab. **Switch person** and **Done** are at the top right
 | 📅 **Calendars** | Name and colour each calendar, choose where new events go |
 | 🏠 **Floors** | The map's entities per floor and room, icons, doors, shutters, appliances, the robot vacuum and its calibration, the dock, new floors |
 | 🪄 **Spells** | Map spell buttons: name, Bluey name, icon, and the scene, script or automation it runs |
+| 🎙 **Assistant** | The voice assistant on or off, its name, which Home Assistant voice assistant answers, listening mode (wake word), night, spoken answers, kids, this screen. See [Voice assistant](assistant.md) |
 | 🛎 **Guests** | Wi-Fi name, password and security for the QR code, house rules, door code (with a PIN to show it), a note |
 | 💾 **Backup** | Where data is kept (SQLite), **Export everything (JSON)**, **Import JSON**, go back to a daily copy |
 | ⚙️ **Settings** | Theme, kids use their PIN, back to the first page after, the frame rests on, kids switch back after, kids' screen-time defaults, the shopping list for "add to the list", where new events go, photo slideshow after |

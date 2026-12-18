@@ -4,6 +4,8 @@
  *   GET  /api/hass/status     { url, shared, ok, version, error }   shared = a token is saved
  *   POST /api/hass/setup      { url, token }  checks it against HA, then keeps it (token optional to keep the old one)
  *   POST /api/hass/forget     drops the token
+ *   GET  /api/hass/tts/<file> the assistant's spoken answer (HA's /api/tts_proxy/<file>), passed through so a screen
+ *                             on https can play it (HA on plain http would be blocked as mixed content)
  *   WS   /api/hass/websocket  HA's WebSocket API, relayed: the screen's first message (its "auth") is
  *                             swapped for one carrying the saved token; after that the bytes pass straight through.
  */
@@ -47,6 +49,22 @@ module.exports = function (h) {
       saveSecrets();
       setHassUrl(url, true);
       return send(res, 200, Object.assign({ ok: true }, info));
+    }
+    if (rest.startsWith('tts/') && m === 'GET') {
+      const name = rest.slice(4), url = hassUrl();
+      if (!/^[\w.-]{1,200}$/.test(name)) return fail(res, 400, 'bad name');
+      if (!url) return fail(res, 409, 'Home Assistant is not set up on the server');
+      let r;
+      try {
+        r = await fetch(url + '/api/tts_proxy/' + name, { headers: s().token ? { Authorization: 'Bearer ' + s().token } : {} });
+      } catch (e) { return fail(res, 502, 'Could not reach Home Assistant'); }
+      if (!r.ok || !r.body) return fail(res, r.status === 404 ? 404 : 502, 'Home Assistant answered ' + r.status);
+      res.writeHead(200, { 'Content-Type': r.headers.get('content-type') || 'audio/mpeg', 'Cache-Control': 'no-store' });
+      const rd = r.body.getReader();
+      try {
+        for (;;) { const c = await rd.read(); if (c.done) break; if (!res.write(Buffer.from(c.value))) await new Promise(ok => res.once('drain', ok)); }
+      } catch (e) { /* HA or the screen went away */ }
+      return res.end();
     }
     if (rest === 'forget' && m === 'POST') {
       secrets().hass = {};

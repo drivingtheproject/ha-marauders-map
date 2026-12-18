@@ -154,6 +154,8 @@
       clearInterval(this._ping);
       var p = this._pending; this._pending = {};
       Object.keys(p).forEach(function (id) { p[id].reject(new Error('connection lost')); });
+      var st = this._streams || {}; this._streams = {};
+      Object.keys(st).forEach(function (id) { try { st[id]({ type: 'error', data: { code: 'connection-lost', message: 'connection lost' } }); } catch (e) { console.error(e); } });
       this._subs = {};
       if (this.status === 'auth_invalid' || this._closed) return;
       this._scheduleRetry();
@@ -288,6 +290,42 @@
         if (ev.r) ev.r.forEach(function (id) { delete st[id]; changed.push(id); });
         self._emit(changed);
       };
+    },
+
+    // A one-off command that answers with a stream of events (assist_pipeline/run). Not restored after a
+    // reconnect: onEvent gets { type: 'error', data: { code: 'connection-lost' } } instead. Returns { id, ready, close }.
+    stream: function (msg, onEvent) {
+      var self = this, m = JSON.parse(JSON.stringify(msg)), done = false;
+      var ready = self.send(m);
+      var id = m.id;
+      var lost = function (ev) { if (!done) { done = true; onEvent(ev); } };
+      if (id != null) { self._subs[id] = function (ev) { if (!done) onEvent(ev); }; (self._streams = self._streams || {})[id] = lost; }
+      ready.catch(function (e) {
+        if (done) return;
+        done = true; delete self._subs[id]; if (self._streams) delete self._streams[id];
+        onEvent({ type: 'error', data: { code: e.message === 'connection lost' ? 'connection-lost' : (e.code || 'failed'), message: e.message } });
+      });
+      return {
+        id: id, ready: ready,
+        close: function (cancel) {
+          if (done) return;
+          done = true;
+          if (self._streams) delete self._streams[id];
+          if (id != null && self._subs[id]) {
+            delete self._subs[id];
+            if (cancel) self.send({ type: 'unsubscribe_events', subscription: id }).catch(function () {});
+          }
+        }
+      };
+    },
+    // raw bytes to a binary handler (the microphone for assist_pipeline/run): [handler id][16-bit PCM]
+    sendBinary: function (handler, bytes) {
+      if (!this.ws || this.ws.readyState !== 1 || this.status !== 'connected') return false;
+      var n = bytes ? bytes.byteLength : 0, out = new Uint8Array(1 + n);
+      out[0] = handler;
+      if (n) out.set(new Uint8Array(bytes.buffer || bytes, bytes.byteOffset || 0, n), 1);
+      this.ws.send(out.buffer);
+      return true;
     },
 
     callService: function (domain, service, data, target, returnResponse) {

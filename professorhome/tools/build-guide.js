@@ -19,6 +19,7 @@ const PAGES = [
   ['docs/modules.md', 'modules.html', 'Cards'],
   ['docs/screen.md', 'screen.html', 'The screen'],
   ['docs/grown-ups-room.md', 'grown-ups-room.html', "The Grown-ups' Room"],
+  ['docs/assistant.md', 'assistant.html', 'Voice assistant'],
   ['docs/troubleshooting.md', 'troubleshooting.html', 'Troubleshooting'],
   ['docs/developers.md', 'developers.html', 'Developers'],
   ['docs/ha-card.md', 'ha-card.html', 'Home Assistant card'],
