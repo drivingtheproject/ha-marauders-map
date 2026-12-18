@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.40.0';
+  var VERSION = PH.VERSION = '3.40.1';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -469,7 +469,11 @@
       App.current = i;
       App.currentId = App.visible && App.visible[i] ? App.visible[i].id : null;
       App.pages.forEach(function (p, pi) { p.classList.toggle('active', pi === i); });
-      document.querySelectorAll('.ph-drawer .ph-navpage').forEach(function (b, bi) { b.classList.toggle('active', bi === i); });
+      document.querySelectorAll('.ph-drawer .ph-navpage').forEach(function (b, bi) {
+        b.classList.toggle('active', bi === i);
+        // the side menu (or the phone's bottom bar) scrolls so the page you are on is in sight
+        if (bi === i && b.scrollIntoView) { try { b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {} }
+      });
       var entered = App._shownId !== App.currentId || App._shownAt !== i;
       App._shownId = App.currentId; App._shownAt = i;
       App.instances.forEach(function (inst) { if (inst._page === i && inst.onShow) inst.onShow(entered); });
@@ -772,23 +776,30 @@
       else loadScript('core/admin.js?v=' + VERSION).then(go);
     },
 
+    // Timers by the wall clock, not setTimeout alone: when the frame's screen goes off, Android freezes the page's
+    // timers, so a kid who walked away would still be on the frame hours later. A check every 15 s (and whenever the
+    // page comes back) compares the time of the last touch with now.
     idle: function (secs, saverMin, kidMin) {
-      clearTimeout(App._idleT); clearTimeout(App._saverT); clearTimeout(App._kidT);
-      function reset() {
-        clearTimeout(App._idleT); clearTimeout(App._saverT); clearTimeout(App._kidT);
-        if (App.draft) return;
-        if (secs && App.pages.length > 1) App._idleT = setTimeout(function () {
-          if (App.current !== 0 && !document.querySelector('.ph-admin,.ph-modal-back')) App.show(0);
-        }, secs * 1000);
-        if (saverMin) App._saverT = setTimeout(App.screensaver, saverMin * 60000);
-        var me = App.profile();
-        if (kidMin && me && me.role === 'kid') App._kidT = setTimeout(App.kidTimeUp, kidMin * 60000);
-      }
+      App._idleCfg = { secs: secs || 0, saver: saverMin || 0, kid: kidMin || 0 };
       if (!App._idleBound) {
-        ['touchstart', 'mousedown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { App._idleBound(); }, { passive: true }); });
+        App._idleBound = function () { App._lastTouch = Date.now(); App._saverFired = false; };
+        ['touchstart', 'mousedown', 'keydown', 'pointerdown'].forEach(function (ev) { document.addEventListener(ev, App._idleBound, { passive: true, capture: true }); });
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) App.idleCheck(); });
+        window.addEventListener('focus', App.idleCheck);
+        setInterval(App.idleCheck, 15000);
+        App._lastTouch = Date.now();
       }
-      App._idleBound = reset;
-      reset();
+      // a new person on the frame starts their own count
+      var me = App.profile(), who = me ? me.id : '';
+      if (App._idleWho !== who) { App._idleWho = who; App._lastTouch = Date.now(); }
+    },
+    idleCheck: function () {
+      var c = App._idleCfg; if (!c || App.draft) return;
+      var gone = Date.now() - (App._lastTouch || Date.now()), busy = document.querySelector('.ph-admin,.ph-designing');
+      var me = App.profile();
+      if (c.kid && me && me.role === 'kid' && gone >= c.kid * 60000 && !busy) { App.kidTimeUp(); return; }
+      if (c.secs && App.pages && App.pages.length > 1 && App.current !== 0 && gone >= c.secs * 1000 && !busy && !document.querySelector('.ph-modal-back')) App.show(0);
+      if (c.saver && gone >= c.saver * 60000 && !App._saverFired && App.screensaver) { App._saverFired = true; App.screensaver(); }
     },
 
     // full-screen photos when nobody has touched the frame for a while; a touch brings the map back

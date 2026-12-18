@@ -1705,7 +1705,8 @@
         if (!spellBar.children.length) return;
         spellBar.classList.remove('compact');
         var one = spellBar.firstChild.offsetHeight || 44;
-        var wraps = spellBar.offsetHeight > one * 1.5 || bar.scrollWidth > bar.clientWidth + 2 || bar.offsetHeight > one * 1.9 + 16;
+        var wraps = spellBar.offsetHeight > one * 1.5 || bar.scrollWidth > bar.clientWidth + 2 || bar.offsetHeight > one * 1.9 + 16 ||
+          [].some.call(bar.children, function (c) { return c.offsetHeight && c.offsetTop > spellBar.offsetTop + one * 0.8; });
         spellBar.classList.toggle('compact', wraps);
       }
       window.addEventListener('resize', function () { setTimeout(fitBar, 60); });
