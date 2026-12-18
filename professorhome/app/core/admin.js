@@ -347,7 +347,7 @@
     var isAdmin = D.canManage(me);   // every parent gets every page, settings included
     var tabs = [
       ['approvals', '✅ Approvals'], ['people', '👪 People'], ['tasks', '🧹 Tasks'],
-      ['rewards', '🎁 Rewards'], ['rota', '🔄 Chore rota'], ['bag', '🎒 School bag'], ['lists', '🛒 Lists'], ['bins', '🗑 Bins'], ['alerts', '🚨 Alerts'], ['sound', '🔊 Sound'], ['night', '🌙 Night & bedtime'], ['phones', '📱 Phone pings'], ['photos', '🖼 Photos'], ['log', '📜 Log']
+      ['rewards', '🎁 Rewards'], ['rota', '🔄 Chore rota'], ['bag', '🎒 School bag'], ['lists', '🛒 Lists'], ['bins', '🗑 Bins'], ['features', '✨ Wall features'], ['alerts', '🚨 Alerts'], ['sound', '🔊 Sound'], ['night', '🌙 Night & bedtime'], ['phones', '📱 Phone pings'], ['photos', '🖼 Photos'], ['log', '📜 Log']
     ];
     tabs = tabs.concat([['me', '🔐 PIN & theme']]);
     if (isAdmin) tabs = [['home', '🏡 Home'], ['connections', '🔌 Connections']].concat(tabs).concat([['menu', '🧭 Sidebar menu'], ['pages', '🗂 Pages'], ['calendars', '📅 Calendars'], ['floors', '🏠 Floors'], ['spells', '🪄 Spells'], ['assistant', '🎙 Assistant'], ['guests', '🛎 Guests'], ['backup', '💾 Backup'], ['settings', '⚙️ Settings']]);
@@ -544,6 +544,152 @@
           }) });
         });
       })));
+  };
+
+  // ── ✨ wall features: the photo screensaver, the doorbell, the morning briefing, message pop-ups, chore streaks,
+  //    energy and bin night. Each one on or off for the whole house, with its own settings. ──
+  A.tabs.features = function (main, S) {
+    var ctx = S.ctx, st = ctx.store.config.settings || {};
+    function time(v) { var i = text(v, ''); i.type = 'time'; i.className = 'ad-small ad-time'; return i; }
+    function section(icon, title, hint, isOn) {
+      var box = el('div', 'ad-box ad-feature');
+      var head = el('div', 'ad-feature-head');
+      var sw = check(isOn, '');
+      sw.classList.add('ad-switch');
+      head.appendChild(el('h2', 'ad-grow', icon + ' ' + title));
+      head.appendChild(sw);
+      box.appendChild(head);
+      if (hint) box.appendChild(el('p', 'ad-hint', hint));
+      var inner = el('div', 'ad-feature-body');
+      box.appendChild(inner);
+      function show() { box.classList.toggle('off', !sw.input.checked); }
+      sw.input.addEventListener('change', show); show();
+      main.appendChild(box);
+      return { on: sw.input, body: inner };
+    }
+    main.appendChild(el('p', 'ad-hint', 'Turn each one on or off for every screen. They all work without Home Assistant except the doorbell and energy (the voice is Home Assistant’s when it is connected, otherwise the screen’s own).'));
+    var hasHA = !!ctx.hass || PH.App.mock;
+
+    // photo screensaver
+    var sv = PH.saver.cfg();
+    var fs = section('🖼', 'Photo screensaver', 'When nobody touches the frame for a while it shows photos with the time and the weather. At night it goes dark instead.', sv.on);
+    var svMin = num(sv.minutes || 5, 1), svSec = num(sv.seconds || 15, 5);
+    var svSrc = select([['all', 'Immich albums and uploaded photos'], ['immich', 'Only Immich albums'], ['uploads', 'Only photos uploaded here'], ['onthisday', 'On this day in earlier years (Immich)']], sv.source || 'all');
+    var svDark = select([['night', 'Dark at night (the 🌙 night screen’s hours)'], ['own', 'Dark between these hours'], ['never', 'Never dark']], sv.dark || 'night');
+    var svFrom = time(sv.darkFrom || '22:00'), svTo = time(sv.darkTo || '06:30');
+    var svPan = check(sv.pan !== false, 'Slow zoom on each photo'), svClock = check(sv.clock !== false, 'Show the time'), svWx = check(sv.weather !== false, 'Show the weather (needs the home’s place in 🏡 Home)');
+    fs.body.appendChild(row(field('Start after (minutes untouched)', svMin), field('Seconds per photo', svSec), field('Photos', svSrc)));
+    var albBox = el('div', 'ph-muted', 'Looking for Immich albums…'), albPick = null;
+    fs.body.appendChild(field('Immich albums (none picked = the ones in 🔌 Connections)', albBox));
+    ctx.server.immich('albums').then(function (as) {
+      albBox.textContent = '';
+      if (!as.length) { albBox.textContent = 'No albums in Immich yet.'; return; }
+      albPick = picks(as.map(function (a) { return [a.id, a.name + ' (' + a.count + ')']; }), sv.albums || []);
+      albBox.appendChild(albPick);
+    }, function () { albBox.textContent = 'Immich is not connected (🔌 Connections). Uploaded photos still work.'; });
+    var darkRow = row(field('From', svFrom), field('Until', svTo));
+    fs.body.appendChild(row(field('At night', svDark)));
+    fs.body.appendChild(darkRow);
+    function showDark() { darkRow.style.display = svDark.value === 'own' ? '' : 'none'; }
+    svDark.onchange = showDark; showDark();
+    fs.body.appendChild(svPan); fs.body.appendChild(svClock); fs.body.appendChild(svWx);
+    fs.body.appendChild(row(btn('🖼 Try it now', 'ghost small', function () { A.close(); setTimeout(function () { PH.saver.start({ test: true }); }, 300); })));
+
+    // doorbell
+    var db = st.doorbell || {};
+    var fd = section('🔔', 'Doorbell and front door', 'When the doorbell rings, every screen shows the door camera live, with a button to unlock the door. Needs Home Assistant.', db.on);
+    var dbBtn = entitySelect(ctx, ['binary_sensor', 'event', 'sensor', 'input_boolean'], db.button || ''), dbCam = entitySelect(ctx, ['camera'], db.camera || ''), dbLock = entitySelect(ctx, ['lock'], db.lock || '');
+    var dbName = text(db.name || '', 'Front door'), dbStay = num(db.stay || 90, 10);
+    var dbLive = check(db.live !== false, 'Live video (falls back to a new picture every 2 seconds)'), dbPin = check(db.pin !== false, 'Unlocking needs a grown-up’s PIN'), dbOpen = check(db.open, 'Open the door instead of unlocking it (door openers / buzzers)'), dbSay = check(db.say, 'Say “Someone is at the front door” out loud');
+    fd.body.appendChild(row(field('Doorbell button', dbBtn), field('Camera', dbCam)));
+    fd.body.appendChild(row(field('Door lock (optional)', dbLock), field('Name', dbName), field('Close by itself after (seconds)', dbStay)));
+    [dbLive, dbPin, dbOpen, dbSay].forEach(function (c) { fd.body.appendChild(c); });
+    if (!hasHA) fd.body.appendChild(el('p', 'ad-hint', 'Home Assistant is not connected on this screen, so the lists of sensors are empty: connect it in 🔌 Connections.'));
+    fd.body.appendChild(row(btn('🔔 Try it', 'ghost small', function () { A.close(); setTimeout(function () { PH.alerts.test('doorbell'); }, 300); })));
+
+    // morning briefing
+    var bf = st.briefing || {}, show = bf.show || {};
+    var fb = section('☀️', 'Morning briefing', 'The first time the frame wakes up in the morning (a touch, motion, or the night screen ending) it shows the day: weather, calendar, kids’ tasks, bins and messages, and reads it out. Once a day on each screen.', bf.on);
+    var bfFrom = time(bf.from || '06:00'), bfTo = time(bf.to || '10:00'), bfStay = num(bf.stay || 3, 1);
+    var bfWhen = select([['wake', 'When someone is about (touch or motion)'], ['time', 'At the start time, even if nobody is about']], bf.when || 'wake');
+    var bfSpeak = check(bf.speak !== false, 'Read it out loud');
+    var SHOW = [['weather', '🌤 Weather'], ['calendar', '📅 Calendar'], ['tasks', '🧹 Kids’ tasks'], ['bins', '🗑 Bins'], ['messages', '💌 Messages'], ['birthdays', '🎂 Birthdays']];
+    var bfShow = picks(SHOW, SHOW.map(function (x) { return x[0]; }).filter(function (k) { return show[k] !== false; }));
+    fb.body.appendChild(row(field('From', bfFrom), field('Until', bfTo), field('Shows', bfWhen), field('Stays for (minutes)', bfStay)));
+    fb.body.appendChild(field('What it tells', bfShow));
+    fb.body.appendChild(bfSpeak);
+    fb.body.appendChild(row(btn('☀️ Try it now', 'ghost small', function () { A.close(); setTimeout(function () { PH.briefing.open(); }, 300); })));
+
+    // messages
+    var mg = st.messages || {};
+    var fm = section('💌', 'Message pop-ups', 'A new message or voice note pops up on every screen with a chime. Send one from any screen’s message board, from a phone, or from Home Assistant.', mg.popup !== false);
+    var mgChime = check(mg.chime !== false, 'Chime'), mgQuiet = check(mg.nightQuiet !== false, 'At night, wait quietly until the morning (urgent ones from Home Assistant still come)');
+    var mgStay = num(mg.stay || 10, 1);
+    fm.body.appendChild(row(field('Stays up for (minutes)', mgStay)));
+    fm.body.appendChild(mgChime); fm.body.appendChild(mgQuiet);
+    var sendUrl = location.origin + location.pathname.replace(/admin$/, '') + '?send';
+    var phone = el('div', 'ad-sendlink');
+    var link = el('a', null, sendUrl); link.href = sendUrl; link.target = '_blank';
+    var qrBox = el('div', 'ad-sendqr');
+    phone.appendChild(qrBox);
+    var ptext = el('div');
+    ptext.appendChild(el('b', null, '📱 From a phone'));
+    ptext.appendChild(el('p', 'ad-hint', 'Scan this, or open the link, and add it to the home screen. Voice notes from a phone need the https address (port 8443).'));
+    ptext.appendChild(link);
+    phone.appendChild(ptext);
+    fm.body.appendChild(phone);
+    (window.qrcode ? Promise.resolve() : PH.loadScript('vendor/qrcode.js?v=' + PH.VERSION)).then(function () {
+      var q = window.qrcode(0, 'M'); q.addData(sendUrl); q.make();
+      qrBox.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+    }).catch(function () {});
+    fm.body.appendChild(el('p', 'ad-hint', 'From Home Assistant: a rest_command that POSTs {"text": "…", "by": "Mum", "to": "Riya", "urgent": false} as JSON to ' + location.origin + '/api/message (see the guide: Family → Messages).'));
+
+    // chore streaks
+    var sk = st.streaks || {};
+    var fk = section('🔥', 'Chore streaks', 'A day counts when all of a kid’s tasks are done. Days in a row earn a bonus once per streak. The Rewards shop (🎁 Rewards) still needs a grown-up’s OK for every reward.', sk.on);
+    var skMs = text((sk.milestones && sk.milestones.length ? sk.milestones : PH.streaks.DEFAULT).map(function (m) { return m.days + ':' + m.bonus; }).join(', '), '3:5, 7:15, 14:30, 30:75');
+    var skParty = check(sk.celebrate !== false, 'Celebrate on the screen (confetti)');
+    fk.body.appendChild(field('Bonuses (days:points, comma between)', skMs, 'e.g. 3:5, 7:15 = 5 points for 3 days in a row, 15 more at 7 days'));
+    fk.body.appendChild(skParty);
+
+    // energy + bin night
+    var en = st.energy || {}, br = st.binsRemind || {};
+    var fe = section('⚡', 'Energy', 'The house’s sensors for the ⚡ Energy card (a card can still pick its own). Needs Home Assistant.', true);
+    fe.on.parentNode.style.display = 'none';
+    var E = {};
+    [['power', 'Power used now (W or kW)'], ['solar', 'Solar power now'], ['today', 'Energy used today (kWh)'], ['solarToday', 'Solar made today (kWh)'], ['cost', 'Cost today'], ['battery', 'Home battery %']].forEach(function (x, i, all) {
+      E[x[0]] = entitySelect(ctx, ['sensor'], en[x[0]] || '');
+      E[x[0]].label = x[1];
+    });
+    fe.body.appendChild(row(field(E.power.label, E.power), field(E.solar.label, E.solar)));
+    fe.body.appendChild(row(field(E.today.label, E.today), field(E.solarToday.label, E.solarToday)));
+    fe.body.appendChild(row(field(E.cost.label, E.cost), field(E.battery.label, E.battery)));
+    var enHigh = num(en.high || 3000, 100);
+    fe.body.appendChild(field('Watts that count as a lot', enHigh));
+    var fr = section('🗑', 'Bin night reminder', 'The evening before collection, every screen asks for the bins to go out, until someone taps “They’re out”. Bins and their days are in 🗑 Bins.', br.on);
+    var brAt = time(br.at || '19:00'), brSpeak = check(br.speak, 'Say it out loud too'), brChime = check(br.chime !== false, 'Chime');
+    fr.body.appendChild(row(field('At', brAt)));
+    fr.body.appendChild(brChime); fr.body.appendChild(brSpeak);
+
+    main.appendChild(row(btn('Save wall features', '', function () {
+      var ms = skMs.value.split(/[,;\s]+/).map(function (p) { var m = /^(\d+):(\d+)$/.exec(p.trim()); return m ? { days: +m[1], bonus: +m[2] } : null; }).filter(Boolean);
+      S.save('changed the wall features', function (c) {
+        c.settings = Object.assign({}, c.settings, {
+          saver: { on: fs.on.checked, minutes: Math.max(1, +svMin.value || 5), seconds: Math.max(5, +svSec.value || 15), source: svSrc.value,
+                   albums: albPick ? albPick.value() : (sv.albums || []), pan: svPan.input.checked, clock: svClock.input.checked, weather: svWx.input.checked,
+                   dark: svDark.value, darkFrom: svFrom.value || undefined, darkTo: svTo.value || undefined },
+          doorbell: { on: fd.on.checked, button: dbBtn.value.trim() || undefined, camera: dbCam.value.trim() || undefined, lock: dbLock.value.trim() || undefined,
+                      name: dbName.value.trim() || undefined, stay: Math.max(10, +dbStay.value || 90), live: dbLive.input.checked, pin: dbPin.input.checked,
+                      open: dbOpen.input.checked || undefined, say: dbSay.input.checked || undefined },
+          briefing: { on: fb.on.checked, from: bfFrom.value || '06:00', to: bfTo.value || '10:00', when: bfWhen.value, stay: Math.max(1, +bfStay.value || 3), speak: bfSpeak.input.checked,
+                      show: SHOW.reduce(function (o, x) { o[x[0]] = bfShow.value().indexOf(x[0]) >= 0; return o; }, {}) },
+          messages: { popup: fm.on.checked, chime: mgChime.input.checked, nightQuiet: mgQuiet.input.checked, stay: Math.max(1, +mgStay.value || 10) },
+          streaks: { on: fk.on.checked, milestones: ms.length ? ms : PH.streaks.DEFAULT, celebrate: skParty.input.checked },
+          energy: Object.keys(E).reduce(function (o, k) { var v = E[k].value.trim(); if (v) o[k] = v; return o; }, { high: Math.max(100, +enHigh.value || 3000) }),
+          binsRemind: { on: fr.on.checked, at: brAt.value || '19:00', speak: brSpeak.input.checked || undefined, chime: brChime.input.checked }
+        });
+      });
+    })));
   };
 
   // ── alerts: smoke, leaks, the doorbell, full screen on every screen ──
@@ -1172,17 +1318,18 @@
   A.tabs.rewards = function (main, S) {
     var cfg = S.ctx.store.config;
     main.appendChild(el('h2', null, 'Rewards'));
-    main.appendChild(el('p', 'ad-hint', 'Kids spend points on these. Each needs a grown-up’s OK.'));
+    main.appendChild(el('p', 'ad-hint', 'Kids spend points on these. Each needs a grown-up’s OK. “× a week” limits how often each kid can have one. Streak bonuses are in ✨ Wall features.'));
     var rows = [];
     (cfg.rewards || []).forEach(function (r) { add(r); });
     var list = el('div');
     rows.forEach(function (r) { list.appendChild(r.el); });
     main.appendChild(list);
     function add(r) {
-      var item = { id: r.id || D.id(), icon: text(r.icon, '🍨'), name: text(r.name, 'Ice cream'), cost: num(r.cost, 0), screen: num(r.screen || '', 0) };
+      var item = { id: r.id || D.id(), icon: text(r.icon, '🍨'), name: text(r.name, 'Ice cream'), cost: num(r.cost, 0), screen: num(r.screen || '', 0), week: num(r.perWeek || '', 0) };
       item.icon.className = 'ad-small'; item.screen.className = 'ad-small ad-pts'; item.screen.placeholder = '0';
+      item.week.className = 'ad-small ad-pts'; item.week.placeholder = '∞'; item.week.title = 'How many times a week each kid can have it (empty = no limit)';
       item.screen.title = 'Extra screen-time minutes this gives today (0 = none)';
-      item.el = row(item.icon, item.name, item.cost, el('span', 'ad-ptslabel', '📱 +min'), item.screen, btn('✕', 'ghost small', function () { item.el.remove(); rows.splice(rows.indexOf(item), 1); }));
+      item.el = row(item.icon, item.name, item.cost, el('span', 'ad-ptslabel', '📱 +min'), item.screen, el('span', 'ad-ptslabel', '× a week'), item.week, btn('✕', 'ghost small', function () { item.el.remove(); rows.splice(rows.indexOf(item), 1); }));
       rows.push(item);
       return item;
     }
@@ -1191,7 +1338,8 @@
       btn('Save rewards', '', function () {
         S.save('changed the rewards', function (c) {
           c.rewards = rows.filter(function (i) { return i.name.value.trim(); }).map(function (i) {
-            return { id: i.id, icon: PH.util.icon(i.icon.value, ''), name: i.name.value.trim(), cost: Math.max(0, +i.cost.value || 0), screen: +i.screen.value > 0 ? +i.screen.value : undefined };
+            return { id: i.id, icon: PH.util.icon(i.icon.value, ''), name: i.name.value.trim(), cost: Math.max(0, +i.cost.value || 0), screen: +i.screen.value > 0 ? +i.screen.value : undefined,
+              perWeek: +i.week.value > 0 ? Math.round(+i.week.value) : undefined };
           });
         });
       })
@@ -1353,7 +1501,8 @@
     ['meals', 'Meal planner'], ['routine', 'Morning & bedtime routine'], ['bins', 'Bin day'], ['presence', 'Who’s home'], ['riddle', 'Riddle of the day'],
     ['leaving', 'Leaving home check'], ['energy', 'Energy today'],
     ['messages', 'Message board'], ['countdown', 'Birthdays & countdowns'], ['outfit', 'Weather & what to wear'], ['photoday', 'Photo of the day'],
-    ['goals', 'Savings goals'], ['rota', 'Chore rota'], ['schoolbag', 'School bag'], ['guest', 'Guest card'], ['recap', 'Our week'], ['assistant', 'Voice assistant']];
+    ['goals', 'Savings goals'], ['rota', 'Chore rota'], ['schoolbag', 'School bag'], ['guest', 'Guest card'], ['recap', 'Our week'], ['assistant', 'Voice assistant'],
+    ['briefing', 'Morning briefing'], ['streaks', 'Chore streaks']];
 
   // ── floors ───────────────────────────────────────────────────────────────
   A.tabs.floors = function (main, S) {
@@ -1719,7 +1868,6 @@
     var kidPins = check(st.kidPins, 'Kids use their PIN to open their list');
     var shop = select(listChoices(ctx), st.shoppingList || 'shopping');
     var famCal = select(calChoices(ctx, true), st.familyCalendar || 'local');
-    var saver = num(st.screensaverMinutes, 0);
     var theme = select(PH.App.THEMES, st.theme === 'bluey' ? 'bluey' : 'marauder');
     theme.onchange = function () { document.documentElement.dataset.theme = theme.value; };
     main.appendChild(field('Theme', theme, 'Changes straight away here; Save settings to use it on every screen.'));
@@ -1736,13 +1884,12 @@
     main.appendChild(field('Kids’ screen time a day, in all (minutes, 0 = no limit)', kidDay, 'Used up: locked until tomorrow.'));
     main.appendChild(kidPins);
     main.appendChild(row(field('Shopping list for “add to the list”', shop), field('New events go in', famCal)));
-    main.appendChild(field('Photo slideshow after (minutes untouched, 0 = off)', saver));
+    main.appendChild(el('p', 'ad-hint', 'The photo screensaver is in ✨ Wall features.'));
     main.appendChild(row(
       btn('Save settings', '', function () {
         S.save('changed settings', function (c) {
           c.settings = Object.assign({}, c.settings, {
             idleReturnSeconds: +idle.value || 0, kidPins: kidPins.input.checked, shoppingList: shop.value || undefined, familyCalendar: famCal.value || undefined,
-            screensaverMinutes: +saver.value || 0,
             theme: theme.value,
             homeProfile: home.value || undefined, kidTimeoutMinutes: kidT.value === '' ? 10 : +kidT.value,
             kidLimitMinutes: kidLim.value === '' ? 15 : +kidLim.value, kidDailyMinutes: kidDay.value === '' ? 60 : +kidDay.value, kidLockHours: kidLock.value === '' ? 2 : +kidLock.value

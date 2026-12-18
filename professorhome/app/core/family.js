@@ -194,8 +194,10 @@
   // ── rewards ──
   F.redeem = function (ctx, member, reward, approver) {
     if (D.points(ctx.store.activity, member.id) < reward.cost) { ctx.toast(member.name + ' needs ' + reward.cost + ' points.'); return; }
+    if (PH.streaks && PH.streaks.left(ctx.store.activity, member.id, reward) <= 0) { ctx.toast(member.name + ' has had ' + reward.name + ' ' + reward.perWeek + '× this week already.'); return; }
     return ctx.store.edit('activity', function (a) {
       D.addPoints(a, member.id, -reward.cost, '🎁 ' + reward.name + (approver ? ' (OK’d by ' + approver.name + ')' : ''));
+      if (PH.streaks) PH.streaks.claim(a, member.id, reward.id);
       a.requests = (a.requests || []).filter(function (r) { return !(r.member === member.id && r.reward === reward.id); });
       // a screen-time reward: more minutes today, and any screen-time lock is lifted
       if (reward.screen > 0) {

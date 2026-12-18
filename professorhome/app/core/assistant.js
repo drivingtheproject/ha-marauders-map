@@ -269,6 +269,31 @@
     });
   }
 
+  // read something out loud for another part of the app (the morning briefing, a message, bin night): Home
+  // Assistant's text-to-speech when it is connected (the assistant need not be on), else the browser's own voice.
+  // Resolves when it has finished (or could not speak).
+  A.read = function (text) {
+    return new Promise(function (resolve) {
+      text = String(text || '').trim();
+      if (!text) { resolve(); return; }
+      var c = conn(), over = false;
+      function done() { if (!over) { over = true; if (A.state === 'speaking') setState('idle'); resolve(); } }
+      if (!c || A.mock()) { mockSpeak(text, done); return; }
+      var msg = { type: 'assist_pipeline/run', start_stage: 'tts', end_stage: 'tts', input: { text: text } };
+      if (cfg().pipeline) msg.pipeline = cfg().pipeline;
+      var got = false, h = c.stream(msg, function (ev) {
+        if (got) return;
+        if (ev.type === 'tts-end' || ev.type === 'error' || ev.type === 'run-end') {
+          got = true; h.close();
+          var url = ev.type === 'tts-end' && ((ev.data || {}).tts_output || {}).url;
+          if (url) play(url, done); else mockSpeak(text, done);
+        }
+      });
+      setTimeout(function () { if (!got) { got = true; try { h.close(); } catch (e) {} mockSpeak(text, done); } }, 10000);
+    });
+  };
+  A.hush = function () { stopPlay(); if (A.state === 'speaking') setState('idle'); };
+
   // ── playing the answer ──
   var player = null;
   function ttsUrl(url) {

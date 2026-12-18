@@ -10,11 +10,12 @@ Every parent sees every tab. **Switch person** and **Done** are at the top right
 | ✅ **Approvals** | Tasks waiting for an OK (approve with an optional ✨ bonus, or Not done), reward requests, kids asking to be unlocked, the "Not done (yet)" list, current quiet times |
 | 👪 **People** | Everyone: name, nickname, role, picture, colour, avatar, PIN, Home Assistant person, birthday, travel time home, their calendars, screen-time limits. Unlock a kid |
 | 🧹 **Tasks** | Jobs, who does them, points, part of the day, repeats, needs an OK, homework, paused |
-| 🎁 **Rewards** | What points buy, and extra screen-time minutes a reward gives |
+| 🎁 **Rewards** | What points buy, extra screen-time minutes a reward gives, and how many times a week each kid can have it |
 | 🔄 **Chore rota** | Jobs that take turns between kids, daily or weekly, with points |
 | 🎒 **School bag** | What each kid packs, every day and per weekday |
 | 🛒 **Lists** | Add, rename and remove lists (to-do and shopping to start with) |
 | 🗑 **Bins** | Each bin: name and icon, the weekday, every how many weeks and one collection date to count from, or a Home Assistant waste-collection sensor |
+| ✨ **Wall features** | Each on or off for every screen, with its settings: photo screensaver, doorbell (live camera, unlock), morning briefing, message pop-ups (and the phone link), chore streak bonuses, the house's energy sensors, bin night reminder |
 | 🚨 **Alerts** | Full-screen alerts: on for smoke, gas, CO and leaks; add doorbells and other sensors, each with a camera; sound on or off |
 | 🔊 **Sound** | Volume, night volume, set the frame's speaker (Fully Kiosk), test sound |
 | 🌙 **Night & bedtime** | Night screen (hours, look, sleep after, motion wake, dim, screen off, day sleep) and kids' quiet times |
@@ -30,6 +31,6 @@ Every parent sees every tab. **Switch person** and **Done** are at the top right
 | 🎙 **Assistant** | The voice assistant on or off, its name, which Home Assistant voice assistant answers, listening mode (wake word), night, spoken answers, kids, this screen. See [Voice assistant](assistant.md) |
 | 🛎 **Guests** | Wi-Fi name, password and security for the QR code, house rules, door code (with a PIN to show it), a note |
 | 💾 **Backup** | Where data is kept (SQLite), **Export everything (JSON)**, **Import JSON**, go back to a daily copy |
-| ⚙️ **Settings** | Theme, kids use their PIN, back to the first page after, the frame rests on, kids switch back after, kids' screen-time defaults, the shopping list for "add to the list", where new events go, photo slideshow after |
+| ⚙️ **Settings** | Theme, kids use their PIN, back to the first page after, the frame rests on, kids switch back after, kids' screen-time defaults, the shopping list for "add to the list", where new events go |
 
 Every save goes in the 📜 Log, and every screen sees the change straight away.

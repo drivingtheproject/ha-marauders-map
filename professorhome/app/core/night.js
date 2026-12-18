@@ -32,7 +32,7 @@
     // the clock creeps around a little so nothing burns into the panel
     N._m = setInterval(function () { clock.style.transform = 'translate(' + (Math.random() * 16 - 8) + 'vw,' + (Math.random() * 16 - 8) + 'vh)'; }, 60000);
     s.addEventListener('click', function () { N.wake(); });
-    var saver = document.querySelector('.ph-saver'); if (saver) saver.click();
+    if (PH.saver) PH.saver.stop();
     document.body.appendChild(s);
     fully(false);
   };
@@ -67,7 +67,7 @@
     document.documentElement.classList.toggle('ph-dim', !!(c.on && c.dim !== false && N.isNight()));
     if (N.forced) return;
     if (!c.on) { if (N.el) N.wake(); return; }
-    if (document.querySelector('.al-back,.ph-admin,.ph-designing,.gm-back')) return;   // an alert, the grown-ups, a game
+    if (document.querySelector('.al-back,.ph-admin,.ph-designing,.gm-back,.ph-pop,.ph-brief')) return;   // an alert, the grown-ups, a game, a message
     if (now < N.wakeUntil) return;
     var idle = (now - N.lastTouch) / 60000;
     var motion = (c.motion || []).length, still = motion ? (now - N.lastMotion) / 60000 : Infinity;

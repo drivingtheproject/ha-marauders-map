@@ -12,7 +12,8 @@ Cards marked **HA** need Home Assistant. Everything else works without it.
 | **Clock** | Time, date, next sunrise or sunset | Show seconds |
 | **Voice assistant** · HA | A big 🎙 talk button, what the assistant is doing and its last answer, example questions. See [Voice assistant](assistant.md) | Hide the example questions |
 | **Who's home** · HA | Everyone's face, home or where they are, and minutes until home (travel-time sensor in 👪 People) | One small row |
-| **Energy today** · HA | Power now, the solar share, today's kWh and cost, and a line of the last hours | Power, solar, today, cost sensors; watts that count as a lot |
+| **Energy today** · HA | Power now, the solar share, today's kWh used and solar made, cost, home battery, and a line of the last hours. Sensors left empty come from 🔑 → ✨ Wall features → Energy | Power, solar, today, cost, solar made today, battery sensors; watts that count as a lot |
+| **Morning briefing** | The day at a glance: weather, calendar, kids' tasks, bins, messages, birthdays, with **🔊 Read it to me** and full screen. The automatic morning pop-up is in ✨ Wall features | – |
 | **Leaving home** · HA | What's still open, on or unlocked (doors, windows, lights, locks, garage, TV, robot). **All off** turns off the lights and the TV | Leave out, a script to run too, also lock the locks |
 | **Bin day** | The next collections. The evening before and that morning, the bins to put out light up (on the map too). Set in 🔑 → 🗑 Bins: a weekday and every how many weeks, or a waste-collection sensor | How many to show |
 | **Guest card** | The Wi-Fi as a QR code, the house rules and the door code (behind a grown-up PIN). **Show a guest** fills the screen and closes itself. Set in 🔑 → 🛎 Guests | Small card |
@@ -23,7 +24,8 @@ Cards marked **HA** need Home Assistant. Everything else works without it.
 |---|---|---|
 | **Family board** | A progress ring per person for today's tasks, points, streak and who's home. Tap someone to open their day | Show (everyone / kids / grown-ups), small |
 | **Today's tasks** | A column per person, by morning, afternoon and evening. Tick to earn points | Show (kids / everyone) |
-| **Rewards** | Spend points. A parent OKs with their PIN | – |
+| **Rewards** | Spend points. A parent OKs with their PIN. A kid sees how far each reward is | – |
+| **Chore streaks** | Each kid's days in a row with every task done, their best, the last two weeks, the next streak bonus | Days to show |
 | **Routines** | Morning or bedtime picture cards per kid, built from that part of the day's tasks | Which routine (auto: morning before noon, bedtime from 5 pm), bonus points |
 | **Chore rota** | Whose turn it is, the week's scoreboard, star of the week | Show the scoreboard |
 | **School bag** | What to pack today (tomorrow from the afternoon) | From which hour, points for a packed bag |
@@ -66,6 +68,8 @@ Cards marked **HA** need Home Assistant. Everything else works without it.
 | Guests | Guest card |
 | Together | Messages, countdowns, weather, photo of the day |
 | Home check | Leaving home, energy |
+| Good morning | Morning briefing, bin day, energy |
+| Streaks & rewards | Chore streaks, rewards |
 | Learn & earn | Reading, pocket money |
 | Game zone | Games |
 | Calendar | Calendar |

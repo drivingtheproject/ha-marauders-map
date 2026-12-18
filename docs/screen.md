@@ -75,11 +75,44 @@ Browsers only play sound once the screen has been touched after loading. In Full
 🔑 → 🚨 **Alerts**: every smoke, gas, carbon monoxide and leak sensor raises a full-screen warning on every screen,
 with a sound, until someone taps OK. This is on by default. Add doorbells and any other sensor, each with an optional
 **camera** whose live picture shows in the alert. A night screen wakes up for an alert. Needs Home Assistant.
+The doorbell with a live camera and an unlock button has its own place: see [Doorbell](#doorbell).
 
-## Photo slideshow
+## Doorbell
 
-⚙️ Settings → **Photo slideshow after N minutes**: the frame becomes a photo frame when nobody's using it. A touch brings the page back.
+🔑 → ✨ **Wall features → Doorbell and front door**: pick the doorbell (a binary sensor, an event entity or any sensor that
+turns on), its camera and, if you like, the door lock. When it rings, every screen shows the camera **live** (MJPEG; if that
+fails, a new picture every 2 seconds) with **🔓 Unlock the door** (or **🚪 Open the door** for openers and buzzers). Unlocking
+asks for a grown-up's PIN unless you turn that off; after unlocking the button becomes **🔒 Lock it again**. It can also say
+"Someone is at the front door" out loud, and closes by itself after 90 seconds. Home Assistant gets `professorhome_door`
+(`action`, `door`, `by`) and the 📜 Log says who opened it. Needs Home Assistant.
+
+When the screen has no sign-in of its own and uses the token kept on the app server (🔌 Connections), the camera
+comes through the app server (`/api/hass/camera/<camera>`), so it also works on the https address.
+
+## Photo screensaver
+
+🔑 → ✨ **Wall features → Photo screensaver**: after N minutes untouched the frame becomes a photo frame: Immich albums
+(pick which ones, or none for the ones in 🔌 Connections), the photos uploaded in 🖼 Photos, or **on this day** in earlier
+years. It shows the time and the weather (set the home's place in 🏡 Home) and slowly zooms each photo. A touch brings the page back.
+
+**At night it goes dark**: with the 🌙 night screen on, it hands over to it (dim clock or black, motion wake, screen off);
+otherwise it turns black between the night hours, or between its own hours. "Never dark" keeps the photos all night.
 ⚙️ Settings → **Back to the first page after N seconds** returns to the first page.
+
+## Morning briefing
+
+🔑 → ✨ **Wall features → Morning briefing**: the first time the frame wakes up between, say, 6 and 10 (a touch, motion
+from the night screen's sensors, or the night screen ending) it shows **the day**: the weather, today's calendar, each
+kid's tasks and streak, the bins, new messages and birthdays, and reads it out. Once a day on each screen.
+Choose what it tells, how long it stays, and whether it waits for someone to be about or shows at the start time.
+The voice is Home Assistant's text-to-speech when it is connected (the voice assistant need not be on), otherwise the
+screen's own voice, if the browser has one. The **Morning briefing** card shows the same on a page, with **🔊 Read it to me**.
+
+## Bin night
+
+🔑 → ✨ **Wall features → Bin night reminder**: the evening before collection (from 7 pm, or your time) and first thing that
+morning, every screen asks for the bins to go out, with a chime and, if you like, out loud. **✅ They're out** stops it on
+every screen and goes in the log; **Remind me in 30 min** asks again later. The Bin day card has the same button.
 
 ## Phones and tablets
 

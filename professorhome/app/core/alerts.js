@@ -1,7 +1,10 @@
 /* Full-screen alerts from Home Assistant: smoke, gas, a water leak, the doorbell. Every screen shows a big
  * warning (with a live camera picture when one is set) and sounds until someone taps OK.
  * Set in 🔑 → 🚨 Alerts: on by default for every smoke, gas, carbon monoxide and leak sensor; doorbells and
- * any other sensor can be added, each with a camera. Without Home Assistant nothing happens. */
+ * any other sensor can be added, each with a camera. Without Home Assistant nothing happens.
+ * The doorbell (3.40, 🔑 → ✨ Wall features): settings.doorbell = { on, button (binary_sensor / event / sensor), camera,
+ * live (MJPEG, true), lock (lock.x: an Unlock button), open (use lock.open, for door openers), pin (a grown-up's PIN
+ * to unlock, true), name, stay (seconds, 90), say (read "Someone's at the door" out loud) }. */
 (function () {
   'use strict';
   var U = PH.util;
@@ -12,11 +15,19 @@
   var AUTO = ['smoke', 'gas', 'carbon_monoxide', 'moisture'];
   var showing = {}, beat = null, audio = null;
 
-  function settings() { var s = (PH.App.store && PH.App.store.config.settings) || {}; return s.alerts || {}; }
+  function all() { return (PH.App.store && PH.App.store.config.settings) || {}; }
+  function settings() { return all().alerts || {}; }
+  function door() { var d = all().doorbell || {}; return d.on && d.button ? d : null; }
+  function doorItem(d) {
+    return { entity: d.button, kind: 'doorbell', camera: d.camera, live: d.live !== false, lock: d.lock, open: !!d.open, pin: d.pin !== false,
+             name: d.name || 'Front door', stay: +d.stay || 90, say: !!d.say };
+  }
   // every watched entity: {entity, kind, camera, name}
   function watched(states) {
     var a = settings(), out = [], seen = {};
-    (a.items || []).forEach(function (x) { if (x.entity) { out.push(x); seen[x.entity] = 1; } });
+    var d = door();
+    if (d) { out.push(doorItem(d)); seen[d.button] = 1; }
+    (a.items || []).forEach(function (x) { if (x.entity && !seen[x.entity]) { out.push(x); seen[x.entity] = 1; } });
     if (a.auto !== false) Object.keys(states).forEach(function (id) {
       var dc = ((states[id].attributes || {}).device_class) || '';
       if (/^binary_sensor\./.test(id) && AUTO.indexOf(dc) >= 0 && !seen[id]) out.push({ entity: id, kind: dc });
@@ -40,13 +51,18 @@
       o.connect(g); g.connect(PH.sound.out()); o.start(now + n[1]); o.stop(now + n[1] + 0.3);
     });
   }
-  function cameraUrl(cam) {
+  // live = an MJPEG stream (an <img> plays it), else one still picture
+  function cameraUrl(cam, live) {
     var ctx = PH.App.ctx, st = ctx && ctx.state(cam);
+    // the token kept on the app server: the picture comes through it (no sign-in here, and no mixed content on https)
+    if (((all().hass || {}).shared) && !(PH.Auth && PH.Auth.data) && !PH.App.mock) return '/api/hass/camera/' + cam + (live ? '?stream=1' : '?_=' + Date.now());
     var pic = st && (st.attributes || {}).entity_picture;
     if (!pic) return null;
     if (/^(data:|https?:)/.test(pic)) return pic;
+    if (live) return PH.App.hassUrl() + pic.replace('/api/camera_proxy/', '/api/camera_proxy_stream/');
     return PH.App.hassUrl() + pic + (pic.indexOf('?') >= 0 ? '&' : '?') + '_=' + Date.now();
   }
+  PH.cameraUrl = cameraUrl;
 
   function show(w) {
     var key = w.entity;
@@ -62,11 +78,41 @@
     if (w.camera) {
       img = U.el('img', 'al-cam'); img.alt = '';
       var load = function () { var u = cameraUrl(w.camera); if (u) img.src = u; };
-      load(); camT = setInterval(load, 2000);
+      var still = function () { img.onerror = null; load(); clearInterval(camT); camT = setInterval(load, 2000); };
+      var live = w.live && cameraUrl(w.camera, true);
+      if (live) { img.onerror = still; img.src = live; } else still();
       box.appendChild(img);
     }
-    var ok = U.el('button', 'ph-btn al-ok', w.kind === 'doorbell' ? 'OK' : 'I’ve seen it');
-    box.appendChild(ok);
+    var btns = U.el('div', 'al-doorbtns');
+    // the doorbell: let them in from here
+    if (w.lock) {
+      var lockSt = U.el('p', 'al-lock'), unl = U.el('button', 'ph-btn al-unlock', w.open ? '🚪 Open the door' : '🔓 Unlock the door');
+      var lockText = function () {
+        var l = ctx.state(w.lock);
+        lockSt.textContent = !l ? '' : l.state === 'locked' ? '🔒 Locked' : l.state === 'unlocked' ? '🔓 Unlocked' : l.state === 'open' ? '🚪 Open' : l.state;
+        unl.textContent = l && l.state === 'unlocked' && !w.open ? '🔒 Lock it again' : (w.open ? '🚪 Open the door' : '🔓 Unlock the door');
+      };
+      lockText();
+      var lockT = setInterval(lockText, 1000);
+      unl.onclick = function () {
+        var l = ctx.state(w.lock), relock = l && l.state === 'unlocked' && !w.open;
+        var who = relock || !w.pin ? Promise.resolve(ctx.me || { name: 'Someone' }) : PH.family.grownUp(ctx, (w.open ? 'Open ' : 'Unlock ') + where + '?');
+        who.then(function (g) {
+          if (!g) return;
+          var svc = relock ? 'lock' : w.open ? 'open' : 'unlock';
+          ctx.call('lock', svc, {}, { entity_id: w.lock }).then(function () {
+            PH.toast(relock ? 'Locked' : w.open ? 'Opening the door' : 'Unlocked');
+            ctx.store.log(g.name, (relock ? 'locked ' : w.open ? 'opened ' : 'unlocked ') + where + ' from the doorbell');
+            ctx.fire('professorhome_door', { action: svc, door: w.lock, by: g.name });
+          }, function () {});
+        });
+      };
+      box.appendChild(lockSt);
+      btns.appendChild(unl);
+    }
+    var ok = U.el('button', 'ph-btn al-ok' + (w.lock ? ' ghost' : ''), w.kind === 'doorbell' ? (w.lock ? 'Close' : 'OK') : 'I’ve seen it');
+    btns.appendChild(ok);
+    box.appendChild(btns);
     back.appendChild(box);
     document.body.appendChild(back);
     var danger = k[2] === 'danger', started = Date.now();
@@ -75,10 +121,16 @@
       if (!danger && Date.now() - started > 8000) return;
       if (settings().sound !== false) tone(danger);
     }, danger ? 1400 : 4000);
-    function close() { clearInterval(t); if (camT) clearInterval(camT); back.remove(); delete showing[key]; }
+    if (w.say && PH.assistant && PH.assistant.read) setTimeout(function () { PH.assistant.read('Someone is at the ' + where.toLowerCase() + '.'); }, 1200);
+    var auto = null;
+    function close() {
+      clearInterval(t); if (camT) clearInterval(camT); if (lockT) clearInterval(lockT); clearTimeout(auto);
+      if (img) { img.onerror = null; img.src = ''; }       // ends the live stream
+      back.remove(); delete showing[key];
+    }
     showing[key] = close;
     ok.onclick = close;
-    if (!danger) setTimeout(close, 90000);   // the doorbell goes away by itself after a minute and a half
+    if (!danger) auto = setTimeout(close, (w.stay || 90) * 1000);   // the doorbell goes away by itself (a minute and a half)
     ctx.store.edit('activity', function () {}, { who: 'Home Assistant', what: k[1] + ' · ' + where });
   }
 
@@ -115,6 +167,10 @@
         if (last[w.entity] === true && w.kind !== 'doorbell') show(w);   // already smoking or leaking: say so
       });
     },
-    test: function (kind) { show({ entity: 'test.' + kind, kind: kind, name: 'This is only a test' }); }
+    test: function (kind) {
+      var d = all().doorbell || {};
+      if (kind === 'doorbell' && d.button) { var x = doorItem(d); x.entity = 'test.doorbell'; show(x); return; }
+      show({ entity: 'test.' + kind, kind: kind, name: 'This is only a test' });
+    }
   };
 })();

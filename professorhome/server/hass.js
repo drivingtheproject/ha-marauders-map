@@ -6,6 +6,8 @@
  *   POST /api/hass/forget     drops the token
  *   GET  /api/hass/tts/<file> the assistant's spoken answer (HA's /api/tts_proxy/<file>), passed through so a screen
  *                             on https can play it (HA on plain http would be blocked as mixed content)
+ *   GET  /api/hass/camera/<camera.x>[?stream=1]  a camera's picture (or live MJPEG), for the doorbell pop-up:
+ *                             through here for the same reason, and so a screen without its own sign-in can show it
  *   WS   /api/hass/websocket  HA's WebSocket API, relayed: the screen's first message (its "auth") is
  *                             swapped for one carrying the saved token; after that the bytes pass straight through.
  */
@@ -64,6 +66,24 @@ module.exports = function (h) {
       try {
         for (;;) { const c = await rd.read(); if (c.done) break; if (!res.write(Buffer.from(c.value))) await new Promise(ok => res.once('drain', ok)); }
       } catch (e) { /* HA or the screen went away */ }
+      return res.end();
+    }
+    const cam = rest.match(/^camera\/(camera\.[\w]{1,120})$/);
+    if (cam && m === 'GET') {
+      const url = hassUrl();
+      if (!url || !s().token) return fail(res, 409, 'Home Assistant is not set up on the server');
+      const live = /[?&]stream=1/.test(req.url);
+      let r;
+      try {
+        r = await fetch(url + '/api/camera_proxy' + (live ? '_stream' : '') + '/' + cam[1], { headers: { Authorization: 'Bearer ' + s().token } });
+      } catch (e) { return fail(res, 502, 'Could not reach Home Assistant'); }
+      if (!r.ok || !r.body) return fail(res, r.status === 404 ? 404 : 502, 'Home Assistant answered ' + r.status);
+      res.writeHead(200, { 'Content-Type': r.headers.get('content-type') || 'image/jpeg', 'Cache-Control': 'no-store' });
+      const rd = r.body.getReader();
+      req.on('close', () => { try { rd.cancel(); } catch (e) {} });
+      try {
+        for (;;) { const c = await rd.read(); if (c.done) break; if (!res.write(Buffer.from(c.value))) await new Promise(ok => res.once('drain', ok)); }
+      } catch (e) { /* the screen closed it */ }
       return res.end();
     }
     if (rest === 'forget' && m === 'POST') {
