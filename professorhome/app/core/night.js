@@ -46,6 +46,14 @@
     N.el.remove(); N.el = null;
   };
   N.test = function () { N.forced = true; N.sleep(); };
+  // 💤 button: on the kiosk app (or Fully) turn the backlight off now; a tap wakes it.
+  // In a plain browser, show the black night screen instead; a tap wakes it.
+  N.sleepNow = function () {
+    var f = window.fully;
+    if (f && f.turnScreenOff) { try { f.turnScreenOff(true); return; } catch (e) {} }
+    N.forced = true; N.sleep();
+    if (N.el) { N.el.className = 'ph-night black'; }
+  };
 
   // touches keep it awake
   ['touchstart', 'mousedown', 'keydown'].forEach(function (ev) {

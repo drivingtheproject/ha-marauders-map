@@ -935,6 +935,10 @@ html[data-theme="bluey"] .mmap-editpanel { background: #fff; border-radius: 20px
 .ph-drawer .ph-drawer-foot > .ph-design, .ph-drawer .ph-drawer-foot > .ph-themebtn, .ph-drawer .ph-drawer-foot > .ph-volbtn, .ph-drawer .ph-drawer-foot > .ph-lockbtn { min-height: 48px; padding: 4px 0; }
 .ph-drawer-foot > .ph-design .ph-dlabel, .ph-drawer-foot > .ph-themebtn .ph-dlabel, .ph-drawer-foot > .ph-volbtn .ph-dlabel, .ph-drawer-foot > .ph-lockbtn .ph-dlabel { display: none; }
 .ph-drawer .ph-drawer-foot > .ph-design .ph-dicon, .ph-drawer .ph-drawer-foot > .ph-themebtn .ph-dicon, .ph-drawer .ph-drawer-foot > .ph-volbtn .ph-dicon, .ph-drawer .ph-drawer-foot > .ph-lockbtn .ph-dicon { width: 34px; height: 34px; line-height: 34px; font-size: 20px; }
+.ph-drawer-foot > .ph-sleepbtn { grid-column: auto; }
+.ph-drawer .ph-drawer-foot > .ph-sleepbtn { min-height: 48px; padding: 4px 0; }
+.ph-drawer-foot > .ph-sleepbtn .ph-dlabel { display: none; }
+.ph-drawer .ph-drawer-foot > .ph-sleepbtn .ph-dicon { width: 34px; height: 34px; line-height: 34px; font-size: 20px; }
 .ph-page.stacked.active { display: grid; align-content: start; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .ph-page.stacked .ph-slot { min-height: auto; }
 .ph-page.stacked .ph-module { flex: none; }
