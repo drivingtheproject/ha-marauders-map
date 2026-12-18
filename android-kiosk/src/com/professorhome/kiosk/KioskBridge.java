@@ -434,6 +434,10 @@ public class KioskBridge {
     @JavascriptInterface
     public String micGain() { return MicGain.apply().toString(); }
 
+    /** The frame's own motion sensor: {found, changed, motion, lastMotionSecondsAgo, verdict, ...}. */
+    @JavascriptInterface
+    public String getMotion() { return Pir.status(ctx).toString(); }
+
     /** Everything above in one JSON string. */
     @JavascriptInterface
     public String getInfo() {
@@ -455,6 +459,8 @@ public class KioskBridge {
             o.put("outputs", SpeakerRoute.outputs(ctx));
             o.put("speakerForced", Prefs.forceSpeaker(ctx));
             o.put("idleSleepMinutes", Prefs.idleMin(ctx));
+            o.put("pir", Pir.status(ctx));
+            o.put("update", Updater.status(ctx));
             o.put("brightness", getScreenBrightness());
             o.put("screenOn", getScreenOn());
             o.put("mic", hasMicPermission());

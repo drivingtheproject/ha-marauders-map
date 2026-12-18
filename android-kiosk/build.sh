@@ -60,4 +60,8 @@ fi
 "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass "pass:$KS_PASS" --ks-key-alias kiosk --out "$OUT/ProfessorHome.apk" "$TMP/app.aligned.apk"
 "$APKSIGNER" verify "$OUT/ProfessorHome.apk"
 rm -rf "$TMP" "$OUT/ProfessorHome.apk.idsig"
+# version.json next to the APK: installed kiosks read it from GitHub (main) to update themselves
+CODE=$(sed -n 's/.*android:versionCode="\([0-9]*\)".*/\1/p' AndroidManifest.xml)
+SHA=$(sha256sum "$OUT/ProfessorHome.apk" | cut -d' ' -f1)
+printf '{"versionCode": %s, "versionName": "%s", "apk": "ProfessorHome.apk", "sha256": "%s"}\n' "$CODE" "$VERSION" "$SHA" > "$OUT/version.json"
 echo "Built $OUT/ProfessorHome.apk (v$VERSION, $(du -k "$OUT/ProfessorHome.apk" | cut -f1) KB)"

@@ -25,6 +25,11 @@ final class Prefs {
     static final String AUDIO_EXTRAS = "audioExtras";  // master switch for all mic/sound fixes (off = plain WebView, like v1.1.1)
     static final String FIX_CARDS = "fixCardOrder";    // automatically put the codec back on card 0 when the USB mic took it at boot
     static final String IDLE_MIN = "idleSleepMinutes";  // screen dark after this many minutes without a touch (0 = never); a tap wakes it
+    static final String PIR = "pirWake";             // the frame's own PIR motion sensor wakes the screen
+    static final String PIR_PATH = "pirPath";         // its file (empty = find it)
+    static final String PIR_INVERT = "pirInvert";     // sensor reads 0 on motion
+    static final String AUTO_UPDATE = "autoUpdate";   // install new kiosk versions from GitHub by itself
+    static final String UPDATE_URL = "updateUrl";     // version.json to check
     static final String BRIGHTNESS = "brightness";      // last brightness asked for by the page (0-255), -1 = system
 
     static final String DEFAULT_PIN = "1234";
@@ -54,5 +59,13 @@ final class Prefs {
     static boolean audioExtras(Context c) { return get(c).getBoolean(AUDIO_EXTRAS, true); }
     static boolean fixCards(Context c) { return audioExtras(c) && get(c).getBoolean(FIX_CARDS, false); }
     static int idleMin(Context c) { return get(c).getInt(IDLE_MIN, 0); }
+    static boolean pir(Context c) { return get(c).getBoolean(PIR, true); }
+    static String pirPath(Context c) { return get(c).getString(PIR_PATH, "").trim(); }
+    static boolean pirInvert(Context c) { return get(c).getBoolean(PIR_INVERT, false); }
+    static boolean autoUpdate(Context c) { return get(c).getBoolean(AUTO_UPDATE, true); }
+    static String updateUrl(Context c) {
+        String u = get(c).getString(UPDATE_URL, "").trim();
+        return u.isEmpty() ? Updater.DEFAULT_URL : u;
+    }
     static int zoom(Context c) { return get(c).getInt(ZOOM, 0); }
 }

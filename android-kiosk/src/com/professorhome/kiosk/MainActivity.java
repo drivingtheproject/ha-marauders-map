@@ -88,6 +88,41 @@ public class MainActivity extends Activity {
             ui.postDelayed(this, 10000);
         }
     };
+    /** Checks GitHub for a new kiosk every 6 hours; installs it once nobody has touched the frame for 10 minutes. */
+    private final Runnable updateCheck = new Runnable() {
+        @Override public void run() {
+            if (!Prefs.autoUpdate(MainActivity.this)) { ui.postDelayed(this, 6 * 3600000L); return; }
+            final boolean idle = SystemClock.uptimeMillis() - lastTouch > 10 * 60000L || blackout.getVisibility() == View.VISIBLE;
+            final Runnable again = this;
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    boolean waiting = false;
+                    if (idle) Updater.update(MainActivity.this);
+                    else waiting = Updater.check(MainActivity.this).optBoolean("newer");   // in use: install it later
+                    ui.postDelayed(again, waiting ? 15 * 60000L : 6 * 3600000L);
+                }
+            }, "update").start();
+        }
+    };
+
+    /** The frame's own motion sensor: motion wakes a dark screen and counts as a touch for the idle timer. */
+    private boolean pirStarted;
+    void startPir() {
+        pirStarted = Prefs.pir(this);
+        Pir.start(this, new Pir.Listener() {
+            @Override public void onMotion(final boolean start) {
+                ui.post(new Runnable() {
+                    @Override public void run() {
+                        lastTouch = SystemClock.uptimeMillis();
+                        if (!start) return;
+                        bridge.fire("onMotion");
+                        if (!isScreenOn() || screenOffByPage) { Log.i(TAG, "motion: screen on"); screenOn(); }
+                    }
+                });
+            }
+        });
+    }
+
     private int cornerTaps;
     private long cornerFirstTap;
     private boolean pinOpen;
@@ -154,6 +189,8 @@ public class MainActivity extends Activity {
         startRemote();
 
         ui.postDelayed(idleCheck, 10000);
+        startPir();
+        ui.postDelayed(updateCheck, 3 * 60000L);
         if (Prefs.url(this).isEmpty()) openSettings();    // first start: nothing to show yet, so no PIN
         else loadStart();
     }
@@ -166,6 +203,7 @@ public class MainActivity extends Activity {
         if (!screenOffByPage) setWindowBrightness(Prefs.get(this).getInt(Prefs.BRIGHTNESS, -1));
         String url = Prefs.url(this);
         if (!url.isEmpty() && !url.equals(loadedUrl)) { applyWebSettings(); loadStart(); }
+        if (pirStarted != Prefs.pir(this)) startPir();   // switched in the settings
         bridge.fire("onResume");
     }
 
@@ -179,6 +217,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         ui.removeCallbacks(idleCheck);
+        ui.removeCallbacks(updateCheck);
+        Pir.stop();
         backlightOn();
         try { unregisterReceiver(systemEvents); } catch (Exception ignored) {}
         try { ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(netCallback); } catch (Exception ignored) {}
