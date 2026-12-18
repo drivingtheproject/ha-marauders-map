@@ -151,6 +151,11 @@ final class RemoteServer extends Thread {
                 String how = u.getQueryParameter("how");
                 return CardOrder.replug(how == null ? "controller" : how).put("status", "OK");
             }
+            case "idleSleep": {
+                String m = u.getQueryParameter("minutes");
+                if (m != null) Prefs.get(act).edit().putInt(Prefs.IDLE_MIN, Math.max(0, Math.min(1440, num(u, "minutes", 0)))).apply();
+                return new JSONObject().put("status", "OK").put("idleSleepMinutes", Prefs.idleMin(act));
+            }
             case "speaker": return new JSONObject().put("status", "OK").put("forceUse", SpeakerRoute.apply(act)).put("outputs", SpeakerRoute.outputs(act));
             case "micGain": return MicGain.apply().put("status", "OK");
             case "deviceInfo": return new JSONObject(b.getInfo()).put("status", "OK");
