@@ -39,7 +39,7 @@ public class SettingsActivity extends Activity {
     static final String FULLY = "de.ozerov.fully";
 
     private LinearLayout box;
-    private EditText url, pin, retry, zoom, port, boost;
+    private EditText url, pin, retry, zoom, port, boost, idle;
     private CheckBox ssl, keepOn, mic, rawMic, nativeMic, gate, speaker, extras, fixCards, autoplay, immersive, remote;
     private RadioButton offPower, offDim;
     private TextView status;
@@ -78,11 +78,12 @@ public class SettingsActivity extends Activity {
 
         heading("Screen");
         keepOn = check("Keep the screen on (the page can still switch it off)", Prefs.keepOn(this));
+        idle = field("Go dark after this many minutes without a touch (0 = never). A tap wakes it.", String.valueOf(Prefs.idleMin(this)), InputType.TYPE_CLASS_NUMBER);
         immersive = check("Hide the status and navigation bars", Prefs.immersive(this));
         label("When the page switches the screen off:");
         RadioGroup rg = new RadioGroup(this);
         offPower = new RadioButton(this); offPower.setText("Really switch it off (needs screen-off permission or root)"); offPower.setTextSize(17);
-        offDim = new RadioButton(this); offDim.setText("Black screen, backlight as low as it goes (touch wakes it)"); offDim.setTextSize(17);
+        offDim = new RadioButton(this); offDim.setText("Dark screen, backlight off with root (a tap wakes it)"); offDim.setTextSize(17);
         rg.addView(offPower); rg.addView(offDim);
         box.addView(rg);
         if ("dim".equals(Prefs.offMode(this))) offDim.setChecked(true); else offPower.setChecked(true);
@@ -226,6 +227,7 @@ public class SettingsActivity extends Activity {
                 .putInt(Prefs.REMOTE_PORT, Math.max(1024, Math.min(65535, num(port, 7979))))
                 .putString(Prefs.OFF_MODE, offDim.isChecked() ? "dim" : "power")
                 .putInt(Prefs.RETRY_SEC, num(retry, 15))
+                .putInt(Prefs.IDLE_MIN, Math.max(0, Math.min(1440, num(idle, 0))))
                 .putInt(Prefs.ZOOM, num(zoom, 0))
                 .apply();
         if (u.isEmpty()) { toast("Enter the start address first"); return; }

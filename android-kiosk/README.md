@@ -37,6 +37,15 @@ The page gets `window.fully` with the **same names as Fully Kiosk's JavaScript I
 
 ## Sleep and wake
 
+**Simplest: the kiosk's own idle timer.** Kiosk settings → "Go dark after this many minutes without a touch" (0 = never),
+or `?cmd=idleSleep&minutes=5&password=…`. After that long without a touch the screen goes dark (with root the backlight
+is switched right off), and **a tap wakes it**. The waking tap doesn't press anything on the page. `?cmd=screenOn`,
+the page or Home Assistant can wake it too, and each wake starts a fresh idle period.
+
+For the page's night mode or Home Assistant's `screenOff` to be tap-wakeable as well, pick "Dark screen, backlight off"
+under "When the page switches the screen off" (a real screen-off can only be woken by the page, HA or the power button).
+
+
 Two ways, pick one (they can fight if both decide):
 
 **A. Let the page decide (no Home Assistant automation).** In ProfessorHome, 🔑 → 🌙 Night & bedtime: turn night mode on,
