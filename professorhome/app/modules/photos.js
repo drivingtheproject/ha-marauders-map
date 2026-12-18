@@ -7,11 +7,22 @@
   var U = PH.util;
 
   // every photo to show: [{ url, title }]
-  PH.photoList = function (ctx) {
-    var srv = ctx.server;
-    var own = srv.photos().then(function (ps) { return ps.map(function (p) { return { url: p.url, title: p.name }; }); }).catch(function () { return []; });
-    var imm = srv.immich ? srv.immich('photos').catch(function () { return []; }) : Promise.resolve([]);
-    return Promise.all([own, imm]).then(function (r) { return r[0].concat(r[1]); });
+  // opts.source: 'all' (default) | 'uploads' | 'immich' | 'onthisday'; opts.albums: Immich album ids (else the ones in 🔌 Connections)
+  PH.photoList = function (ctx, opts) {
+    var srv = ctx.server, o = opts || {}, src = o.source || 'all';
+    function own() { return srv.photos().then(function (ps) { return ps.map(function (p) { return { url: p.url, title: p.name }; }); }).catch(function () { return []; }); }
+    function imm() {
+      var a = (o.albums || []).filter(Boolean);
+      return srv.immich ? srv.immich('photos' + (a.length ? '?albums=' + a.map(encodeURIComponent).join(',') : '')).catch(function () { return []; }) : Promise.resolve([]);
+    }
+    if (src === 'uploads') return own();
+    if (src === 'immich') return imm();
+    if (src === 'onthisday') {
+      return (srv.immich ? srv.immich('onthisday').catch(function () { return []; }) : Promise.resolve([])).then(function (l) {
+        return l.length ? l.map(function (x) { return { url: x.url, title: x.year ? x.year + '' : x.title }; }) : Promise.all([own(), imm()]).then(function (r) { return r[0].concat(r[1]); });
+      });
+    }
+    return Promise.all([own(), imm()]).then(function (r) { return r[0].concat(r[1]); });
   };
 
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
@@ -20,6 +31,7 @@
   PH.slideshow = function (box, ctx, opts) {
     opts = opts || {};
     box.classList.add('ph-slides');
+    if (opts.pan) box.classList.add('kb');          // a slow zoom and drift on each photo
     var layers = [U.el('div', 'ph-slide'), U.el('div', 'ph-slide')];
     layers.forEach(function (l) { box.appendChild(l); });
     var cap = U.el('div', 'ph-slide-cap');
@@ -46,7 +58,7 @@
     }
     var empty = null;
     function load() {
-      return PH.photoList(ctx).then(function (ps) {
+      return PH.photoList(ctx, opts).then(function (ps) {
         if (empty) { empty.remove(); empty = null; }
         var first = !list.length;
         list = shuffle(ps.slice(0, opts.max || 1000));

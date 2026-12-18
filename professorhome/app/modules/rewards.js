@@ -30,10 +30,20 @@
         }
         var list = U.el('div', 'ph-rewards ph-scroll');
         var best = Math.max.apply(null, ms.map(function (m) { return m.points; }).concat(0));
+        // a kid using the screen sees how close they are
+        var me = ctx.me && ctx.me.role === 'kid' ? byId[ctx.me.id] : null;
         (conf.rewards || []).forEach(function (r) {
-          var row = U.el('button', 'ph-reward' + (r.cost > best ? ' locked' : ''));
+          var row = U.el('button', 'ph-reward' + (r.cost > (me ? me.points : best) ? ' locked' : ''));
           row.appendChild(U.el('span', 'ph-reward-icon', U.icon(r.icon, '🎁')));
-          row.appendChild(U.el('span', 'ph-reward-name', r.name));
+          var nm = U.el('span', 'ph-reward-name', r.name);
+          if (me && r.cost > me.points) {
+            var bar = U.el('span', 'ph-reward-bar'), fill = U.el('i');
+            fill.style.width = Math.max(0, Math.min(100, me.points / r.cost * 100)).toFixed(0) + '%';
+            bar.appendChild(fill); nm.appendChild(bar);
+            nm.appendChild(U.el('small', 'ph-reward-need', (r.cost - Math.max(0, me.points)) + ' more to go'));
+          }
+          if (r.perWeek) nm.appendChild(U.el('small', 'ph-reward-need', me ? Math.min(r.perWeek, PH.streaks.left(act, me.id, r)) + ' of ' + r.perWeek + ' left this week' : r.perWeek + '× a week'));
+          row.appendChild(nm);
           row.appendChild(U.el('span', 'ph-reward-cost', PH.App.pointIcon() + ' ' + r.cost));
           row.onclick = function () { pick(r); };
           list.appendChild(row);
@@ -57,8 +67,11 @@
       function pick(r) {
         var who = F.members(ctx, 'kids');
         if (!who.length) who = F.members(ctx);
+        if (ctx.me && ctx.me.role === 'kid') who = who.filter(function (m) { return m.id === ctx.me.id; });
         var can = who.filter(function (m) { return m.points >= r.cost; });
-        if (!can.length) { ctx.toast('Nobody has ' + r.cost + ' points yet. Keep going!'); return; }
+        if (!can.length) { ctx.toast((who.length === 1 ? (who[0].nick || who[0].name) + ' needs ' + (r.cost - who[0].points) + ' more points' : 'Nobody has ' + r.cost + ' points yet') + '. Keep going!'); return; }
+        can = can.filter(function (m) { return PH.streaks.left(ctx.store.activity, m.id, r) > 0; });
+        if (!can.length) { ctx.toast('That one’s used up for this week. Try another!'); return; }
         ctx.ask((r.icon || '') + ' ' + r.name, 'Costs ' + r.cost + ' points. Who is it for?',
           can.map(function (m) { return { label: m.name + ' (' + PH.App.pointIcon() + ' ' + m.points + ')', value: m }; })).then(function (m) {
           if (!m) return;

@@ -48,6 +48,43 @@ Points look like 💎 in Marauder and 🥣 dog food in Bluey.
 A kid picks one on the Rewards card, and a parent says yes with their PIN, now or later in ✅ Approvals.
 Home Assistant gets the event `professorhome_reward`.
 
+A reward can have a **× a week** limit (how often each kid can have it). On the Rewards card a kid using the screen sees
+how many points are still to go for each reward, and how many of that week's are left.
+
+## Chore streaks
+
+A kid's **streak** is how many days in a row they finished every task for that day (days without tasks don't count or break it).
+🔑 → ✨ **Wall features → Chore streaks** turns on **streak bonuses**: by default +5 points at 3 days, +15 at 7, +30 at 14 and
++75 at 30 (type your own as `days:points`). Each bonus comes once per streak, with confetti on the screen; a broken streak
+starts again from the first bonus. A streak that is already going when you turn it on counts from then without paying the
+old bonuses. Home Assistant gets `professorhome_streak` (`member`, `days`, `bonus`).
+The **Chore streaks** card shows each kid's streak, their best, the last two weeks as dots and how far the next bonus is.
+
+## Messages
+
+The **Message board** card (on the Together page) takes typed notes and voice notes, for everyone or for one person.
+With 🔑 → ✨ **Wall features → Message pop-ups** on (it is on by default), a new message pops up on every other screen with a
+chime, and a voice note has a **▶ Play** button. At night they wait quietly until the morning, unless they are urgent.
+
+- **From a phone**: open the link shown in ✨ Wall features (or scan its QR code): `http://<server>:8099/?send`. It is a small
+  page with your name, who it's for, a text box, **📨 Send** and **🎙 Record a voice note** (voice needs the https address, port 8443).
+  Add it to the phone's home screen.
+- **From Home Assistant** (an automation, a phone shortcut or the companion app): POST JSON to `http://<server>:8099/api/message`:
+
+```yaml
+rest_command:
+  wall_message:
+    url: "http://192.168.68.109:8099/api/message"
+    method: POST
+    content_type: "application/json"
+    payload: '{"text": {{ text | tojson }}, "by": {{ (by or "Home") | tojson }}, "to": {{ (to or "") | tojson }}, "urgent": {{ (urgent or false) | tojson }}}'
+```
+
+Then, for example, in an automation: `action: rest_command.wall_message` with `data: { text: "Washing is done", by: "Washer" }`.
+
+`to` is a name or nickname from 👪 People (empty = everyone). `urgent: true` pops up and chimes even at night.
+Every screen tells Home Assistant `professorhome_message` when a message pops up.
+
 ## Pocket money and savings goals
 
 - **Pocket money** card: a parent swaps a kid's points for money at the family's rate (e.g. 10 points = £1), then pays it out.

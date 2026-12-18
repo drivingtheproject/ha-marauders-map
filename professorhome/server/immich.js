@@ -15,7 +15,7 @@ module.exports = function (h) {
     return r.json();
   }
 
-  return async function route(req, res, rest) {
+  return async function route(req, res, rest, q) {
     const m = req.method;
     if (rest === 'status' && m === 'GET') return send(res, 200, { configured: !!(s().url && s().apiKey), url: s().url || '' });
     if (rest === 'setup' && m === 'POST') {
@@ -37,7 +37,9 @@ module.exports = function (h) {
         .map(a => ({ id: a.id, name: a.albumName, count: a.assetCount })));
     }
     if (rest === 'photos' && m === 'GET') {
-      const albums = (setting('immich') || {}).albums || [];
+      // ?albums=a,b: only those (the photo screensaver can show its own albums), else the ones chosen in 🔌 Connections
+      const want = String((q && q.get('albums')) || '').split(',').filter(a => /^[\w-]{8,64}$/.test(a));
+      const albums = want.length ? want : (setting('immich') || {}).albums || [];
       if (!s().url || !albums.length) return send(res, 200, []);
       const key = albums.join();
       if (cache.key !== key || Date.now() - cache.at > 15 * 60000) {

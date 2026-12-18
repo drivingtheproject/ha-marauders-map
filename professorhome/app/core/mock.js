@@ -90,6 +90,7 @@
       put(S('sensor.house_power', 1240, { unit_of_measurement: 'W', friendly_name: 'House power' }));
       put(S('sensor.solar_power', 860, { unit_of_measurement: 'W', friendly_name: 'Solar power' }));
       put(S('sensor.energy_today', 7.4, { unit_of_measurement: 'kWh', friendly_name: 'Energy today' }));
+      put(S('sensor.solar_energy_today', 5.2, { unit_of_measurement: 'kWh', friendly_name: 'Solar energy today' }));
       put(S('sensor.energy_cost_today', 1.86, { unit_of_measurement: '£', friendly_name: 'Energy cost today' }));
       put(S('binary_sensor.washing_machine_leak', 'off', { device_class: 'moisture', friendly_name: 'Washing machine leak' }));
       put(S('binary_sensor.front_doorbell', 'off', { friendly_name: 'Front doorbell' }));
@@ -417,7 +418,15 @@
       if (m.type === 'energy') Object.assign(m, { power: 'sensor.house_power', solar: 'sensor.solar_power', today: 'sensor.energy_today', cost: 'sensor.energy_cost_today' });
       if (m.type === 'marauders-map') m.energy = 'sensor.house_power';
     }); });
-    cfg.settings.alerts = { auto: true, items: [{ entity: 'binary_sensor.front_doorbell', kind: 'doorbell', camera: 'camera.front_door', name: 'Front door' }] };
+    cfg.settings.alerts = { auto: true, items: [] };
+    // 3.40 wall features, all on in the demo
+    cfg.settings.doorbell = { on: true, button: 'binary_sensor.front_doorbell', camera: 'camera.front_door', lock: 'lock.front_door', name: 'Front door', live: true, pin: true, say: true };
+    cfg.settings.saver = { on: true, minutes: 5, source: 'all', seconds: 12, pan: true, clock: true, weather: true, dark: 'night' };
+    cfg.settings.briefing = { on: true, from: '06:00', to: '10:00', when: 'wake', speak: true, stay: 3 };
+    cfg.settings.messages = { popup: true, chime: true, nightQuiet: true, stay: 10 };
+    cfg.settings.streaks = { on: true, celebrate: true };
+    cfg.settings.binsRemind = { on: true, at: '19:00', chime: true };
+    cfg.settings.energy = { power: 'sensor.house_power', solar: 'sensor.solar_power', today: 'sensor.energy_today', cost: 'sensor.energy_cost_today', solarToday: 'sensor.solar_energy_today', high: 3000 };
     cfg.settings.homeProfile = ids.sam;   // the frame rests on a parent
     // night screen, phone pings, quiet times
     cfg.settings.night = { on: true, from: '22:00', to: '06:30', look: 'clock', idleMin: 1, wakeMin: 2, dim: true, motion: ['binary_sensor.living_room_motion'] };
@@ -650,7 +659,7 @@
       }, 150);
     },
     outlook: function (what) { return this._later(function () { if (what === 'status') return { configured: false, signedIn: false }; throw new Error('Outlook is not in the demo'); }); },
-    immich: function (what) { var self = this; return this._later(function () { if (what === 'status') return { configured: false }; if (what === 'photos') return [];
+    immich: function (what) { var self = this; return this._later(function () { if (what === 'status') return { configured: false }; if (/^photos/.test(what)) return [];
       if (what === 'onthisday') return self.photos_.slice(0, 3).map(function (p, i) { return { url: p.url, title: p.name, year: new Date().getFullYear() - (i + 2) }; }); throw new Error('Immich is not in the demo'); }); },
     geocode: function (q) { return this._later(function () { return [{ name: 'Leeds', region: 'England', country: 'United Kingdom', countryCode: 'GB', lat: 53.8, lon: -1.55, timezone: 'Europe/London' }, { name: 'Pune', region: 'Maharashtra', country: 'India', countryCode: 'IN', lat: 18.52, lon: 73.86, timezone: 'Asia/Kolkata' }].filter(function (x) { return x.name.toLowerCase().indexOf(q.toLowerCase().slice(0, 2)) === 0; }); }); },
     hass: function (what) { return this._later(function () { if (what === 'status') return { url: 'http://demo-home-assistant:8123', shared: false }; throw new Error('Home Assistant is pretend in the demo'); }); },

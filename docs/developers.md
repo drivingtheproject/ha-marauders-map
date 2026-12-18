@@ -9,7 +9,9 @@
   (the frame's WebView), so there's no newer syntax or CSS beyond that.
   - `core/`: `app.js` (pages, menu, profiles, screen time), `store.js` (data docs), `ha.js` (Home Assistant socket),
     `family.js` (people, PIN pad, rings), `admin.js` (the Grown-ups' Room), `designer.js`, `calendars.js`, `lists.js`,
-    `daily.js` (bins, presence), `alerts.js`, `quiet.js`, `night.js`, `sound.js`, `mock.js` (the `?mock` demo).
+    `daily.js` (bins, presence), `alerts.js` (alerts and the doorbell), `quiet.js`, `night.js`, `sound.js`,
+    `saver.js` (photo screensaver), `briefing.js` (morning briefing), `popups.js` (message and bin-night pop-ups),
+    `streaks.js` (streak bonuses, reward limits), `mock.js` (the `?mock` demo).
   - `modules/`: one file per card.
   - `map/`: map art and icons. `vendor/qrcode.js` (MIT). `fonts/`, `avatars/`.
 

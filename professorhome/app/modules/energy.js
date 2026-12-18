@@ -3,7 +3,9 @@
  * The line is kept on this screen (it fills in while the screen is on). Optional glow on the Marauder's Map:
  * the map's bar shows ⚡ now when the map card has its "energy" sensor set.
  * Options: title, power (sensor, W/kW), solar (sensor, W/kW), today (sensor, kWh), cost (sensor, money today),
- * high (W that counts as "a lot", 3000). */
+ * high (W that counts as "a lot", 3000), solarToday (sensor, kWh made today), battery (sensor, %).
+ * 3.40: sensors left empty here come from the house's own in 🔑 → ✨ Wall features → Energy (settings.energy),
+ * so the card can be dropped on any page without picking them again. */
 (function () {
   'use strict';
   var U = PH.util;
@@ -24,10 +26,15 @@
       { key: 'solar', label: 'Solar power now (optional)', type: 'entity', domain: 'sensor' },
       { key: 'today', label: 'Energy used today, kWh (optional)', type: 'entity', domain: 'sensor' },
       { key: 'cost', label: 'Cost today (optional)', type: 'entity', domain: 'sensor' },
+      { key: 'solarToday', label: 'Solar made today, kWh (optional)', type: 'entity', domain: 'sensor' },
+      { key: 'battery', label: 'Home battery % (optional)', type: 'entity', domain: 'sensor' },
       { key: 'high', label: 'Watts that count as a lot', type: 'number' }
     ],
-    create: function (el, cfg, ctx) {
+    create: function (el, own, ctx) {
       el.classList.add('ph-energy');
+      // the card's own sensors win; the empty ones come from the house's (🔑 → ✨ Wall features)
+      var cfg = Object.assign({}, ((ctx.store.config.settings || {}).energy) || {});
+      Object.keys(own || {}).forEach(function (k) { if (own[k] !== '' && own[k] != null) cfg[k] = own[k]; });
       var KEY = 'ph.energy.' + (cfg.power || 'x'), high = +cfg.high || 3000;
       var hist = []; try { hist = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { hist = []; }
       // the demo: a made-up morning so the line has something to show
@@ -58,7 +65,7 @@
       }
       function draw() {
         body.textContent = '';
-        if (!cfg.power) { body.appendChild(U.el('p', 'ph-muted', 'Pick a power sensor in this card’s settings (✎ Design).')); return; }
+        if (!cfg.power) { body.appendChild(U.el('p', 'ph-muted', 'Pick the power sensor in 🔑 → ✨ Wall features → Energy (or in this card’s settings, ✎ Design).')); return; }
         if (!ctx.hass) { body.appendChild(U.el('p', 'ph-muted', 'Needs Home Assistant (🔑 → Connections).')); return; }
         var w = watts(ctx.state(cfg.power)), sol = cfg.solar ? watts(ctx.state(cfg.solar)) : null;
         var big = U.el('div', 'en-now' + (w != null && w >= high ? ' high' : ''));
@@ -76,7 +83,10 @@
         }
         var facts = [];
         var td = cfg.today && ctx.state(cfg.today), cs = cfg.cost && ctx.state(cfg.cost);
-        if (td && isFinite(parseFloat(td.state))) facts.push('Today ' + parseFloat(td.state).toFixed(1) + ' kWh');
+        if (td && isFinite(parseFloat(td.state))) facts.push('Used today ' + parseFloat(td.state).toFixed(1) + ' kWh');
+        var st = cfg.solarToday && ctx.state(cfg.solarToday), bt = cfg.battery && ctx.state(cfg.battery);
+        if (st && isFinite(parseFloat(st.state))) facts.push('☀️ made ' + parseFloat(st.state).toFixed(1) + ' kWh');
+        if (bt && isFinite(parseFloat(bt.state))) facts.push('🔋 ' + Math.round(parseFloat(bt.state)) + '%');
         if (cs && isFinite(parseFloat(cs.state))) facts.push(((cs.attributes || {}).unit_of_measurement || '') + ' ' + parseFloat(cs.state).toFixed(2));
         if (facts.length) body.appendChild(U.el('div', 'en-sub', facts.join(' · ')));
         body.appendChild(spark());
@@ -84,7 +94,7 @@
       }
       sample(); draw();
       ctx.every(function () { sample(); draw(); }, 30000);
-      return { update: function (ch) { if ([cfg.power, cfg.solar, cfg.today, cfg.cost].some(function (id) { return id && ch.indexOf(id) >= 0; })) { sample(); draw(); } } };
+      return { update: function (ch) { if ([cfg.power, cfg.solar, cfg.today, cfg.cost, cfg.solarToday, cfg.battery].some(function (id) { return id && ch.indexOf(id) >= 0; })) { sample(); draw(); } } };
     }
   });
 })();

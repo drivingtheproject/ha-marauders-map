@@ -10,6 +10,7 @@
  *   /api/google/...             Google Calendar, signed in with the family's own Google key (see README)
  *   /api/outlook/...            Outlook / Microsoft 365 calendars (outlook.js)
  *   /api/immich/...             photos from an Immich server (immich.js)
+ *   POST /api/message           { text, by, to, urgent }: a message for the wall (pops up on every screen)
  *   POST /api/hass/token        passes a Home Assistant sign-in to the HA address in settings
  *                               (HA does not answer cross-site token requests from a browser)
  *   /api/hass/...               one long-lived HA token kept here, HA relayed to every screen (hass.js)
@@ -476,6 +477,26 @@ async function route(req, res) {
   if (p.startsWith('/api/hass/')) return hass.route(req, res, p.slice(10));
   if (p.startsWith('/api/notify/')) return notify.route(req, res, p.slice(12));
   if (p.startsWith('/api/mqtt/')) return mqtt.route(req, res, p.slice(10));
+  // a message for the wall from outside the app (a Home Assistant automation, a phone shortcut):
+  // POST /api/message { text, by, to (a member's name or id, optional), urgent }. It pops up on every screen.
+  if (p === '/api/message' && m === 'POST') {
+    const b = await readJSONBody(req);
+    const text = String(b.text || b.message || '').trim().slice(0, 300);
+    if (!text) return fail(res, 400, 'text is missing');
+    const conf = (store.docs.config && store.docs.config.value) || {};
+    const want = String(b.to || '').trim().toLowerCase();
+    const to = want ? ((conf.members || []).filter(x => x.id === b.to || String(x.name || '').toLowerCase() === want || String(x.nick || '').toLowerCase() === want)[0] || {}).id : undefined;
+    const cur = store.docs.lists || { rev: 0, value: null };
+    const lists = JSON.parse(JSON.stringify(cur.value || { lists: [] }));
+    const now = Date.now();
+    lists.notes = (lists.notes || []).filter(n => now - n.at < 30 * 86400000);
+    const note = { id: now.toString(36) + crypto.randomBytes(2).toString('hex'), text, by: String(b.by || b.from || 'Home Assistant').slice(0, 30), at: now,
+      color: '#cfe6ff', to: to || undefined, urgent: b.urgent ? true : undefined, via: 'api' };
+    lists.notes.push(note);
+    const r = putDoc('lists', lists, cur.rev, 'server');
+    if (r.conflict) return fail(res, 409, 'busy, try again');
+    return send(res, 200, { ok: true, id: note.id });
+  }
   if (p === '/api/geocode' && m === 'GET') {
     // place search for 🔑 → Home (Open-Meteo, free, no key)
     const q = (u.searchParams.get('q') || '').trim().slice(0, 80);

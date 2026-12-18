@@ -27,6 +27,14 @@
           var b = U.el('div', 'bn-due');
           b.appendChild(U.el('span', 'bn-due-icon', due.map(function (u) { return u.bin.icon || '🗑'; }).join('')));
           b.appendChild(U.el('b', null, due.map(function (u) { return u.bin.name; }).join(' + ') + (due[0].days === 1 ? ' out tonight!' : ' today!')));
+          // someone put them out: say who, so nobody goes out again
+          var out = ((ctx.store.activity || {}).binsOut) || {};
+          if (out.day === PH.data.dayKey(due[0].date)) { b.classList.add('done'); b.appendChild(U.el('small', 'bn-out', '✅ Out' + (out.by ? ' · ' + out.by : ''))); }
+          else if (PH.popups) {
+            var go = U.el('button', 'ph-btn small', '✅ They’re out');
+            go.onclick = function () { var me = ctx.me; PH.popups.binsOut(ctx, due, me ? (me.nick || me.name) : 'Someone'); };
+            b.appendChild(go);
+          }
           el.appendChild(b);
         }
         if (!up.length) {
@@ -49,7 +57,7 @@
       }
       draw();
       ctx.every(draw, 5 * 60000);
-      var off = ctx.onData(function (k) { if (k === 'config') draw(); });
+      var off = ctx.onData(function (k) { if (k === 'config' || k === 'activity') draw(); });
       return { destroy: off, update: function () { draw(); } };
     }
   });

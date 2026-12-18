@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.39.1';
+  var VERSION = PH.VERSION = '3.40.0';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -155,6 +155,10 @@
         modules: [{ type: 'leaving', area: 'left', grow: true }, { type: 'energy', area: 'right', grow: true }] },
       { id: 'learn', title: 'Learn & earn', icon: '📚', layout: 'two',
         modules: [{ type: 'reading', area: 'left', grow: true }, { type: 'allowance', area: 'right', grow: true }] },
+      { id: 'morning', title: 'Good morning', icon: '☀️', layout: 'map-side',
+        modules: [{ type: 'briefing', area: 'main', grow: true }, { type: 'bins', area: 'side' }, { type: 'energy', area: 'side', grow: true }] },
+      { id: 'stars', title: 'Streaks & rewards', icon: '🔥', layout: 'two',
+        modules: [{ type: 'streaks', area: 'left', grow: true }, { type: 'rewards', area: 'right', grow: true }] },
       { id: 'games', title: 'Game zone', icon: '🎮', layout: 'single', modules: [{ type: 'games', area: 'main', grow: true }] },
       { id: 'calendar', title: 'Calendar', icon: '\uD83D\uDCC5', layout: 'single',
         modules: [{ type: 'calendar', area: 'main', view: 'month', grow: true }] },
@@ -218,6 +222,7 @@
           return PH.Auth.handleRedirect().catch(function (e) { PH.toast('Home Assistant sign-in failed: ' + e.message); });
         }).then(function () {
           if (params.has('setup')) return App.setup();
+          if (params.has('send')) return App.sendPage();
           store.on(function (kind) {
             if (kind === 'config') { App.migrate(store.config); App.startHass(); App.loadModules().then(App.render); }
             else {
@@ -253,7 +258,7 @@
       c.calV = 1;
     },
     // new built-in pages, added once to a house that already has its own pages
-    NEW_PAGES: [[1, ['learn', 'games']], [2, ['today']], [3, ['homecheck']], [4, ['together']], [5, ['kidsweek']], [6, ['ourweek', 'guests']]],
+    NEW_PAGES: [[1, ['learn', 'games']], [2, ['today']], [3, ['homecheck']], [4, ['together']], [5, ['kidsweek']], [6, ['ourweek', 'guests']], [7, ['morning', 'stars']]],
     addPages: function (c) {
       if (!c || !c.pages || !c.pages.length) return;
       var v = c.pagesV || 0, defs = PH.defaultPages();
@@ -424,7 +429,7 @@
       App.show(at >= 0 ? at : Math.min(App.current || 0, App.pages.length - 1));
       if (App.draft && PH.Designer) PH.Designer.toolbar(root);
       if (App.mock && PH.mockPanel && App.hass) PH.mockPanel(root, App.hass);
-      App.idle(settings.idleReturnSeconds, settings.screensaverMinutes, settings.kidTimeoutMinutes == null ? 10 : +settings.kidTimeoutMinutes);
+      App.idle(settings.idleReturnSeconds, PH.saver ? PH.saver.minutes() : settings.screensaverMinutes, settings.kidTimeoutMinutes == null ? 10 : +settings.kidTimeoutMinutes);
       if (App.statusEl) root.appendChild(App.statusEl);
     },
 
@@ -787,22 +792,21 @@
     },
 
     // full-screen photos when nobody has touched the frame for a while; a touch brings the map back
-    screensaver: function () {
-      if (document.querySelector('.ph-saver,.ph-admin,.ph-modal-back,.ph-designing')) return;
-      (PH.slideshow ? Promise.resolve() : loadScript('modules/photos.js?v=' + VERSION)).then(function () {
-        var s = U.el('div', 'ph-saver');
-        var clock = U.el('div', 'ph-saver-clock');
-        s.appendChild(clock);
-        var show = PH.slideshow(s, App.ctx, { seconds: 15 });
-        function tick() { var d = new Date(); clock.innerHTML = '<b>' + U.time(d, App.ctx.locale, App.ctx.hour12) + '</b>' + d.toLocaleDateString(App.ctx.locale, { weekday: 'long', day: 'numeric', month: 'long' }); }
-        tick();
-        var t = setInterval(tick, 10000);
-        function close(e) { if (e) { e.preventDefault(); e.stopPropagation(); } show.stop(); clearInterval(t); s.remove(); App._idleBound(); }
-        s.addEventListener('touchstart', close);
-        s.addEventListener('mousedown', close);
-        document.body.appendChild(s);
+    // ?send: a small page for a phone, to send a message or voice note to the wall (modules/messages.js)
+    sendPage: function () {
+      var store = App.store, NONE = {};
+      App.applyTheme();
+      var ctx = App.ctx = { store: store, server: App.server, states: NONE, state: function () {}, me: null, toast: PH.toast, ask: PH.ask, util: U,
+        onData: function () { return function () {}; }, every: function (fn, ms) { return setInterval(fn, ms); }, fire: function () {} };
+      return loadScript('modules/messages.js?v=' + VERSION).then(function () {
+        var root = document.getElementById('app');
+        root.classList.add('ph-sendroot');
+        PH.msg.page(root, ctx);
       });
     },
+
+    // the photo screensaver (core/saver.js)
+    screensaver: function () { if (PH.saver) PH.saver.start(); },
 
     renderStatus: function (server) {
       var s = App.statusEl = U.el('div', 'ph-status');

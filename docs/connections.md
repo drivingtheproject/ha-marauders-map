@@ -21,6 +21,9 @@ Events the app sends to Home Assistant (use them as automation triggers):
 | `professorhome_spell` | A spell button on the map was cast |
 | `professorhome_task_done` | A task was ticked (or OK'd) |
 | `professorhome_reward` | A reward was given |
+| `professorhome_streak` | A kid reached a streak bonus (`member`, `days`, `bonus`) |
+| `professorhome_door` | The door was unlocked, opened or locked from the doorbell pop-up (`action`, `door`, `by`) |
+| `professorhome_message` | A message popped up on a screen (`by`, `text`, `to`) |
 
 ## Google Calendar (about 10 minutes, once)
 

@@ -27,7 +27,7 @@
     presence: ['🏠', 'Who’s home, and how long until the others are'],
     riddle: ['🧩', 'A riddle a day (and more for the ones who solve it)'],
     leaving: ['👋', 'Leaving home: what’s still open or on, and All off'],
-    energy: ['⚡', 'Power now, solar, today’s use and cost'],
+    energy: ['⚡', 'Power now, solar, today’s use, solar made and cost'],
     messages: ['📌', 'Notes and voice messages for the family'],
     countdown: ['⏳', 'Birthdays and days until holidays'],
     outfit: ['🌤', 'Today’s weather and what to wear'],
@@ -36,7 +36,9 @@
     rota: ['🔄', 'Chore rota: jobs that take turns, scoreboard and star of the week'],
     schoolbag: ['🎒', 'School bag: what to pack for each school day'],
     guest: ['🛎', 'Guest card: Wi-Fi QR code, house rules, door code'],
-    recap: ['📊', 'Our week: chores, points, reading and photos, per kid']
+    recap: ['📊', 'Our week: chores, points, reading and photos, per kid'],
+    briefing: ['☀️', 'Morning briefing: weather, calendar, kids’ tasks, bins, read out loud'],
+    streaks: ['🔥', 'Chore streaks: days in a row and the next bonus']
   };
   var ICONS = ['🏠', '⭐', '📅', '📜', '🗺', '🎨', '🍳', '🧹', '🎁', '🖼', '🎮', '📚', '🌙', '☀️', '🦄', '🦖', '⚽', '🎵', '🌱', '✨'];
 
@@ -143,7 +145,7 @@
           p.modules = p.modules || [];
           var m = { type: t, area: area };
           if (t === 'todo') m.list = 'todo';
-          if (['calendar', 'todo', 'photos', 'drawing', 'tasks', 'rewards', 'reminders', 'marauders-map', 'reading', 'allowance', 'games', 'meals', 'routine', 'messages', 'photoday', 'goals', 'rota', 'schoolbag', 'recap'].indexOf(t) >= 0) m.grow = true;
+          if (['calendar', 'todo', 'photos', 'drawing', 'tasks', 'rewards', 'reminders', 'marauders-map', 'reading', 'allowance', 'games', 'meals', 'routine', 'messages', 'photoday', 'goals', 'rota', 'schoolbag', 'recap', 'briefing', 'streaks'].indexOf(t) >= 0) m.grow = true;
           p.modules.push(m);
           changed();
         });
