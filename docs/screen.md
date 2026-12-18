@@ -54,6 +54,10 @@ Switch from the side menu or 🔑 → 🔐 PIN & theme.
 - **Turn the screen off too**: with Fully Kiosk's JavaScript Interface, the backlight goes off as well.
 - **Sleep in the day too**: after this many minutes with no motion.
 
+**💤 Sleep** (side menu, everyone): puts this screen to sleep now. On the ProfessorHome Kiosk app (or Fully) the backlight
+goes off; set the kiosk's *Screen off mode* to **Dim** so a tap wakes it (the **Power** mode locks Android and only the
+power button or `screenOn` wakes it). In a normal browser it shows the black night screen; a tap wakes it.
+
 The same tab has the kids' **quiet times** (see [Family](family.md#quiet-times)).
 
 ## Sound and volume

@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.39.0';
+  var VERSION = PH.VERSION = '3.39.1';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -550,6 +550,12 @@
           lockb.onclick = function () { PH.lock.lockNow(); };
           foot.appendChild(lockb);
         }
+      }
+      // anyone: put this screen to sleep now (a tap wakes it)
+      if (!App.draft) {
+        var zz = item('💤', 'Sleep', 'ph-sleepbtn'); zz.title = 'Sleep (tap to wake)';
+        zz.onclick = function () { PH.night.sleepNow(); };
+        foot.appendChild(zz);
       }
       var key = item('🔑', 'Grown-ups');
       var badge = U.el('span', 'ph-dbadge');
