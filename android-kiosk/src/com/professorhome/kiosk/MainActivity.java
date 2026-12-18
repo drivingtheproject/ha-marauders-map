@@ -74,6 +74,55 @@ public class MainActivity extends Activity {
     private PowerManager.WakeLock cpuLock;
     volatile boolean screenOffByPage;
     private static boolean cardsChecked;
+    private long lastTouch = SystemClock.uptimeMillis();
+    private boolean swallowUntilUp;
+    private String savedBacklight;   // "path=value" of the backlight we switched off
+    private final Runnable idleCheck = new Runnable() {
+        @Override public void run() {
+            int min = Prefs.idleMin(MainActivity.this);
+            if (min > 0 && blackout.getVisibility() != View.VISIBLE && !screenOffByPage && !pinOpen
+                    && SystemClock.uptimeMillis() - lastTouch >= min * 60000L) {
+                Log.i(TAG, "idle " + min + " min: screen dark (a tap wakes it)");
+                dimOff();
+            }
+            ui.postDelayed(this, 10000);
+        }
+    };
+    /** Checks GitHub for a new kiosk every 6 hours; installs it once nobody has touched the frame for 10 minutes. */
+    private final Runnable updateCheck = new Runnable() {
+        @Override public void run() {
+            if (!Prefs.autoUpdate(MainActivity.this)) { ui.postDelayed(this, 6 * 3600000L); return; }
+            final boolean idle = SystemClock.uptimeMillis() - lastTouch > 10 * 60000L || blackout.getVisibility() == View.VISIBLE;
+            final Runnable again = this;
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    boolean waiting = false;
+                    if (idle) Updater.update(MainActivity.this);
+                    else waiting = Updater.check(MainActivity.this).optBoolean("newer");   // in use: install it later
+                    ui.postDelayed(again, waiting ? 15 * 60000L : 6 * 3600000L);
+                }
+            }, "update").start();
+        }
+    };
+
+    /** The frame's own motion sensor: motion wakes a dark screen and counts as a touch for the idle timer. */
+    private boolean pirStarted;
+    void startPir() {
+        pirStarted = Prefs.pir(this);
+        Pir.start(this, new Pir.Listener() {
+            @Override public void onMotion(final boolean start) {
+                ui.post(new Runnable() {
+                    @Override public void run() {
+                        lastTouch = SystemClock.uptimeMillis();
+                        if (!start) return;
+                        bridge.fire("onMotion");
+                        if (!isScreenOn() || screenOffByPage) { Log.i(TAG, "motion: screen on"); screenOn(); }
+                    }
+                });
+            }
+        });
+    }
+
     private int cornerTaps;
     private long cornerFirstTap;
     private boolean pinOpen;
@@ -139,6 +188,9 @@ public class MainActivity extends Activity {
         askMic();
         startRemote();
 
+        ui.postDelayed(idleCheck, 10000);
+        startPir();
+        ui.postDelayed(updateCheck, 3 * 60000L);
         if (Prefs.url(this).isEmpty()) openSettings();    // first start: nothing to show yet, so no PIN
         else loadStart();
     }
@@ -151,6 +203,7 @@ public class MainActivity extends Activity {
         if (!screenOffByPage) setWindowBrightness(Prefs.get(this).getInt(Prefs.BRIGHTNESS, -1));
         String url = Prefs.url(this);
         if (!url.isEmpty() && !url.equals(loadedUrl)) { applyWebSettings(); loadStart(); }
+        if (pirStarted != Prefs.pir(this)) startPir();   // switched in the settings
         bridge.fire("onResume");
     }
 
@@ -163,6 +216,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        ui.removeCallbacks(idleCheck);
+        ui.removeCallbacks(updateCheck);
+        Pir.stop();
+        backlightOn();
         try { unregisterReceiver(systemEvents); } catch (Exception ignored) {}
         try { ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(netCallback); } catch (Exception ignored) {}
         releaseCpu();
@@ -201,6 +258,17 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        lastTouch = SystemClock.uptimeMillis();
+        if (blackout.getVisibility() == View.VISIBLE) {
+            // asleep: the tap only wakes the screen, it doesn't reach the page
+            if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) { screenOn(); swallowUntilUp = true; }
+            if (ev.getActionMasked() == MotionEvent.ACTION_UP || ev.getActionMasked() == MotionEvent.ACTION_CANCEL) swallowUntilUp = false;
+            return true;
+        }
+        if (swallowUntilUp) {
+            if (ev.getActionMasked() == MotionEvent.ACTION_UP || ev.getActionMasked() == MotionEvent.ACTION_CANCEL) swallowUntilUp = false;
+            return true;
+        }
         if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
             float corner = 140 * getResources().getDisplayMetrics().density / 1.5f;
             if (ev.getX() < corner && ev.getY() < corner) {
@@ -496,18 +564,47 @@ public class MainActivity extends Activity {
         dimOff();   // no admin and no root: black screen, backlight as low as it goes
     }
 
+    /** Dark screen that a tap wakes: black overlay, window brightness 0 and, with root, the backlight itself off.
+     *  The panel stays "on" for Android so the touch screen keeps working. */
     private void dimOff() {
         blackout.setVisibility(View.VISIBLE);
         blackout.bringToFront();
         setWindowBrightness(0);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (Root.cached()) {
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    Root.Result r = Root.run("for f in /sys/class/backlight/*/brightness; do echo \"$f=$(cat $f)\"; echo 0 > $f; done");
+                    if (r.code == 0 && r.out.contains("=")) savedBacklight = r.out.trim();
+                }
+            }, "backlight-off").start();
+        }
         bridge.fire("screenOff");
+    }
+
+    private void backlightOn() {
+        final String saved = savedBacklight;
+        savedBacklight = null;
+        if (saved == null) return;
+        StringBuilder cmd = new StringBuilder();
+        for (String line : saved.split("\n")) {
+            int eq = line.lastIndexOf('=');
+            if (eq <= 0) continue;
+            String path = line.substring(0, eq).trim(), v = line.substring(eq + 1).trim();
+            if (!path.startsWith("/sys/class/backlight/") || !v.matches("\\d+")) continue;
+            if ("0".equals(v)) v = "128";
+            cmd.append("echo ").append(v).append(" > ").append(path).append("\n");
+        }
+        if (cmd.length() > 0) Root.async(cmd.toString());
     }
 
     @SuppressWarnings("deprecation")
     void screenOn() {
         screenOffByPage = false;
+        lastTouch = SystemClock.uptimeMillis();   // a wake (tap, motion, Home Assistant) gives a full idle period
         if (blackout.getVisibility() == View.VISIBLE) {
             blackout.setVisibility(View.GONE);
+            backlightOn();
             setWindowBrightness(Prefs.get(this).getInt(Prefs.BRIGHTNESS, -1));
             bridge.fire("screenOn");
         }

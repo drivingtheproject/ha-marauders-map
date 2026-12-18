@@ -32,6 +32,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONObject;
+
 /** Kiosk settings, reached from the hidden corner gesture + PIN (or straight away on first start). */
 public class SettingsActivity extends Activity {
     static final int RESULT_RELOAD = RESULT_FIRST_USER + 1;
@@ -39,9 +41,10 @@ public class SettingsActivity extends Activity {
     static final String FULLY = "de.ozerov.fully";
 
     private LinearLayout box;
-    private EditText url, pin, retry, zoom, port, boost;
+    private EditText url, pin, retry, zoom, port, boost, idle;
     private CheckBox ssl, keepOn, mic, rawMic, nativeMic, gate, speaker, extras, fixCards, autoplay, immersive, remote;
     private RadioButton offPower, offDim;
+    private CheckBox pirWake, autoUpdate;
     private TextView status;
 
     @Override
@@ -78,11 +81,13 @@ public class SettingsActivity extends Activity {
 
         heading("Screen");
         keepOn = check("Keep the screen on (the page can still switch it off)", Prefs.keepOn(this));
+        idle = field("Go dark after this many minutes without a touch (0 = never). A tap wakes it.", String.valueOf(Prefs.idleMin(this)), InputType.TYPE_CLASS_NUMBER);
+        pirWake = check("Wake the screen when the frame's own motion sensor sees someone (if it has one)", Prefs.pir(this));
         immersive = check("Hide the status and navigation bars", Prefs.immersive(this));
         label("When the page switches the screen off:");
         RadioGroup rg = new RadioGroup(this);
         offPower = new RadioButton(this); offPower.setText("Really switch it off (needs screen-off permission or root)"); offPower.setTextSize(17);
-        offDim = new RadioButton(this); offDim.setText("Black screen, backlight as low as it goes (touch wakes it)"); offDim.setTextSize(17);
+        offDim = new RadioButton(this); offDim.setText("Dark screen, backlight off with root (a tap wakes it)"); offDim.setTextSize(17);
         rg.addView(offPower); rg.addView(offDim);
         box.addView(rg);
         if ("dim".equals(Prefs.offMode(this))) offDim.setChecked(true); else offPower.setChecked(true);
@@ -91,6 +96,7 @@ public class SettingsActivity extends Activity {
         pin = field("Kiosk PIN (default 1234)", Prefs.pin(this), InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         remote = check("Allow commands over the network: http://<frame>:<port>/?cmd=screenOff&password=<PIN>", Prefs.remote(this));
         port = field("Port for network commands (default 7979)", String.valueOf(Prefs.remotePort(this)), InputType.TYPE_CLASS_NUMBER);
+        autoUpdate = check("Update the kiosk by itself from GitHub (installs when nobody has touched it for 10 minutes)", Prefs.autoUpdate(this));
 
         Button save = button("Save and show the page", new View.OnClickListener() {
             @Override public void onClick(View v) { save(); }
@@ -123,6 +129,35 @@ public class SettingsActivity extends Activity {
         });
         button("Allow the microphone", new View.OnClickListener() {
             @Override public void onClick(View v) { requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1); }
+        });
+        button("Test the motion sensor", new View.OnClickListener() {
+            @Override public void onClick(View v) { toast("Motion sensor: " + Pir.status(SettingsActivity.this).optString("verdict", "not started")
+                    + "\nValue now: " + Pir.raw + "  (" + Pir.path + ")"); }
+        });
+        button("Check for a kiosk update now", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                toast("Checking GitHub...");
+                new Thread(new Runnable() {
+                    @Override public void run() {
+                        final JSONObject r = Updater.check(SettingsActivity.this);
+                        runOnUiThread(new Runnable() {
+                            @Override public void run() {
+                                if (!r.optBoolean("newer")) { toast(r.optString("status")); return; }
+                                confirm("Install kiosk v" + r.optString("latest") + " now? It restarts by itself.", new Runnable() {
+                                    @Override public void run() {
+                                        new Thread(new Runnable() {
+                                            @Override public void run() {
+                                                final String st = Updater.update(SettingsActivity.this).optString("status");
+                                                runOnUiThread(new Runnable() { @Override public void run() { toast(st); } });
+                                            }
+                                        }).start();
+                                    }
+                                });
+                            }
+                        });
+                    }
+                }).start();
+            }
         });
         rootButton("Turn Frameo off", "pm disable-user --user 0 " + FRAMEO);
         rootButton("Turn Frameo back on", "pm enable " + FRAMEO);
@@ -187,6 +222,8 @@ public class SettingsActivity extends Activity {
                                 "Brightness       " + yes(Settings.System.canWrite(SettingsActivity.this) || root) + "\n" +
                                 "Frameo           " + appState(FRAMEO) + "\n" +
                                 "Fully Kiosk      " + appState(FULLY) + "\n" +
+                                "Motion sensor    " + (Pir.path.isEmpty() ? "none found" : Pir.changed ? "working" : "found, no motion seen yet") + "\n" +
+                                "Kiosk update     " + Updater.last + "\n" +
                                 "Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + "), " + Build.MANUFACTURER + " " + Build.MODEL);
                     }
                 });
@@ -226,7 +263,10 @@ public class SettingsActivity extends Activity {
                 .putInt(Prefs.REMOTE_PORT, Math.max(1024, Math.min(65535, num(port, 7979))))
                 .putString(Prefs.OFF_MODE, offDim.isChecked() ? "dim" : "power")
                 .putInt(Prefs.RETRY_SEC, num(retry, 15))
+                .putInt(Prefs.IDLE_MIN, Math.max(0, Math.min(1440, num(idle, 0))))
                 .putInt(Prefs.ZOOM, num(zoom, 0))
+                .putBoolean(Prefs.PIR, pirWake.isChecked())
+                .putBoolean(Prefs.AUTO_UPDATE, autoUpdate.isChecked())
                 .apply();
         if (u.isEmpty()) { toast("Enter the start address first"); return; }
         setResult(RESULT_RELOAD);

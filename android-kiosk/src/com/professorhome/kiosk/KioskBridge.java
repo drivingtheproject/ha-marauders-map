@@ -305,7 +305,7 @@ public class KioskBridge {
     public String getKioskVersion() { return BuildInfo.VERSION; }
 
     @JavascriptInterface
-    public int getFullyVersionCode() { return 18; }
+    public int getFullyVersionCode() { return 19; }
 
     @JavascriptInterface
     public String getWebviewVersion() {
@@ -434,6 +434,10 @@ public class KioskBridge {
     @JavascriptInterface
     public String micGain() { return MicGain.apply().toString(); }
 
+    /** The frame's own motion sensor: {found, changed, motion, lastMotionSecondsAgo, verdict, ...}. */
+    @JavascriptInterface
+    public String getMotion() { return Pir.status(ctx).toString(); }
+
     /** Everything above in one JSON string. */
     @JavascriptInterface
     public String getInfo() {
@@ -454,6 +458,9 @@ public class KioskBridge {
             o.put("volume", getAudioVolume(AudioManager.STREAM_MUSIC));
             o.put("outputs", SpeakerRoute.outputs(ctx));
             o.put("speakerForced", Prefs.forceSpeaker(ctx));
+            o.put("idleSleepMinutes", Prefs.idleMin(ctx));
+            o.put("pir", Pir.status(ctx));
+            o.put("update", Updater.status(ctx));
             o.put("brightness", getScreenBrightness());
             o.put("screenOn", getScreenOn());
             o.put("mic", hasMicPermission());
