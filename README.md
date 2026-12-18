@@ -38,6 +38,7 @@ The same guides are built into the app as web pages: open `http://<server>:8099/
 | [Cards (modules)](docs/modules.md) | Every card you can put on a page, and its options |
 | [The screen](docs/screen.md) | Pages and the page designer, the sidebar menu per person, themes, night screen, sound and volume, alerts, phones and tablets |
 | [The Grown-ups' Room](docs/grown-ups-room.md) | Every tab in 🔑, one by one |
+| [Voice assistant](docs/assistant.md) | Talk to the house like Alexa: questions, devices, their state, listening mode, Home Assistant setup |
 | [Developers](docs/developers.md) | How it's built, writing a module, data, the server API, tools, tests |
 | [Troubleshooting](docs/troubleshooting.md) | Common problems and fixes |
 | [Home Assistant card](docs/ha-card.md) | The original stand-alone Marauder's Map dashboard card (`install.sh`) |

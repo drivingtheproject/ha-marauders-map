@@ -240,12 +240,79 @@
 
     subscribe: function () { return { close: function () {} }; },
 
+    // a pretend Assist pipeline for the voice assistant (core/assistant.js): it "hears" a demo question, answers about
+    // and switches the demo devices, and speaks with the browser's own voice (tts_output.url = mock:<text>)
+    sendBinary: function () { return true; },
+    stream: function (msg, onEvent) {
+      var self = this, done = false, ts = [];
+      function later(ms, ev) { ts.push(setTimeout(function () { if (!done) onEvent(ev); }, ms)); }
+      var id = self._mockRun = (self._mockRun || 0) + 1;
+      later(60, { type: 'run-start', data: { pipeline: 'demo', language: 'en', runner_data: { stt_binary_handler_id: 1, timeout: 300 } } });
+      if (msg.start_stage === 'wake_word') return { id: id, ready: Promise.resolve(), close: function () { done = true; ts.forEach(clearTimeout); } };
+      var at = 120;
+      if (msg.start_stage === 'stt') {
+        var asks = ['What’s the temperature in the living room?', 'Turn on the kitchen light', 'Is the main door open?', 'Add bananas and milk to the shopping list', 'Show the calendar'];
+        var heard = asks[(self._asks = ((self._asks || 0) + 1)) % asks.length];
+        later(300, { type: 'stt-start', data: {} }); later(600, { type: 'stt-vad-start', data: {} }); later(2200, { type: 'stt-vad-end', data: {} });
+        later(2500, { type: 'stt-end', data: { stt_output: { text: heard } } });
+        at = 2600;
+      } else if (msg.start_stage === 'intent') {
+        var r = self._answer(msg.input.text);
+        later(700, { type: 'intent-end', data: { intent_output: { conversation_id: 'demo', continue_conversation: false,
+          response: { response_type: r.type, speech: { plain: { speech: r.say } } } } } });
+        if (msg.end_stage === 'tts') later(900, { type: 'tts-end', data: { tts_output: { url: 'mock:' + r.say } } });
+        at = 1000;
+      } else if (msg.start_stage === 'tts') {
+        later(300, { type: 'tts-end', data: { tts_output: { url: 'mock:' + msg.input.text } } }); at = 400;
+      }
+      later(at, { type: 'run-end', data: {} });
+      return { id: id, ready: Promise.resolve(), close: function () { done = true; ts.forEach(clearTimeout); } };
+    },
+    _answer: function (text) {
+      var self = this, t = String(text || '').toLowerCase().replace(/[?.!]/g, '');
+      var ids = Object.keys(self.states);
+      function name(id) { var s = self.states[id]; return String((s.attributes && s.attributes.friendly_name) || id.split('.')[1].replace(/_/g, ' ')); }
+      function find(words, domains) {
+        var best = null, bestN = 0;
+        ids.forEach(function (id) {
+          if (domains && domains.indexOf(id.split('.')[0]) < 0) return;
+          var n = 0; name(id).toLowerCase().split(/\s+/).forEach(function (w) { if (w.length > 2 && words.indexOf(w) >= 0) n++; });
+          if (n > bestN) { best = id; bestN = n; }
+        });
+        return best;
+      }
+      var m = t.match(/turn (on|off) (?:the )?(.+)|switch (on|off) (?:the )?(.+)/);
+      if (m) {
+        var on = (m[1] || m[3]) === 'on', id = find(m[2] || m[4], ['light', 'switch', 'fan', 'media_player', 'input_boolean']);
+        if (!id) return { type: 'error', say: 'Sorry, I couldn’t find a device called ' + (m[2] || m[4]) + '.' };
+        self.set(id, on ? 'on' : 'off');
+        return { type: 'action_done', say: 'Turned ' + (on ? 'on' : 'off') + ' the ' + name(id) + '.' };
+      }
+      if (/temperature|how warm|how cold/.test(t)) {
+        var tid = find(t, ['sensor']) || ids.filter(function (x) { return /temp/.test(x); })[0];
+        if (tid) return { type: 'query_answer', say: 'The ' + name(tid) + ' is ' + self.states[tid].state + ' ' + (self.states[tid].attributes.unit_of_measurement || 'degrees') + '.' };
+      }
+      var q = t.match(/^is (?:the )?(.+?) (open|closed|on|off)$/);
+      if (q) {
+        var qid = find(q[1]);
+        if (qid) {
+          var st = self.states[qid].state, open = st === 'on' || st === 'open';
+          var word = /door|window|garage/.test(q[1]) ? (open ? 'open' : 'closed') : (open ? 'on' : 'off');
+          return { type: 'query_answer', say: (word === q[2] ? 'Yes, ' : 'No, ') + 'the ' + name(qid) + ' is ' + word + '.' };
+        }
+      }
+      return { type: 'query_answer', say: 'In the demo I know the devices on the map. With an AI agent in Home Assistant I can answer anything.' };
+    },
+
+
     send: function (msg) {
       var self = this;
       return new Promise(function (resolve, reject) {
         setTimeout(function () {
           if (msg.type === 'auth/current_user') return resolve({ name: 'Demo', is_admin: true });
           if (msg.type === 'fire_event') return resolve(null);
+          if (msg.type === 'assist_pipeline/pipeline/list') return resolve({ preferred_pipeline: 'demo', pipelines: [{ id: 'demo', name: 'Home Assistant (demo)', language: 'en',
+            stt_engine: 'stt.demo', conversation_engine: 'conversation.demo_ai', tts_engine: 'tts.demo', wake_word_entity: 'wake_word.demo', wake_word_id: 'alexa' }] });
           if (msg.type === 'call_service') return self.callService(msg.domain, msg.service, msg.service_data, msg.target).then(resolve, reject);
           resolve(null);
         }, 120);

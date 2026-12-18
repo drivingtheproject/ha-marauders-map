@@ -102,7 +102,9 @@
         r.appendChild(stop); r.appendChild(no); box.appendChild(r);
         back.appendChild(box); document.body.appendChild(back);
         var rec = null, stream = null, chunks = [], started = 0, tick = null, cancelled = false, lev = null, loud = 0, metered = false;
+        if (PH.assistant) PH.assistant.pause(true);      // the assistant lets go of the microphone meanwhile
         function end() {
+          if (PH.assistant) PH.assistant.pause(false);
           clearInterval(tick);
           if (lev) { cancelAnimationFrame(lev.raf); try { lev.ac.close(); } catch (e) {} lev = null; }
           if (stream) stream.getTracks().forEach(function (t) { t.stop(); });

@@ -74,6 +74,7 @@ so existing homes get the page once. Make it work in the `?mock` demo (`core/moc
 | `POST /api/uploads` | Floor plans, voice notes |
 | `/api/google/…` · `/api/outlook/…` · `/api/immich/…` | Calendars and photos |
 | `/api/hass/websocket` · `/api/hass/…` | Home Assistant relay (the server adds the token) |
+| `/api/hass/tts/<file>` | The voice assistant's spoken answer (HA's `/api/tts_proxy/<file>`), passed through for https screens |
 | `GET /api/weather` · `GET /api/geocode` | Open-Meteo weather and place search |
 | `GET /api/backup` · `GET /api/backups` · `POST /api/restore` | Export as JSON · daily copies · import (`{ docs }` or `{ from }`) |
 | `/api/notify/services` · `/api/notify/test` | Phone pings |

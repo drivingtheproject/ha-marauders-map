@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.38.0';
+  var VERSION = PH.VERSION = '3.39.0';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -383,6 +383,7 @@
       App.visible = pages;
       root.classList.toggle('ph-designing', !!App.draft);
       root.classList.toggle('ph-portrait', PH.portrait());
+      App.pageDefs = pages;                 // the visible pages' settings (title, icon), same order as App.pages
       App.pages = pages.map(function (page, pi) {
         var L = PH.layoutOf(page);
         var pageEl = U.el('section', 'ph-page' + (L.portrait ? ' stacked' : ''));

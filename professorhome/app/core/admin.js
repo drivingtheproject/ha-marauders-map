@@ -350,7 +350,7 @@
       ['rewards', '🎁 Rewards'], ['rota', '🔄 Chore rota'], ['bag', '🎒 School bag'], ['lists', '🛒 Lists'], ['bins', '🗑 Bins'], ['alerts', '🚨 Alerts'], ['sound', '🔊 Sound'], ['night', '🌙 Night & bedtime'], ['phones', '📱 Phone pings'], ['photos', '🖼 Photos'], ['log', '📜 Log']
     ];
     tabs = tabs.concat([['me', '🔐 PIN & theme']]);
-    if (isAdmin) tabs = [['home', '🏡 Home'], ['connections', '🔌 Connections']].concat(tabs).concat([['menu', '🧭 Sidebar menu'], ['pages', '🗂 Pages'], ['calendars', '📅 Calendars'], ['floors', '🏠 Floors'], ['spells', '🪄 Spells'], ['guests', '🛎 Guests'], ['backup', '💾 Backup'], ['settings', '⚙️ Settings']]);
+    if (isAdmin) tabs = [['home', '🏡 Home'], ['connections', '🔌 Connections']].concat(tabs).concat([['menu', '🧭 Sidebar menu'], ['pages', '🗂 Pages'], ['calendars', '📅 Calendars'], ['floors', '🏠 Floors'], ['spells', '🪄 Spells'], ['assistant', '🎙 Assistant'], ['guests', '🛎 Guests'], ['backup', '💾 Backup'], ['settings', '⚙️ Settings']]);
     if (tab === 'hass') tab = 'connections';      // the old Home Assistant tab
     if (me.setup) tab = 'people';
     var root = el('div', 'ph-admin');
@@ -623,6 +623,68 @@
     showStatus();
     main.appendChild(stat);
     if (PH.sound.hasDevice()) main.appendChild(row(btn('🔁 Set the frame\'s volume again', 'ghost', function () { PH.sound.apply(true); PH.sound.ac(); if (PH.chime) PH.chime(); setTimeout(showStatus, 600); })));
+  };
+
+  // ── the voice assistant (core/assistant.js): on/off for the whole family, which HA voice assistant, listening mode ──
+  A.tabs.assistant = function (main, S) {
+    var ctx = S.ctx, st = ctx.store.config.settings || {}, a = st.assistant || {}, AS = PH.assistant;
+    main.appendChild(el('h2', null, '🎙 Voice assistant'));
+    main.appendChild(el('p', 'ad-hint', 'Like Alexa: ask a question, switch lights and devices, or ask how things are (“is the garage door open?”). ' +
+      'Home Assistant’s Assist does the listening, understanding and talking, so it needs Home Assistant (🔌 Connections). ' +
+      'A 🎙 button shows in the corner of every screen; hold it to type instead. Kids’ requests aren’t PIN-checked, so leave kids off if devices shouldn’t be theirs.'));
+    var on = check(a.on, 'Assistant on (every screen)');
+    var name = text(a.name || '', 'Assistant');
+    var pipe = select([['', 'Home Assistant’s preferred voice assistant']], a.pipeline || '');
+    var listen = check(a.listen, 'Listening mode: screens with a microphone listen for the wake word all the time');
+    var nightOff = check(a.nightOff, 'Stop listening at night (🌙 Night & bedtime hours)');
+    var speak = check(a.speak !== false, 'Say the answers out loud');
+    var speakTyped = check(a.speakTyped, 'Also say typed answers out loud');
+    var follow = check(a.followUp !== false, 'Listen again when it asks something back');
+    var kids = check(a.kids !== false, 'Kids can use it too');
+    main.appendChild(on);
+    main.appendChild(row(field('Name on screen', name), field('Which voice assistant answers', pipe)));
+    var pinfo = el('p', 'ad-hint', 'Looking up Home Assistant’s voice assistants…');
+    main.appendChild(pinfo);
+    main.appendChild(listen); main.appendChild(nightOff); main.appendChild(speak); main.appendChild(speakTyped); main.appendChild(follow); main.appendChild(kids);
+    var list = [];
+    function info() {
+      var p = list.filter(function (x) { return x.id === (pipe.value || PH.assistant._preferred); })[0];
+      if (!p) { pinfo.textContent = list.length ? '' : pinfo.textContent; return; }
+      var bits = ['Language ' + (p.language || '?'), 'speech to text: ' + (p.stt_engine || 'none ⚠️'), 'answers: ' + (p.conversation_engine || '?'),
+        'voice: ' + (p.tts_engine || 'none'), 'wake word: ' + (p.wake_word_entity ? (p.wake_word_id || 'yes') : 'none')];
+      pinfo.textContent = '“' + p.name + '”: ' + bits.join(' · ') + '.' +
+        (!p.stt_engine ? ' Pick a speech-to-text engine in Home Assistant so talking works.' : '') +
+        (listen.input.checked && !p.wake_word_entity ? ' Listening mode needs a wake word engine (openWakeWord) on this voice assistant.' : '') +
+        (/^conversation\.home_assistant$|^homeassistant$/.test(p.conversation_engine || '') ? ' This one only knows devices and timers; add an AI agent (Claude, ChatGPT, Gemini or a local one) in Home Assistant for any question.' : '');
+    }
+    if (AS && ctx.hass) AS.pipelines().then(function (r) {
+      list = (r && r.pipelines) || []; AS._preferred = r && r.preferred_pipeline;
+      list.forEach(function (p) { var o = el('option', null, p.name + (p.id === AS._preferred ? ' (preferred)' : '')); o.value = p.id; pipe.appendChild(o); });
+      pipe.value = a.pipeline || '';
+      info();
+    }, function (e) { pinfo.textContent = 'Could not list Home Assistant’s voice assistants: ' + e.message; });
+    else pinfo.textContent = 'Home Assistant is not connected on this screen, so its voice assistants can’t be listed.';
+    pipe.addEventListener('change', info); listen.input.addEventListener('change', info);
+
+    main.appendChild(el('h2', null, 'This screen'));
+    var hear = AS && AS.canHear();
+    main.appendChild(el('p', 'ad-hint', hear ? '✅ This screen can use a microphone.'
+      : window.isSecureContext === false ? '⚠️ The microphone needs this screen on https: open https://' + location.hostname + ':8443/ (typing works anyway).'
+      : '⚠️ This browser has no microphone access; typing works.'));
+    var mine = check(AS ? AS.screenListen() : true, 'This screen joins listening mode (turn off on laptops and phones)');
+    mine.input.addEventListener('change', function () { if (AS) AS.screenListen(mine.input.checked); });
+    main.appendChild(mine);
+    if (AS && AS.listenProblem) main.appendChild(el('p', 'ad-hint', '⚠️ ' + AS.listenProblem));
+    main.appendChild(row(
+      btn('Save', '', function () {
+        S.save('changed the voice assistant', function (c) {
+          c.settings = Object.assign({}, c.settings, { assistant: { on: on.input.checked, name: name.value.trim() || undefined, pipeline: pipe.value || undefined,
+            listen: listen.input.checked, nightOff: nightOff.input.checked || undefined, speak: speak.input.checked, speakTyped: speakTyped.input.checked || undefined,
+            followUp: follow.input.checked, kids: kids.input.checked } });
+        });
+      }),
+      btn('🎙 Try it', 'ghost', function () { if (!AS || !AS.enabled()) { PH.toast('Turn it on and Save first'); return; } A.close(); setTimeout(AS.talk, 200); }),
+      btn('📖 How to set up Home Assistant', 'ghost', function () { window.open('/guide/assistant.html', '_blank'); })));
   };
 
   // ── night: the frame sleeps, and kids' quiet times (school, bedtime, homework first) ──
@@ -1291,7 +1353,7 @@
     ['meals', 'Meal planner'], ['routine', 'Morning & bedtime routine'], ['bins', 'Bin day'], ['presence', 'Who’s home'], ['riddle', 'Riddle of the day'],
     ['leaving', 'Leaving home check'], ['energy', 'Energy today'],
     ['messages', 'Message board'], ['countdown', 'Birthdays & countdowns'], ['outfit', 'Weather & what to wear'], ['photoday', 'Photo of the day'],
-    ['goals', 'Savings goals'], ['rota', 'Chore rota'], ['schoolbag', 'School bag'], ['guest', 'Guest card'], ['recap', 'Our week']];
+    ['goals', 'Savings goals'], ['rota', 'Chore rota'], ['schoolbag', 'School bag'], ['guest', 'Guest card'], ['recap', 'Our week'], ['assistant', 'Voice assistant']];
 
   // ── floors ───────────────────────────────────────────────────────────────
   A.tabs.floors = function (main, S) {
