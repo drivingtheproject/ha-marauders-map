@@ -149,7 +149,8 @@ module.exports = function (h) {
       const t = base() + '/kid/' + slug(m), n = m.nick || m.name, s = slug(m);
       one('sensor', s + '_points', { name: n + ' points', state_topic: t, value_template: '{{ value_json.points }}', icon: 'mdi:star-circle', state_class: 'measurement' });
       one('sensor', s + '_screen_today', { name: n + ' screen time today', state_topic: t, value_template: '{{ value_json.screen_today }}', unit_of_measurement: 'min', icon: 'mdi:tablet' });
-      one('sensor', s + '_money', { name: n + ' pocket money', state_topic: t, value_template: '{{ value_json.money }}', icon: 'mdi:piggy-bank' });
+      one('sensor', s + '_money', { name: n + ' pocket money', state_topic: t, value_template: '{{ value_json.money }}', icon: 'mdi:piggy-bank',
+        unit_of_measurement: ((config() || {}).settings || {}).currency || 'GBP', device_class: 'monetary' });
       one('sensor', s + '_tasks_today', { name: n + ' tasks done today', state_topic: t, value_template: '{{ value_json.tasks_done_today }}', icon: 'mdi:check-circle' });
       one('binary_sensor', s + '_locked', { name: n + ' screen time locked', state_topic: t, value_template: '{{ value_json.locked | upper }}', icon: 'mdi:lock-clock' });
     });

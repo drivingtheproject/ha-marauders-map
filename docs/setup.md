@@ -47,7 +47,7 @@ DATA_DIR=./data PORT=8099 node professorhome/server/server.js
 1. Open `http://<server>:8099/admin` (or tap 🔑 **Grown-ups** in the side menu) and type PIN **1234**.
 2. In 👪 **People**, add yourself as a **Parent** with your own PIN. Add the rest of the family: kids can
    have a PIN too, or just tap their face. Once a parent has a PIN, the starter "Admin" (PIN 1234) goes away.
-3. In 🏡 **Home**, set the home's name, motto, place (for weather and sunrise), time zone, units and the first day of the week.
+3. In 🏡 **Home**, set the home's name, motto, place (for weather and sunrise), time zone, units, money (currency) and the first day of the week.
 4. In 🔌 **Connections**, connect whatever you use. See [Connections](connections.md).
 5. In 🧹 **Tasks** and 🎁 **Rewards**, add the kids' jobs and what points can buy.
 6. Optional: 🧭 **Sidebar menu** sets the pages each person sees, and 🏠 **Floors** sets your real Home Assistant entities on the map.

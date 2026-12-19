@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.41.0';
+  var VERSION = PH.VERSION = '3.42.0';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -458,6 +458,22 @@
     THEMES: [['marauder', 'Marauder (parchment and ink)'], ['bluey', 'Bluey (sunny blue and orange)']],
     // what a point looks like: Marauder = house-point gem, Bluey = dog bone; and the bonus sparkle
     pointIcon: function () { return document.documentElement.dataset.theme === 'bluey' ? '🥣' : '💎'; },
+    // the home's money (🔑 → Home → Money), an ISO code like GBP or INR. Pocket money and savings jars use it.
+    CURRENCIES: [['GBP', '£ Pound'], ['EUR', '€ Euro'], ['USD', '$ US dollar'], ['INR', '₹ Rupee'], ['AUD', 'A$ Australian dollar'],
+      ['CAD', 'C$ Canadian dollar'], ['NZD', 'NZ$ New Zealand dollar'], ['CHF', 'CHF Swiss franc'], ['SEK', 'kr Swedish krona'],
+      ['NOK', 'kr Norwegian krone'], ['DKK', 'kr Danish krone'], ['PLN', 'zł Złoty'], ['AED', 'AED Dirham'], ['SGD', 'S$ Singapore dollar'],
+      ['ZAR', 'R Rand'], ['JPY', '¥ Yen'], ['CNY', '¥ Yuan']],
+    currency: function () { return ((App.store && App.store.config.settings) || {}).currency || 'GBP'; },
+    // n as money: the card's own money sign if it has one (older cards), else the home's currency
+    money: function (n, sign) {
+      n = Math.round((+n || 0) * 100) / 100;
+      var d = n % 1 ? 2 : 0;
+      if (sign) return (n < 0 ? '−' : '') + sign + Math.abs(n).toFixed(d);
+      var settings = (App.store && App.store.config.settings) || {};
+      try {
+        return new Intl.NumberFormat(settings.locale || undefined, { style: 'currency', currency: App.currency(), currencyDisplay: 'narrowSymbol', minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
+      } catch (e) { return App.currency() + ' ' + n.toFixed(d); }
+    },
     bonusIcon: function () { return document.documentElement.dataset.theme === 'bluey' ? '🎉' : '✨'; },
     applyTheme: function () {
       var t = ((App.store && App.store.config.settings) || {}).theme;
