@@ -87,7 +87,11 @@
         var st = cfg.solarToday && ctx.state(cfg.solarToday), bt = cfg.battery && ctx.state(cfg.battery);
         if (st && isFinite(parseFloat(st.state))) facts.push('☀️ made ' + parseFloat(st.state).toFixed(1) + ' kWh');
         if (bt && isFinite(parseFloat(bt.state))) facts.push('🔋 ' + Math.round(parseFloat(bt.state)) + '%');
-        if (cs && isFinite(parseFloat(cs.state))) facts.push(((cs.attributes || {}).unit_of_measurement || '') + ' ' + parseFloat(cs.state).toFixed(2));
+        if (cs && isFinite(parseFloat(cs.state))) {
+          // the sensor's own unit when it is a money sign (£, €, ₹ …) or a different code; else the home's money (🔑 → Home)
+          var cu = String((cs.attributes || {}).unit_of_measurement || '').trim(), cv = parseFloat(cs.state);
+          facts.push(!cu || cu.toUpperCase() === PH.App.currency() ? PH.App.money(cv) : /^[A-Z]{3}$/i.test(cu) ? cu.toUpperCase() + ' ' + cv.toFixed(2) : cu + ' ' + cv.toFixed(2));
+        }
         if (facts.length) body.appendChild(U.el('div', 'en-sub', facts.join(' · ')));
         body.appendChild(spark());
         body.appendChild(U.el('div', 'en-axis', 'last 6 hours'));

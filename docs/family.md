@@ -89,6 +89,7 @@ Every screen tells Home Assistant `professorhome_message` when a message pops up
 ## Pocket money and savings goals
 
 - **Pocket money** card: a parent swaps a kid's points for money at the family's rate (e.g. 10 points = £1), then pays it out.
+  Money is shown in the home's currency, set once in 🔑 → 🏡 Home → Money (a card's own money sign still wins). The Energy card's cost and the MQTT pocket money sensors use it too.
   The card shows points, money saved and a short history.
 - **Savings goals** card: each kid picks something to save for (money or points) and watches a jar fill up.
   When it's full, a parent hands it over: the price comes off and it goes on the shelf of things they saved for.

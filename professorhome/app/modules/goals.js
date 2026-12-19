@@ -2,7 +2,7 @@
  * (activity.money, the Pocket money card) or their points. When the jar is full a grown-up hands it over:
  * the price comes off, and it goes on the shelf of things they saved for.
  * activity.goals { memberId: { name, icon, cost, kind: 'money' | 'points', at } }, activity.goalsDone [{ member, name, icon, cost, kind, at }]
- * Options: title, currency ('£'), kind (what new goals save: 'money' | 'points' | 'ask'). */
+ * Options: title, currency (empty = the home’s, settings.currency), kind (what new goals save: 'money' | 'points' | 'ask'). */
 (function () {
   'use strict';
   var U = PH.util, D = PH.data, F = PH.family;
@@ -25,13 +25,13 @@
     label: 'Savings goals',
     options: [
       { key: 'title', label: 'Title', type: 'text' },
-      { key: 'currency', label: 'Money sign (£, €, $, ₹ …)', type: 'text' },
+      { key: 'currency', label: 'Money sign (empty = the home’s money, set in 🔑 → Home)', type: 'text' },
       { key: 'kind', label: 'Kids save', type: 'select', choices: [['ask', 'Money or points (they choose)'], ['money', 'Pocket money'], ['points', 'Points']] }
     ],
     create: function (el, cfg, ctx) {
       el.classList.add('ph-goals');
-      var cur = cfg.currency || '£';
-      function money(n) { return cur + (Math.round(n * 100) / 100).toFixed(n % 1 ? 2 : 0); }
+      var cur = (cfg.currency || '').trim();
+      function money(n) { return PH.App.money(n, cur); }
       function have(m, g) { return g.kind === 'points' ? Math.max(0, D.points(ctx.store.activity, m.id)) : ((ctx.store.activity.money || {})[m.id] || 0); }
       function amount(g, n) { return g.kind === 'points' ? PH.App.pointIcon() + ' ' + n : money(n); }
       function mayEdit(m) { var me = ctx.me; return !me || me.id === m.id || D.canManage(me); }
@@ -85,7 +85,7 @@
         var icon = U.el('input'); icon.placeholder = 'Emoji, e.g. 🛹'; icon.value = old ? old.icon || '' : ''; icon.className = 'gl-iconin';
         var cost = U.el('input'); cost.type = 'number'; cost.min = '1'; cost.step = 'any'; cost.placeholder = 'How much?'; cost.value = old ? old.cost : '';
         var kind = U.el('select');
-        [['money', 'Pocket money (' + cur + ')'], ['points', 'Points (' + PH.App.pointIcon() + ')']].forEach(function (c) { var o = U.el('option', null, c[1]); o.value = c[0]; kind.appendChild(o); });
+        [['money', 'Pocket money (' + money(1).replace(/[\d.,\s]/g, '') + ')'], ['points', 'Points (' + PH.App.pointIcon() + ')']].forEach(function (c) { var o = U.el('option', null, c[1]); o.value = c[0]; kind.appendChild(o); });
         kind.value = old ? old.kind : cfg.kind === 'points' ? 'points' : 'money';
         if (cfg.kind === 'money' || cfg.kind === 'points') kind.disabled = true;
         [name, icon, cost, kind].forEach(function (x) { form.appendChild(x); });

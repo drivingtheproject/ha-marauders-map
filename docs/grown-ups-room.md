@@ -5,7 +5,7 @@ Every parent sees every tab. **Switch person** and **Done** are at the top right
 
 | Tab | What's in it |
 |---|---|
-| 🏡 **Home** | The home's name and motto (empty = the theme's), place (for weather and sunrise), time zone, units, first day of the week, how dates are written, 12 or 24 hour clock |
+| 🏡 **Home** | The home's name and motto (empty = the theme's), place (for weather and sunrise), time zone, units, money (the home's currency, used by Pocket money and Savings goals), first day of the week, how dates are written, 12 or 24 hour clock |
 | 🔌 **Connections** | Home Assistant (address and token), Immich, Google Calendar, Outlook, 📡 MQTT. See [Connections](connections.md) |
 | ✅ **Approvals** | Tasks waiting for an OK (approve with an optional ✨ bonus, or Not done), reward requests, kids asking to be unlocked, the "Not done (yet)" list, current quiet times |
 | 👪 **People** | Everyone: name, nickname, role, picture, colour, avatar, PIN, Home Assistant person, birthday, travel time home, their calendars, screen-time limits. Unlock a kid |

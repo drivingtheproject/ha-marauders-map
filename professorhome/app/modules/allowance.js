@@ -1,7 +1,7 @@
 /* Pocket money: points turn into money. A grown-up swaps a kid's points for money at the family's rate
  * (e.g. 10 points = 1), then pays out cash when they hand it over. Each kid shows points, money saved, and
  * a short history. Kept in the activity document (activity.money, activity.moneyLog).
- * Options: title, rate (points for one unit of money, 10), currency ('£'), step (smallest swap in points, 10). */
+ * Options: title, rate (points for one unit of money, 10), currency (empty = the home’s, settings.currency), step (smallest swap in points, 10). */
 (function () {
   'use strict';
   var U = PH.util, D = PH.data, F = PH.family;
@@ -11,13 +11,13 @@
     options: [
       { key: 'title', label: 'Title', type: 'text' },
       { key: 'rate', label: 'Points for 1 unit of money', type: 'number' },
-      { key: 'currency', label: 'Money sign (£, €, $, ₹ …)', type: 'text' },
+      { key: 'currency', label: 'Money sign (empty = the home’s money, set in 🔑 → Home)', type: 'text' },
       { key: 'step', label: 'Swap points in steps of', type: 'number' }
     ],
     create: function (el, cfg, ctx) {
       el.classList.add('ph-allowance');
-      var rate = +cfg.rate > 0 ? +cfg.rate : 10, cur = cfg.currency || '£', step = +cfg.step > 0 ? +cfg.step : rate;
-      function money(n) { return cur + (Math.round(n * 100) / 100).toFixed(n % 1 ? 2 : 0); }
+      var rate = +cfg.rate > 0 ? +cfg.rate : 10, cur = (cfg.currency || '').trim(), step = +cfg.step > 0 ? +cfg.step : rate;
+      function money(n) { return PH.App.money(n, cur); }
       function balance(id) { return ((ctx.store.activity.money || {})[id]) || 0; }
       function draw() {
         el.textContent = '';

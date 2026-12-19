@@ -2473,7 +2473,7 @@
       })));
   };
 
-  // ── home: name, place, time zone, units, how dates look ──────────────────
+  // ── home: name, place, time zone, units, money, how dates look ──────────────────
   A.tabs.home = function (main, S) {
     var ctx = S.ctx, cfg = ctx.store.config, hs = Object.assign({}, cfg.house), st = Object.assign({}, cfg.settings);
     var place = Object.assign({}, hs.place);
@@ -2522,14 +2522,16 @@
     var week = select([['1', 'Monday'], ['0', 'Sunday'], ['6', 'Saturday']], String(st.weekStart == null ? 1 : st.weekStart));
     var locale = select([['', 'Like this device'], ['en-GB', 'English (UK): 12 December'], ['en-IN', 'English (India): 12 December'], ['en-US', 'English (US): December 12'], ['hi-IN', 'हिन्दी'], ['de-DE', 'Deutsch'], ['fr-FR', 'Français'], ['es-ES', 'Español']], st.locale || '');
     var h12 = select([['', 'Like this device'], ['false', '24-hour (18:30)'], ['true', '12-hour (6:30 PM)']], st.hour12 == null ? '' : String(st.hour12));
-    main.appendChild(row(field('Time zone', tz), field('Units', units)));
+    var cur = st.currency || 'GBP';
+    var money = select(PH.App.CURRENCIES.concat(PH.App.CURRENCIES.some(function (c) { return c[0] === cur; }) ? [] : [[cur, cur]]), cur);
+    main.appendChild(row(field('Time zone', tz), field('Units', units), field('Money (pocket money, jars, energy cost)', money)));
     main.appendChild(row(field('Week starts on', week), field('Dates in', locale), field('Clock', h12)));
     main.appendChild(row(btn('Save home', '', function () {
       var nm = name.value.trim();
       S.save('changed the home details', function (c) {
         c.house = Object.assign({}, c.house, { name: nm, motto: motto.value.trim() || undefined, place: place.lat != null ? place : undefined, timezone: tz.value || undefined });
         c.settings = Object.assign({}, c.settings, {
-          units: units.value, weekStart: +week.value, locale: locale.value || undefined,
+          units: units.value, currency: money.value, weekStart: +week.value, locale: locale.value || undefined,
           hour12: h12.value === '' ? undefined : h12.value === 'true'
         });
       });
