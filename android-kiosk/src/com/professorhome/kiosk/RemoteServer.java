@@ -19,7 +19,7 @@ import java.net.Socket;
  *
  * Commands: screenOn, screenOff, toggleScreen, reload, loadStartUrl, loadUrl&url=, setAudioVolume&level=0-100,
  * setScreenBrightness&level=0-255, restartApp, micGain (USB mic capture to max), micTest (~15 s, speak meanwhile),
- * pir (motion sensor; &find=1 lists candidate files, &on=0|1), update (check GitHub; &install=1 installs a newer kiosk), deviceInfo (or no cmd). Fully-Kiosk-style names; answers JSON.
+ * pir (motion sensor; &find=1 lists candidate files, &on=0|1), update (check GitHub; &install=1 installs a newer kiosk), deviceInfo (or no cmd). Answers JSON.
  * Switched off in the kiosk settings, or by leaving the PIN empty.
  */
 final class RemoteServer extends Thread {

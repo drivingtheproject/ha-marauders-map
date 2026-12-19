@@ -1,11 +1,11 @@
 # ProfessorHome Kiosk (Android)
 
-A small Android app that replaces Fully Kiosk on the family frame. It shows the ProfessorHome web app full screen,
+A small Android app that shows ProfessorHome on the family frame. It shows the ProfessorHome web app full screen,
 is the frame's home screen (so it starts on boot), and lets the page control the frame directly.
 
 **The APK:** [`build/ProfessorHome.apk`](build/ProfessorHome.apk) (Android 8.0 and newer, made for the AMABOO GBZK-Y1000 / RK3326 frame on Android 8.1).
 
-It is its own folder: nothing in `professorhome/` changed, and the web app works with it unchanged.
+It is its own folder; the web app finds it through `window.ProfessorHomeKiosk`.
 
 ## What it does
 
@@ -19,16 +19,15 @@ It is its own folder: nothing in `professorhome/` changed, and the web app works
 - Settings also has buttons for: make it the home screen, allow screen off / brightness / mic, turn Frameo off or back on, open Android settings, restart.
 - `chrome://inspect` works over adb (WebView debugging is on), for checking the page's console.
 
-## The bridge (`window.fully`)
+## The bridge (`window.ProfessorHomeKiosk`)
 
-The page gets `window.fully` with the **same names as Fully Kiosk's JavaScript Interface**, so `core/sound.js` and
-`core/night.js` work as they are. The same object is also `window.ProfessorHomeKiosk`.
+The page gets `window.ProfessorHomeKiosk`, which `core/sound.js` and `core/night.js` use for the speaker volume and the screen.
 
 | Call | What it does |
 | --- | --- |
 | `getAudioVolume(stream)` / `setAudioVolume(level, stream)` | Android stream volume in % (3 = media). **Never below 5 %** (at 0 Android mutes media for every app), and unmutes the stream. |
 | `turnScreenOn()` / `turnScreenOff(keepAlive)` / `getScreenOn()` | Real screen off (device admin or root), or black + dim backlight if neither is allowed / chosen in settings. The page keeps running while it is off, so motion can switch it back on. |
-| `turnScreenDark()` (`ProfessorHomeKiosk` only) | Dark screen that **a tap wakes**, whatever the settings say: black, backlight off, touch still on. Fires `screenOn` when it wakes. The web app's night screen and 💤 Sleep use it. |
+| `turnScreenDark()` | Dark screen that **a tap wakes**, whatever the settings say: black, backlight off, touch still on. Fires `screenOn` when it wakes. The web app's night screen and 💤 Sleep use it. |
 | `setScreenBrightness(0-255)` / `getScreenBrightness()` / `resetScreenBrightness()` | Brightness. |
 | `keepScreenOn(bool)` | Keep-awake on/off. |
 | `loadStartUrl()` / `loadUrl(url)` / `reload()` / `getStartUrl()` / `setStartUrl(url)` / `clearCache()` / `restartApp()` | Page control. |
@@ -65,7 +64,7 @@ http://192.168.68.127:7979/?cmd=screenOn&password=1234
 
 Other commands: `micTest`, `micGain`, `toggleScreen`, `reload`, `loadStartUrl`, `loadUrl&url=…`, `setAudioVolume&level=0-100`,
 `setScreenBrightness&level=0-255`, `restartApp`, `deviceInfo` (JSON). `sleep` / `wake` work as names too.
-Turn it off or change the port in the kiosk settings. (7979 is chosen so it never clashes with Fully's Remote Admin on 2323 or adb on 5555.)
+Turn it off or change the port in the kiosk settings. (7979 is chosen so it never clashes with adb on 5555.)
 
 Home Assistant, `configuration.yaml` (then restart HA):
 
@@ -106,7 +105,7 @@ Any other "sleep" / "wake" message (a button, a schedule, a voice command, an MQ
 
 The S101 kernel has a `pir_gpio_status` file, but that only proves the driver is there, not that a sensor is fitted.
 The kiosk looks for the file at start (root), reads it twice a second, and when it reads "motion" it wakes a dark
-screen, counts as a touch for the idle timer and fires the page event `onMotion` (Fully's name). Untick
+screen, counts as a touch for the idle timer and fires the page event `onMotion`. Untick
 *Wake the screen when the frame's own motion sensor sees someone* in the settings to stop it.
 
 Check it: `http://<frame>:7979/?cmd=pir&find=1&password=1234` (or *Test the motion sensor* in the settings). Wave at the

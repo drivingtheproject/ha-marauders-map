@@ -5,7 +5,7 @@ A family wall app for a touch screen in the hallway or kitchen. It has a living,
 that syncs with Google and Outlook, lists, photos, timers, games and more.
 
 It runs on its own small server (one Node file, no dependencies) in Docker on a Synology or any other
-computer. Any screen opens it in a browser: the wall frame (with Fully Kiosk), phones, tablets and laptops.
+computer. Any screen opens it in a browser: the wall frame (with the ProfessorHome kiosk app), phones, tablets and laptops.
 **Home Assistant is optional.** It powers the map and a few home cards (lights, motion, doors, the robot
 vacuum, alerts), and everything else works without it.
 
@@ -18,12 +18,12 @@ Two themes: **Marauder** (parchment and ink, the default) and **Bluey** (sunny c
 
 1. Container Manager → **Project** → **Create**. Choose a folder such as `/docker/professorhome` and paste
    [`professorhome/docker-compose.yml`](professorhome/docker-compose.yml). Set `TZ` to your time zone.
-2. Open `http://<synology-ip>:8099/` on the frame, and make it Fully Kiosk's **Start URL**.
+2. Open `http://<synology-ip>:8099/` on the frame, and make it the kiosk app's **start address**.
 3. Open `http://<synology-ip>:8099/admin`, type PIN **1234**, and add yourself as a parent with your own PIN.
    The starter admin then goes away.
 4. In 🔑 → 🔌 **Connections**, connect Home Assistant, Google Calendar, Outlook and Immich (each one is optional).
 
-The full steps are in **[Setup](docs/setup.md)**: other ways to run it, Fully Kiosk on the frame, updating and backups.
+The full steps are in **[Setup](docs/setup.md)**: other ways to run it, the kiosk app on the frame, updating and backups.
 
 ## Documentation
 
@@ -31,7 +31,7 @@ The same guides are built into the app as web pages: open `http://<server>:8099/
 
 | Guide | What's in it |
 |---|---|
-| [Setup](docs/setup.md) | Install (Synology, Home Assistant add-on, plain Node), the frame and Fully Kiosk, first run, updating, backups |
+| [Setup](docs/setup.md) | Install (Synology, Home Assistant add-on, plain Node), the frame and its kiosk app, first run, updating, backups |
 | [Connections](docs/connections.md) | Home Assistant, Google Calendar, Outlook, Immich, MQTT, phone pings |
 | [The House Map](docs/map.md) | Floors, lights, motion, doors, shutters, sunlight, appliances, the Roborock robot and its dock, spells, the map editor, night visitors, themes |
 | [Family, kids and points](docs/family.md) | People, roles and PINs, profiles, tasks, points, rewards, approvals, pocket money, goals, chore rota, screen time, quiet times |

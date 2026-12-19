@@ -51,7 +51,7 @@ import android.widget.Toast;
 /**
  * The kiosk: one full-screen WebView showing the ProfessorHome web app.
  * It is the frame's home screen, starts on boot, hides the system bars, grants the mic and autoplays sound,
- * and gives the page a Fully-Kiosk-compatible bridge (window.fully) for volume, screen and brightness.
+ * and gives the page a bridge (window.ProfessorHomeKiosk) for volume, screen and brightness.
  * Grown-ups open the settings by tapping the top-left corner 5 times, then entering the PIN.
  */
 public class MainActivity extends Activity {
@@ -324,7 +324,6 @@ public class MainActivity extends Activity {
         applyWebSettings();
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
-        web.addJavascriptInterface(bridge, "fully");             // same name and methods as Fully Kiosk: the web app works unchanged
         web.addJavascriptInterface(bridge, "ProfessorHomeKiosk");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());

@@ -52,16 +52,16 @@ DATA_DIR=./data PORT=8099 node professorhome/server/server.js
 5. In 🧹 **Tasks** and 🎁 **Rewards**, add the kids' jobs and what points can buy.
 6. Optional: 🧭 **Sidebar menu** sets the pages each person sees, and 🏠 **Floors** sets your real Home Assistant entities on the map.
 
-## 3. The wall frame (Fully Kiosk)
+## 3. The wall frame (ProfessorHome kiosk app)
 
-The frame is an Android tablet showing the app full screen in **Fully Kiosk Browser**.
+The frame is an Android tablet showing the app full screen in the **ProfessorHome kiosk app**
+([`android-kiosk/`](../android-kiosk/README.md), install steps there).
 
-- **Start URL**: `http://<server>:8099/`. Fully sometimes adds `https://` in front, so make sure the address starts with exactly one `http://`.
-- **Web Content Settings** → turn on **Autoplay Audio** (the exact name may differ by version), so timer chimes and alerts can play
-  without a tap first. Otherwise one tap on the screen after each reload allows sound.
-- **Advanced Web Settings** → **Enable JavaScript Interface**. With this on, the app can switch the screen
-  off at night (🌙 Night & bedtime) and set the speaker volume (🔊 Sound). This may need Fully PLUS.
-- **Device Management** → **Keep screen on**, and **Launch on boot** if you want it to start by itself.
+- **Start address**: `http://<server>:8099/` (or `https://<server>:8443/` for voice notes, below). The kiosk asks for it
+  the first time; later, tap the **top-left corner 5 times** and type the PIN (1234 unless you changed it) to open its settings.
+- It is the frame's home screen, so it starts on boot and keeps the screen on.
+- Sound plays without a tap first, and the app can switch the screen off at night (🌙 Night & bedtime) and set the
+  speaker volume (🔊 Sound) by itself.
 - Anything plugged into the headphone jack mutes the built-in speaker.
 
 ### Voice notes and a USB microphone
@@ -72,12 +72,11 @@ The server also answers on **https port 8443**, with a self-signed certificate i
 
 1. Make sure port **8443** is in your compose file (see above). On the Synology: stop the project, edit its YAML, add
    `- "8443:8443"` under `ports`, then Build.
-2. In Fully Kiosk: **Advanced Web Settings** → turn on **Ignore SSL Errors** (the certificate is self-signed).
-3. **Web Content Settings** → turn on **Enable Microphone Access** (the name may differ by version; this may need Fully PLUS).
-4. Change the **Start URL** to `https://<server>:8443/`.
-5. Plug in the USB microphone, open the Message board and tap 🎙 **Voice**. Android may ask whether Fully can use the
-   microphone: allow it. If it never asks, give Fully the permission over ADB:
-   `adb shell pm grant de.ozerov.fully android.permission.RECORD_AUDIO`
+2. In the kiosk settings, change the start address to `https://<server>:8443/` and keep
+   **Accept self-signed certificates** on.
+3. Plug in the USB microphone, open the Message board and tap 🎙 **Voice**. The kiosk gives the page the microphone
+   by itself. If it doesn't, grant it over ADB:
+   `adb shell pm grant com.professorhome.kiosk android.permission.RECORD_AUDIO`
 
 The https address keeps its own screen settings, so pick this screen's profile again after switching. If this screen
 signs in to Home Assistant itself (`?setup`), use the shared connection in 🔑 → 🔌 Connections instead: an https page

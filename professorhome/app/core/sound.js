@@ -1,8 +1,8 @@
 /* Sound and volume for every screen.
  *
  * settings.sound = { volume: 0-100 (70), nightVolume: 0-100 or null (same as day), device: true }
- * All chimes (timers, reminders, alerts) go through one master volume here. On a frame with Fully Kiosk
- * (Advanced Web Settings → Enable JavaScript Interface) the device's own media volume is set too, so the
+ * All chimes (timers, reminders, alerts) go through one master volume here. On the frame running the
+ * ProfessorHome kiosk app (window.ProfessorHomeKiosk) the device's own media volume is set too, so the
  * built-in speaker follows the slider; then the app's own level stays at full so the two don't stack.
  * Night volume uses the same hours as 🌙 Night & bedtime (22:00–06:30 by default). */
 (function () {
@@ -12,8 +12,10 @@
   var audio = null, master = null;
 
   function cfg() { return ((PH.App && PH.App.store && PH.App.store.config && PH.App.store.config.settings) || {}).sound || {}; }
-  function fullyOk() { return !!(window.fully && typeof window.fully.setAudioVolume === 'function' && cfg().device !== false); }
-  S.hasDevice = function () { return !!(window.fully && typeof window.fully.setAudioVolume === 'function'); };
+  // the ProfessorHome kiosk app's bridge, when this screen is the frame
+  function kiosk() { var K = window.ProfessorHomeKiosk; return K && typeof K.setAudioVolume === 'function' ? K : null; }
+  function deviceOk() { return !!(kiosk() && cfg().device !== false); }
+  S.hasDevice = function () { return !!kiosk(); };
 
   S.isNight = function (now) {
     var n = ((PH.App && PH.App.store && PH.App.store.config.settings) || {}).night || {};
@@ -89,25 +91,26 @@
   // for the Sound tab: what this screen's sound is doing
   S.status = function () {
     return { engine: S.engine(), state: audio ? audio.state : 'not started', rate: audio ? audio.sampleRate : null,
-      fully: S.hasDevice(), level: Math.round(S.level()), applied: S.applied, device: S.deviceVolume() };
+      kiosk: S.hasDevice(), level: Math.round(S.level()), applied: S.applied, device: S.deviceVolume() };
   };
 
   // browsers only allow sound after the screen has been touched once: wake it on the first touch
   ['pointerdown', 'keydown'].forEach(function (t) { document.addEventListener(t, function () { if (S.engine() !== 'media') S.ac(); }, { once: true, capture: true }); });
 
-  // set the frame's own speaker volume (Fully Kiosk), only when it changes
+  // set the frame's own speaker volume (kiosk app), only when it changes
   S.apply = function (force) {
     var lv = Math.round(S.level());
     if (master) master.gain.value = gainFor(lv);
-    if (!fullyOk()) return;
+    if (!deviceOk()) return;
     var dev = Math.max(lv, 5);            // never 0 on the device: Android then mutes the media stream for every app; the app's own gain mutes instead
     if (!force && S.applied === dev && S.deviceVolume() !== 0) return;
     S.applied = dev;
-    try { window.fully.setAudioVolume(dev, 3); } catch (e) {}   // 3 = the media / music stream, level 0-100
+    try { kiosk().setAudioVolume(dev, 3); } catch (e) {}   // 3 = the media / music stream, level 0-100
   };
-  // what the frame's media volume really is now (Fully Kiosk), or null
+  // what the frame's media volume really is now (kiosk app), or null
   S.deviceVolume = function () {
-    try { return window.fully && typeof window.fully.getAudioVolume === 'function' ? +window.fully.getAudioVolume(3) : null; } catch (e) { return null; }
+    var K = kiosk();
+    try { return K && typeof K.getAudioVolume === 'function' ? +K.getAudioVolume(3) : null; } catch (e) { return null; }
   };
   setInterval(function () { S.apply(); }, 30000);
   setTimeout(function () { S.apply(true); }, 1500);

@@ -171,7 +171,7 @@
     function failed(e) {
       var n = e && e.name;
       status.textContent = n === 'NotFoundError' || n === 'DevicesNotFoundError' ? 'No microphone found. Plug one in (a USB microphone works on the frame) and try again.'
-        : n === 'NotAllowedError' || n === 'PermissionDeniedError' || n === 'SecurityError' ? 'The microphone was not allowed. In Fully Kiosk turn on Web Content Settings → Enable Microphone Access, and allow Fully to use the microphone in Android (see the guide: Family → Voice notes).'
+        : n === 'NotAllowedError' || n === 'PermissionDeniedError' || n === 'SecurityError' ? 'The microphone was not allowed. On the frame, open the kiosk settings and allow the microphone, or allow it in the browser’s site settings (see the guide: Setup → Voice notes).'
         : n === 'NotReadableError' ? 'The microphone is busy or not working. Unplug it, plug it back in and try again.'
         : 'Could not use the microphone' + (e && e.message ? ': ' + e.message : '.');
     }
@@ -182,7 +182,7 @@
       var https = 'https://' + location.hostname + ':8443' + location.pathname + location.search;
       ctx.ask('🎙 Voice notes need https',
         'Browsers only use the microphone on a secure address. Open the app at ' + https + ' on this screen instead ' +
-        '(the certificate is self-signed: in Fully Kiosk turn on Advanced Web Settings → Ignore SSL Errors; in a browser tap Advanced → Proceed).',
+        '(the certificate is self-signed: in the kiosk app turn on Accept self-signed certificates; in a browser tap Advanced → Proceed).',
         [{ label: 'OK', value: true }]);
       return;
     }

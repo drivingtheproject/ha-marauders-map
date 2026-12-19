@@ -29,8 +29,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 /**
- * The page's bridge to the frame, exposed as window.fully (same method names as Fully Kiosk's JavaScript Interface,
- * so the ProfessorHome web app works unchanged) and as window.ProfessorHomeKiosk.
+ * The page's bridge to the frame, exposed as window.ProfessorHomeKiosk (volume, screen, brightness, events, info).
  * JavaScript calls arrive on a background thread; anything touching the window is posted to the UI thread.
  */
 public class KioskBridge {
@@ -52,7 +51,7 @@ public class KioskBridge {
         if (tts != null) tts.shutdown();
     }
 
-    /** Runs the page's handler for an event registered with fully.bind(event, code). */
+    /** Runs the page's handler for an event registered with ProfessorHomeKiosk.bind(event, code). */
     void fire(String event) {
         final String code = binds.get(event);
         if (code == null) return;
@@ -170,7 +169,7 @@ public class KioskBridge {
     @JavascriptInterface
     public boolean isScreenOn() { return getScreenOn(); }
 
-    /** Brightness 0-255, like Fully. Applied to the window at once, and to Android's setting when allowed. */
+    /** Brightness 0-255. Applied to the window at once, and to Android's setting when allowed. */
     @JavascriptInterface
     public void setScreenBrightness(float value) {
         final int v = Math.max(0, Math.min(255, Math.round(value)));
@@ -258,7 +257,7 @@ public class KioskBridge {
     }
 
     /** Registers JavaScript to run on an event: screenOn, screenOff, onResume, onPause, pluggedAC, unplugged,
-     *  networkReconnect, networkDisconnect. Same as Fully's bind(). */
+     *  networkReconnect, networkDisconnect. */
     @JavascriptInterface
     public void bind(String event, String code) {
         if (code == null || code.isEmpty()) binds.remove(event);
@@ -271,7 +270,7 @@ public class KioskBridge {
         if (i != null) { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); ctx.startActivity(i); }
     }
 
-    // ---------------------------------------------------------------- Fully-style settings (only the ones that mean something here)
+    // ---------------------------------------------------------------- settings the page can read or change
 
     @JavascriptInterface
     public String getStringSetting(String key) {
@@ -306,13 +305,7 @@ public class KioskBridge {
     public boolean isProfessorHomeKiosk() { return true; }
 
     @JavascriptInterface
-    public String getFullyVersion() { return "ProfessorHome Kiosk " + BuildInfo.VERSION; }
-
-    @JavascriptInterface
     public String getKioskVersion() { return BuildInfo.VERSION; }
-
-    @JavascriptInterface
-    public int getFullyVersionCode() { return 19; }
 
     @JavascriptInterface
     public String getWebviewVersion() {

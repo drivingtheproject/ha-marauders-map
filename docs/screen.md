@@ -51,10 +51,10 @@ Switch from the side menu or 🔑 → 🔐 PIN & theme.
   The clock creeps around a little so nothing burns into the panel.
 - A touch wakes it. So do the **motion sensors** you pick (Home Assistant), for **Motion keeps it awake for** minutes.
 - **Dim the pages at night when awake.**
-- **Turn the screen off too**: on the frame's ProfessorHome kiosk app the backlight goes off as well, and a tap or motion turns it back on. Fully Kiosk with its JavaScript Interface on works too. In a plain browser it only shows the night screen.
+- **Turn the screen off too**: on the frame's ProfessorHome kiosk app the backlight goes off as well, and a tap or motion turns it back on. In a plain browser it only shows the night screen.
 - **Sleep in the day too**: after this many minutes with no motion.
 
-**💤 Sleep** (side menu, everyone): puts this screen to sleep now. On the ProfessorHome Kiosk app (or Fully) the backlight
+**💤 Sleep** (side menu, everyone): puts this screen to sleep now. On the ProfessorHome kiosk app the backlight
 goes off and a tap wakes it (kiosk 1.6.0 or later; older kiosks need *Screen off mode* set to **Dim** for that). In a normal
 browser it shows the black night screen; a tap wakes it.
 
@@ -67,12 +67,12 @@ Timers, reminders and alerts all play through one volume.
 - **🔊 Volume** in the side menu (parents): drag the slider. Each step plays a short pip at that level, a higher note
   when louder. Tap the speaker icon to mute or unmute. At night it changes the night volume.
 - 🔑 → 🔊 **Sound**: the volume, **Quieter at night** with its own slider (same hours as the night screen),
-  **Also set the frame's own speaker volume (Fully Kiosk)**, **🔔 Test sound**, and **This screen plays sounds with**
+  **Also set the frame's own speaker volume (kiosk app)**, **🔔 Test sound**, and **This screen plays sounds with**
   (Web Audio, or Media player for screens that stay silent with Web Audio; kept per screen). A status line shows what this screen's sound is doing.
 
-On the frame with Fully Kiosk's **JavaScript Interface** on, the slider sets the device's real media volume
-(`fully.setAudioVolume`). On other screens it makes the app's own sounds louder or softer.
-Browsers only play sound once the screen has been touched after loading. In Fully, **Autoplay Audio** lifts that.
+On the frame running the ProfessorHome kiosk app, the slider sets the device's real media volume
+(`ProfessorHomeKiosk.setAudioVolume`). On other screens it makes the app's own sounds louder or softer.
+Browsers only play sound once the screen has been touched after loading; the kiosk app lifts that.
 
 ## Alerts
 
