@@ -203,6 +203,13 @@
     }
     return list;
   };
+  // the floors a theme shows (🔑 → Floors → Floors for each theme): floor.themes = ['marauder', 'bluey']; none ticked = every theme
+  PH.themeFloors = function (config, theme) {
+    theme = theme || (document.documentElement.dataset.theme === 'bluey' ? 'bluey' : 'marauder');
+    var all = PH.mapFloors(config);
+    var mine = all.filter(function (f) { return !f.themes || !f.themes.length || f.themes.indexOf(theme) >= 0; });
+    return mine.length ? mine : all;
+  };
   // the robot vacuum's own coordinates (from its map) -> pixels of the floor art, from calibration points
   // [{rx, ry, x, y}]: 3 or more points fit any turn, flip or stretch; 2 points assume the axes line up
   PH.mapVacuumTransform = function (points) {
@@ -491,7 +498,7 @@
     create: function (el, cfg, ctx) {
       var base = cfg.assets || 'map/';
       var th = Object.assign({ hot: 25, cold: 18, humid: 65 }, (ctx.store.config.settings || {}).thresholds, cfg.thresholds);
-      var allFloors = PH.mapFloors(ctx.store.config);
+      var everyFloor = PH.mapFloors(ctx.store.config), allFloors = PH.themeFloors(ctx.store.config);
       // every floor at once: one map per floor, side by side or one above the other
       if (cfg.split && !cfg.floor && allFloors.length > 1) {
         el.classList.add('mmap-split', 'split-' + (cfg.split === 'stack' ? 'stack' : 'side'));
@@ -512,7 +519,7 @@
         return { update: each('update'), onShow: each('onShow'), destroy: each('destroy') };
       }
       // one chosen floor, or all of them with buttons
-      var floors = cfg.floor ? allFloors.filter(function (f) { return f.id === cfg.floor; }) : allFloors;
+      var floors = cfg.floor ? everyFloor.filter(function (f) { return f.id === cfg.floor; }) : allFloors;
       if (!floors.length) floors = allFloors;
       var movers = {}, extras = [], editing = false, draft = null, editBar = null, panelEl = null;
       var dockPrefix = '', seq = 0, cur = null, R = {}, map, sky, stars, owl, critter, watch = {}, doors = [], devices = [], furn = null;

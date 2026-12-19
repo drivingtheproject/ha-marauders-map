@@ -1870,6 +1870,7 @@
       b.appendChild(el('span', 'ad-icon', f.builtin ? '📜' : '🗺'));
       var t = el('span', 'ad-grow'); t.appendChild(el('b', null, f.name));
       t.appendChild(el('div', 'ad-hint', f.builtin ? 'Hand-drawn parchment art · ' + Object.keys((PH.MAP_ART[f.builtin] || PH.MAP_ART['first-floor']).geometry).length + ' rooms' : (f.rooms || []).length + ' rooms'));
+      t.appendChild(el('div', 'ad-hint', '🎨 ' + (f.themes && f.themes.length ? f.themes.map(function (k) { return themeName(k); }).join(', ') : 'Every theme')));
       b.appendChild(t);
       b.onclick = function () { edit(fi); };
       main.appendChild(b);
@@ -1884,7 +1885,30 @@
       }));
     });
     main.appendChild(adds);
+    main.appendChild(themeSection());
     main.appendChild(nightSection(((ctx.store.config.settings || {}).mapNight) || {}, false));
+
+    function themeName(k) { var t = (PH.App.THEMES || []).filter(function (x) { return x[0] === k; })[0]; return t ? t[1].split(' (')[0] : k; }
+    // each theme has its own set of floors: tick the floors it shows (a floor ticked nowhere shows in every theme)
+    function themeSection() {
+      var d = el('div', 'ad-card');
+      d.appendChild(el('h3', null, '🎨 Floors for each theme'));
+      d.appendChild(el('p', 'ad-hint', 'Tick the floors each theme shows, in the order of the list above. A floor not ticked in any theme shows in all of them. Pictures per theme and floor: open the floor → 🖼 Pictures for each theme.'));
+      var pickers = (PH.App.THEMES || [['marauder', 'Marauder'], ['bluey', 'Bluey']]).map(function (t) {
+        var on = floors.filter(function (f) { return f.themes && f.themes.indexOf(t[0]) >= 0; }).map(function (f) { return f.id; });
+        var pk = picks(floors.map(function (f) { return [f.id, f.name]; }), on);
+        d.appendChild(field(themeName(t[0]), pk));
+        return [t[0], pk];
+      });
+      d.appendChild(row(btn('Save floors for each theme', 'small', function () {
+        floors.forEach(function (f) {
+          var th = pickers.filter(function (p) { return p[1].value().indexOf(f.id) >= 0; }).map(function (p) { return p[0]; });
+          if (th.length) f.themes = th; else delete f.themes;
+        });
+        saveAll('chose the floors for each theme');
+      })));
+      return d;
+    }
 
     // when the night picture shows: the sun (Home Assistant's sun.sun), any entity, or always day / night
     function nightSection(v, perFloor) {

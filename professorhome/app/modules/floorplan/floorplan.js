@@ -279,7 +279,13 @@
       var full = null;
       function host() { return full || el; }
 
-      function list() { return editing ? draft : maps; }
+      // each theme has its own set of floors (m.themes; none = every theme). The editor shows them all.
+      function themed(ms) {
+        var t = document.documentElement.dataset.theme === 'bluey' ? 'bluey' : 'marauder';
+        var mine = ms.filter(function (m) { return !m.themes || !m.themes.length || m.themes.indexOf(t) >= 0; });
+        return mine.length ? mine : ms;
+      }
+      function list() { return editing ? draft : themed(maps); }
       function map() { return list()[cur] || list()[0]; }
 
       // ── fit the picture into the box (keep its shape, or stretch) ──
@@ -507,7 +513,9 @@
           if (!me) return;
           return adminReady().then(function () {
             E.me = me;
+            var was = map() && map().id;
             draft = clone(saved() || [example()]);
+            cur = Math.max(0, draft.map(function (m) { return m.id; }).indexOf(was));
             draft.forEach(function (m) { if (m.example) { delete m.example; m.id = uid(); m.name = 'Ground floor'; } });
             editing = true; preview = null;
             full = U.el('div', 'fp fp-full parchment');
@@ -519,7 +527,9 @@
         });
       };
       E.leave = function () {
+        var was = map() && map().id;
         editing = false; preview = null; drawing = null; closePanel();
+        cur = Math.max(0, themed(maps).map(function (m) { return m.id; }).indexOf(was));
         el.appendChild(bar); el.appendChild(wrap);
         if (full) full.remove();
         full = null;
@@ -602,6 +612,9 @@
         var nm = ui.text(m.name, 'Floor name'); nm.oninput = function () { m.name = nm.value; };
         nm.onchange = function () { drawBar(); };
         p.appendChild(ui.field('Name', nm));
+        var th = ui.picks(PH.App.THEMES.map(function (t) { return [t[0], t[1].split(' (')[0]]; }), m.themes || []);
+        th.addEventListener('change', function () { var v = th.value(); if (v.length) m.themes = v; else delete m.themes; });
+        p.appendChild(ui.field('Shown in these themes (none ticked = every theme)', th));
         function pics() {
           var r = U.el('div', 'fp-pics');
           [['day', '🖼 Day picture'], ['night', '🌙 Night picture (optional)']].forEach(function (k) {

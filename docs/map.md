@@ -9,6 +9,11 @@ never over walls or doors.
 
 ## Pictures for each theme, and when it is night
 
+**Each theme has its own set of floors.** 🔑 → 🏠 Floors → **🎨 Floors for each theme**: tick the floors each theme shows
+(for example the Marauder theme shows Ground Floor and First Floor, the Bluey theme shows Ground Floor and a Garden floor you
+added). A floor not ticked in any theme shows in every theme. Add as many floors as you like with **+ Add a floor**.
+The Floor map (your own) card does the same: ✎ → ⚙ Floor → *Shown in these themes*.
+
 Each floor can show a different picture in each theme, by day and by night: 🔑 → 🏠 Floors → open a floor →
 **🖼 Pictures for each theme**. Pick one of the pictures that ship with the app (parchment or cartoon, either floor) or
 upload your own. *Standard* is the picture the floor comes with. Rooms, lights and sensors stay where they are, so pick a
