@@ -513,37 +513,157 @@
     });
   };
 
-  // ── bins: what goes out on which day (or a Home Assistant waste-collection sensor) ──
+  // ── bins: what goes out on which day: a weekday rule, a bin calendar (.ics file or link, Google, Outlook),
+  //    or a Home Assistant waste-collection sensor ──
   A.tabs.bins = function (main, S) {
     var ctx = S.ctx, st = ctx.store.config.settings || {};
+    var bc = Object.assign({}, st.binCal || {});
     main.appendChild(el('h2', null, '🗑 Bins'));
-    main.appendChild(el('p', 'ad-hint', 'Each bin: the day it goes, every how many weeks, and one date it was (or will be) collected, so the app knows which week. Or pick a Home Assistant sensor that knows the next date. The evening before, it lights up on the Bin day card and the map.'));
+    main.appendChild(el('p', 'ad-hint', 'Each bin takes its days from one of three places: a weekday every so many weeks, the bin calendar below (the council’s .ics file or link, or a Google or Outlook calendar), or a Home Assistant sensor. The evening before, it lights up on the Bin day card and the map.'));
+
+    // the bin calendar
+    var cb = el('div', 'ad-box');
+    main.appendChild(cb);
+    cb.appendChild(el('h3', null, '📅 Bin calendar'));
+    cb.appendChild(el('p', 'ad-hint', 'Every collection with its bin in the title, e.g. “Black bin” or “Recycling and food waste”. A bin set to “From the bin calendar” goes on the days whose title has its name (or the words you give it).'));
+    var FROM = [['', 'None'], ['ics', 'An .ics file (upload it)'], ['link', 'An .ics link (e.g. the council’s website)'], ['google', 'A Google calendar'], ['outlook', 'An Outlook calendar']];
+    var from = select(FROM, bc.from || '');
+    cb.appendChild(field('Where the bin days are', from));
+    var opts = el('div'), found = el('div', 'ad-bincal-found');
+    cb.appendChild(opts);
+    function current() {
+      var c = { from: from.value || undefined };
+      if (c.from === 'ics') { c.events = bc.events; c.file = bc.file; c.at = bc.at; }
+      if (c.from === 'link') c.url = (bc.url || '').trim();
+      if (c.from === 'google' || c.from === 'outlook') { c.gid = bc.gid; c.name = bc.name; }
+      return c;
+    }
+    function drawOpts() {
+      opts.textContent = ''; found.textContent = '';
+      var f = from.value;
+      if (f === 'ics') {
+        var file = el('input'); file.type = 'file'; file.accept = '.ics,.ical,.ifb,.icalendar,text/calendar';
+        var have = el('p', 'ph-muted', bc.events && bc.events.length && bc.file ? '📄 ' + bc.file + ' (' + bc.events.length + ' events)' : 'No file yet.');
+        file.onchange = function () {
+          var fl = file.files && file.files[0]; if (!fl) return;
+          var r = new FileReader();
+          r.onload = function () {
+            var evs = PH.ics.parse(r.result), today = D.dayKey();
+            // keep what can still happen: repeating events, and single days from a month ago on
+            var m = new Date(); m.setDate(m.getDate() - 31); var cut = D.dayKey(m);
+            evs = evs.filter(function (e) { return e.r || e.d >= cut; }).slice(0, 3000);
+            if (!evs.length) { PH.toast(/BEGIN:VCALENDAR/i.test(r.result) ? 'No collections from ' + today + ' on in that file' : 'That is not an .ics calendar file'); return; }
+            bc.events = evs; bc.file = fl.name; bc.at = Date.now();
+            have.textContent = '📄 ' + fl.name + ' (' + evs.length + ' events) · not saved yet';
+            check2();
+          };
+          r.readAsText(fl);
+        };
+        opts.appendChild(have);
+        opts.appendChild(field('Upload the .ics file', file, 'Most councils have a “Download calendar” or “Add to calendar” button on the bin collections page. Upload a new file when the council sends next year’s.'));
+      } else if (f === 'link') {
+        var url = text(bc.url || '', 'https://… or webcal://…/collections.ics');
+        url.oninput = function () { bc.url = url.value; };
+        opts.appendChild(field('The calendar link', url, 'The address of the council’s calendar (often called “subscribe” or “webcal”). The app server fetches it every 3 hours, so new dates come in by themselves.'));
+      } else if (f === 'google' || f === 'outlook') {
+        var pick = el('div', 'ph-muted', 'Loading calendars…');
+        opts.appendChild(pick);
+        ctx.server[f]('calendars').then(function (cs) {
+          pick.textContent = ''; pick.className = '';
+          if (!cs || !cs.length) { pick.appendChild(el('p', 'ph-muted', 'No calendars found.')); return; }
+          var ch = [['', '— pick one —']].concat(cs.map(function (c) { return [c.id, c.name + (c.primary ? ' (main)' : '')]; }));
+          var s2 = select(ch, bc.gid || '');
+          s2.onchange = function () {
+            bc.gid = s2.value || undefined;
+            bc.name = (cs.filter(function (c) { return c.id === s2.value; })[0] || {}).name;
+            check2();
+          };
+          pick.appendChild(field('The calendar with the bin days', s2, 'It does not need to show on the family calendar.'));
+        }, function () {
+          pick.textContent = '';
+          var p2 = el('p', 'ph-muted', (f === 'google' ? 'Google' : 'Outlook') + ' is not signed in. ');
+          var go = el('button', 'ph-link', 'Sign in in 🔌 Connections');
+          go.onclick = function () { S.go ? S.go('connections') : PH.App.openAdmin('connections'); };
+          p2.appendChild(go); pick.appendChild(p2);
+        });
+      }
+      if (f) opts.appendChild(row(btn('🔎 Check the calendar', 'ghost small', function () { check2(true); })));
+      opts.appendChild(found);
+    }
+    // what is in the calendar: each title, how often, and the bin it counts for (or a button to add one)
+    function check2(fresh) {
+      var c = current();
+      if (!c.from) return;
+      found.textContent = 'Reading…';
+      PH.bins.fetchCalendar(ctx, c, fresh).then(function (list) {
+        found.textContent = '';
+        if (!list.length) { found.appendChild(el('p', 'ph-muted', 'No collections in the next months.')); return; }
+        var titles = {};
+        function nice(k) { var p = k.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString(ctx.locale, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); }
+        list.forEach(function (e) { var t = e.title || '(no title)'; (titles[t] = titles[t] || []).push(e.day); });
+        found.appendChild(el('p', null, list.length + ' collections coming up, the first on ' + nice(list[0].day) + ':'));
+        var missing = [];
+        Object.keys(titles).forEach(function (t) {
+          var bins = rows.filter(function (i) { return i.from.value === 'cal' && i.name.value.trim() && PH.bins.matches({ name: i.name.value, match: i.match.value }, t); });
+          var r = el('div', 'ad-row ad-bincal-title');
+          r.appendChild(el('span', 'ad-grow', '“' + t + '” · ' + titles[t].length + '× · next ' + nice(titles[t][0])));
+          if (bins.length) r.appendChild(el('span', 'ph-muted', '→ ' + bins.map(function (i) { return (i.icon.value || '🗑') + ' ' + i.name.value; }).join(', ')));
+          else { missing.push(t); r.appendChild(btn('+ Add as a bin', 'ghost small', function () { add(PH.bins.suggest(t)); check2(); })); }
+          found.appendChild(r);
+        });
+        if (missing.length > 1) found.appendChild(row(btn('+ Add all ' + missing.length + ' as bins', 'small', function () {
+          missing.forEach(function (t) { add(PH.bins.suggest(t)); }); check2();
+        })));
+        if (missing.length) found.appendChild(el('p', 'ad-hint', 'Remove the ones you never put out, then Save bins.'));
+      }, function (e) { found.textContent = ''; found.appendChild(el('p', 'ph-muted', '⚠️ ' + ((e && e.message) || 'Could not read the calendar'))); });
+    }
+    from.onchange = drawOpts;
+    drawOpts();
+
     var DAYS = [['1', 'Monday'], ['2', 'Tuesday'], ['3', 'Wednesday'], ['4', 'Thursday'], ['5', 'Friday'], ['6', 'Saturday'], ['0', 'Sunday']];
+    var SRC = [['rule', 'A day every … weeks'], ['cal', 'From the bin calendar'], ['ha', 'A Home Assistant sensor']];
     var rows = [], list = el('div');
+    main.appendChild(el('h3', null, 'The bins'));
     main.appendChild(list);
     function add(b) {
+      var src = b.from || (b.entity ? 'ha' : 'rule');
       var it = { id: b.id || D.id(), icon: text(b.icon || '🗑', ''), name: text(b.name || '', 'e.g. Recycling'), color: text(b.color || '', '#2f6b2a'),
+        from: select(SRC, src), match: text(b.match || '', 'e.g. black, general waste'),
         weekday: select(DAYS, String(b.weekday == null ? 1 : b.weekday)), every: num(b.every || 1, 1), start: text(b.start || '', ''), entity: entitySelect(ctx, ['sensor', 'calendar'], b.entity || '') };
       it.icon.className = 'ad-small'; it.color.className = 'ad-small'; it.color.type = 'color'; it.color.value = b.color || '#2f6b2a';
       it.start.type = 'date'; it.every.className = 'ad-small ad-pts';
       var box = el('div', 'ad-box');
       box.appendChild(row(it.icon, it.name, it.color, btn('✕', 'ghost small', function () { box.remove(); rows.splice(rows.indexOf(it), 1); })));
-      box.appendChild(row(field('Day', it.weekday), field('Every … weeks', it.every), field('A collection date', it.start)));
-      box.appendChild(field('Or from Home Assistant (optional)', it.entity));
+      box.appendChild(field('Its days come from', it.from));
+      var pRule = row(field('Day', it.weekday), field('Every … weeks', it.every), field('A collection date', it.start));
+      var pCal = field('Words in the calendar title (comma between)', it.match, 'Empty = its name. A collection whose title has any of these words counts for this bin.');
+      var pHa = field('Home Assistant sensor', it.entity, 'A waste-collection sensor (a date or days to go) or a calendar entity.');
+      box.appendChild(pRule); box.appendChild(pCal); box.appendChild(pHa);
+      function show() { var v = it.from.value; pRule.style.display = v === 'rule' ? '' : 'none'; pCal.style.display = v === 'cal' ? '' : 'none'; pHa.style.display = v === 'ha' ? '' : 'none'; }
+      it.from.addEventListener('change', show); show();
       it.el = box; rows.push(it); list.appendChild(box);
       return it;
     }
     (st.bins || []).forEach(add);
     main.appendChild(row(
-      btn('+ Add a bin', 'ghost small', function () { add({}); }),
+      btn('+ Add a bin', 'ghost small', function () { add({ from: from.value ? 'cal' : 'rule' }); }),
       btn('Save bins', '', function () {
-        S.save('changed the bins', function (c) {
-          c.settings = Object.assign({}, c.settings, { bins: rows.filter(function (i) { return i.name.value.trim(); }).map(function (i) {
-            return { id: i.id, icon: i.icon.value.trim() || '🗑', name: i.name.value.trim(), color: i.color.value, weekday: +i.weekday.value, every: Math.max(1, +i.every.value || 1),
-              start: i.start.value || undefined, entity: i.entity.value.trim() || undefined };
-          }) });
+        var c = current();
+        if (c.from === 'ics' && !(c.events && c.events.length)) { PH.toast('Upload the .ics file first'); return; }
+        if (c.from === 'link' && !/^(https?|webcals?):\/\//i.test(c.url || '')) { PH.toast('That link should start with https:// or webcal://'); return; }
+        S.save('changed the bins', function (cfg) {
+          cfg.settings = Object.assign({}, cfg.settings, {
+            binCal: c.from ? c : undefined,
+            bins: rows.filter(function (i) { return i.name.value.trim(); }).map(function (i) {
+              var f = i.from.value;
+              return { id: i.id, icon: i.icon.value.trim() || '🗑', name: i.name.value.trim(), color: i.color.value, from: f,
+                weekday: +i.weekday.value, every: Math.max(1, +i.every.value || 1), start: f === 'rule' ? i.start.value || undefined : undefined,
+                match: f === 'cal' ? i.match.value.trim() || undefined : undefined, entity: f === 'ha' ? i.entity.value.trim() || undefined : undefined };
+            })
+          });
         });
       })));
+    if (bc.from) check2();
   };
 
   // ── ✨ wall features: the photo screensaver, the doorbell, the morning briefing, message pop-ups, chore streaks,

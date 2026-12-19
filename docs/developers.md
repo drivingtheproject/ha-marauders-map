@@ -9,7 +9,7 @@
   (the frame's WebView), so there's no newer syntax or CSS beyond that.
   - `core/`: `app.js` (pages, menu, profiles, screen time), `store.js` (data docs), `ha.js` (Home Assistant socket),
     `family.js` (people, PIN pad, rings), `admin.js` (the Grown-ups' Room), `designer.js`, `calendars.js`, `lists.js`,
-    `daily.js` (bins, presence), `alerts.js` (alerts and the doorbell), `quiet.js`, `night.js`, `sound.js`,
+    `ics.js` (iCalendar reader for the bin calendar), `daily.js` (bins, presence), `alerts.js` (alerts and the doorbell), `quiet.js`, `night.js`, `sound.js`,
     `saver.js` (photo screensaver), `briefing.js` (morning briefing), `popups.js` (message and bin-night pop-ups),
     `streaks.js` (streak bonuses, reward limits), `mock.js` (the `?mock` demo).
   - `modules/`: one file per card.
@@ -27,7 +27,7 @@ The server also listens on https (`HTTPS_PORT`, default 8443, `0` turns it off) 
 
 | Doc | Holds |
 |---|---|
-| `config` | `members`, `tasks`, `rewards`, `pages`, `menu` (sidebar per person), `floors`, `calendars`, `settings` (`theme`, `night`, `quiet`, `sound`, `notify`, `alerts`, `bins`, `rota`, `bag`, `guest`, `spells`, …) |
+| `config` | `members`, `tasks`, `rewards`, `pages`, `menu` (sidebar per person), `floors`, `calendars`, `settings` (`theme`, `night`, `quiet`, `sound`, `notify`, `alerts`, `bins`, `binCal`, `rota`, `bag`, `guest`, `spells`, …) |
 | `activity` | Points, ticks, streaks, the log, approvals, `locks`, `screen`, `money`, `goals`, `reading`, `riddles`, `unlockAsks` |
 | `lists` | To-do and shopping items, `timers`, `reminders`, `meals`, `notes`, `countdowns` |
 | `events` | The frame's own calendar |

@@ -15,7 +15,7 @@ Cards marked **HA** need Home Assistant. Everything else works without it.
 | **Energy today** · HA | Power now, the solar share, today's kWh used and solar made, cost, home battery, and a line of the last hours. Sensors left empty come from 🔑 → ✨ Wall features → Energy | Power, solar, today, cost, solar made today, battery sensors; watts that count as a lot |
 | **Morning briefing** | The day at a glance: weather, calendar, kids' tasks, bins, messages, birthdays, with **🔊 Read it to me** and full screen. The automatic morning pop-up is in ✨ Wall features | – |
 | **Leaving home** · HA | What's still open, on or unlocked (doors, windows, lights, locks, garage, TV, robot). **All off** turns off the lights and the TV | Leave out, a script to run too, also lock the locks |
-| **Bin day** | The next collections. The evening before and that morning, the bins to put out light up (on the map too). Set in 🔑 → 🗑 Bins: a weekday and every how many weeks, or a waste-collection sensor | How many to show |
+| **Bin day** | The next collections. The evening before and that morning, the bins to put out light up (on the map too). Set in 🔑 → 🗑 Bins: a bin calendar (.ics file or link, Google or Outlook), a weekday and every how many weeks, or a waste-collection sensor | How many to show |
 | **Guest card** | The Wi-Fi as a QR code, the house rules and the door code (behind a grown-up PIN). **Show a guest** fills the screen and closes itself. Set in 🔑 → 🛎 Guests | Small card |
 
 ## Family and kids

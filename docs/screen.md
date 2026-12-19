@@ -118,6 +118,21 @@ screen's own voice, if the browser has one. The **Morning briefing** card shows 
 morning, every screen asks for the bins to go out, with a chime and, if you like, out loud. **✅ They're out** stops it on
 every screen and goes in the log; **Remind me in 30 min** asks again later. The Bin day card has the same button.
 
+### Bin days from a calendar
+
+🔑 → 🗑 **Bins → 📅 Bin calendar** takes the collection days from a calendar instead of a fixed weekday:
+
+- **An .ics file**: download it from the council's bin collection page (e.g. Abfall+ "Abfuhrtermine" export) and upload it.
+  Upload next year's file when it comes out.
+- **An .ics link** (https:// or webcal://): the app server fetches it every 3 hours, so changes arrive by themselves.
+- **A Google or Outlook calendar** signed in in 🔌 Connections: one with an event per collection and the bin in its title.
+
+**🔎 Check the calendar** lists every title in it ("Restmüll 2-/4-Radbehälter 14-täglich", "Biomüll …", "Glasbox" …) with
+how often and when next. **+ Add as a bin** (or **Add all**) makes a bin from a title with a short name, icon and colour;
+remove the ones you never put out and **Save bins**. A bin set to **From the bin calendar** goes on every day whose event
+title contains its name, or any of the words you give it (comma between), so one event like "Recycling and food waste"
+counts for both bins. Bins can mix: some from the calendar, some on a weekday rule, some from Home Assistant.
+
 ## Phones and tablets
 
 Any device can open the same address. Upright or small screens stack a page's boxes into one scrolling column,

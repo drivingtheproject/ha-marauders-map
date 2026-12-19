@@ -1,6 +1,7 @@
 /* Bin day: the next collections, soonest first. The evening before (from 4 pm) and that morning, the bins
  * to put out light up here and on the Marauder's Map. Bins are set in 🔑 → Bins: a weekday and every how
- * many weeks, or a Home Assistant waste-collection sensor. Options: title, max (how many to show, 4). */
+ * many weeks, a bin calendar (an uploaded .ics, a council's .ics link, or a Google / Outlook calendar), or a
+ * Home Assistant waste-collection sensor. Options: title, max (how many to show, 4). */
 (function () {
   'use strict';
   var U = PH.util;
@@ -37,8 +38,10 @@
           }
           el.appendChild(b);
         }
+        var bc = PH.bins.calendar(ctx);
+        if (!up.length && bc.loading) { el.appendChild(U.el('p', 'ph-muted', 'Reading the bin calendar…')); return; }
         if (!up.length) {
-          var p = U.el('p', 'ph-muted', 'No bins yet. ');
+          var p = U.el('p', 'ph-muted', bc.err ? 'Bin calendar: ' + bc.err + '. ' : 'No bins yet. ');
           var a = U.el('button', 'ph-link', 'Add them in 🔑 → Bins');
           a.onclick = function () { PH.App.openAdmin('bins'); };
           p.appendChild(a); el.appendChild(p); return;
@@ -58,7 +61,8 @@
       draw();
       ctx.every(draw, 5 * 60000);
       var off = ctx.onData(function (k) { if (k === 'config' || k === 'activity') draw(); });
-      return { destroy: off, update: function () { draw(); } };
+      var offCal = PH.bins.onCalendar(draw);                    // the bin calendar arrived or changed
+      return { destroy: function () { off(); offCal(); }, update: function () { draw(); } };
     }
   });
 })();
