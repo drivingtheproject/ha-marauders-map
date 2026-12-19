@@ -87,12 +87,28 @@ Phones, tablets and laptops can open the same address. The layout changes to fit
 
 ## 4. Updating
 
-GitHub builds a new image every time `main` changes. On the Synology:
+<a id="updates"></a>Both apps update over the air. **🔑 → 🔄 Updates** shows the installed and newest version of each.
 
-1. Container Manager → **Project** → `professorhome` → **Stop**.
-2. **Image** → delete `ghcr.io/drivingtheproject/professorhome` (the Update button doesn't always pull the newest image).
-3. **Project** → `professorhome` → **Build** (or Start). It pulls the new image.
-4. Open `/api/ping` to check the version, then reload each screen (in Fully Kiosk: its menu → Reload, or restart Fully).
+**The app on the NAS** is updated by [Watchtower](https://github.com/nicholas-fedor/watchtower), a small helper container
+next to it. It is already in `docker-compose.yml`:
+
+1. In `docker-compose.yml`, change `change-me-to-a-long-random-word` to your own long random word, in **both** places
+   (`WATCHTOWER_TOKEN` on `professorhome`, `WATCHTOWER_HTTP_API_TOKEN` on `watchtower`).
+2. Container Manager → **Project** → `professorhome` → **Stop**, paste the new YAML into the project, then **Build**.
+   Watchtower starts next to the app.
+3. 🔑 → 🔄 Updates now says *Set up in docker-compose.yml*. Tap **Update the app now**: Watchtower pulls the new image and
+   restarts the app. Every screen reloads itself onto the new version a moment later.
+
+Watchtower also checks by itself every day at 4 am (remove `--http-api-periodic-polls --schedule ...` for button only).
+It only touches containers with the `com.centurylinklabs.watchtower.enable=true` label, so your other containers are
+left alone. Watchtower needs the Docker socket to swap containers, so keep the token private. The app itself never gets
+the Docker socket.
+
+Without Watchtower, update by hand: **Project** → `professorhome` → **Stop**; **Image** → delete
+`ghcr.io/drivingtheproject/professorhome`; **Project** → **Build**. Screens reload themselves when the server is newer.
+
+**The kiosk app on the frame** updates itself from GitHub (every 6 hours, when nobody has touched the frame for 10 minutes).
+On the frame, 🔑 → 🔄 Updates → **Update the kiosk now** asks it straight away (needs the kiosk's remote commands on and its PIN).
 
 Your data in `./data` is kept.
 

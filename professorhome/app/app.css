@@ -1617,3 +1617,5 @@ html[data-theme="bluey"] .ph-ast-b { border-radius: 18px; }
 }
 /* Grown-ups' Room tabs keep their size and the tab list scrolls (on phones they squashed into each other) */
 .ad-tabs > .ad-tab { flex-shrink: 0; }
+/* 🔑 → 🔄 Updates */
+.ad-upline { font-size: 18px; margin: 4px 0 10px; }

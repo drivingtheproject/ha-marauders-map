@@ -350,7 +350,7 @@
       ['rewards', '🎁 Rewards'], ['rota', '🔄 Chore rota'], ['bag', '🎒 School bag'], ['lists', '🛒 Lists'], ['bins', '🗑 Bins'], ['features', '✨ Wall features'], ['alerts', '🚨 Alerts'], ['sound', '🔊 Sound'], ['night', '🌙 Night & bedtime'], ['phones', '📱 Phone pings'], ['photos', '🖼 Photos'], ['log', '📜 Log']
     ];
     tabs = tabs.concat([['me', '🔐 PIN & theme']]);
-    if (isAdmin) tabs = [['home', '🏡 Home'], ['connections', '🔌 Connections']].concat(tabs).concat([['menu', '🧭 Sidebar menu'], ['pages', '🗂 Pages'], ['calendars', '📅 Calendars'], ['floors', '🏠 Floors'], ['spells', '🪄 Spells'], ['assistant', '🎙 Assistant'], ['guests', '🛎 Guests'], ['backup', '💾 Backup'], ['settings', '⚙️ Settings']]);
+    if (isAdmin) tabs = [['home', '🏡 Home'], ['connections', '🔌 Connections']].concat(tabs).concat([['menu', '🧭 Sidebar menu'], ['pages', '🗂 Pages'], ['calendars', '📅 Calendars'], ['floors', '🏠 Floors'], ['spells', '🪄 Spells'], ['assistant', '🎙 Assistant'], ['guests', '🛎 Guests'], ['backup', '💾 Backup'], ['updates', '🔄 Updates'], ['settings', '⚙️ Settings']]);
     if (tab === 'hass') tab = 'connections';      // the old Home Assistant tab
     if (me.setup) tab = 'people';
     var root = el('div', 'ph-admin');
@@ -995,6 +995,110 @@
   };
 
   // ── backup and restore ──
+  // ── 🔄 updates over the air: the app (through Watchtower on the NAS) and this frame's kiosk app ──
+  A.tabs.updates = function (main, S) {
+    var ctx = S.ctx, srv = ctx.server;
+    main.appendChild(el('h2', null, '🔄 Updates'));
+    if (!srv.update) { main.appendChild(el('p', 'ad-hint', 'Updates work with the ProfessorHome server, not in the demo.')); return; }
+    main.appendChild(el('p', 'ad-hint', 'New versions come from GitHub. Updating the app reloads every screen by itself; nothing you made is touched (it lives in the data folder).'));
+
+    // the app on the NAS
+    var app = el('div', 'ad-feature');
+    app.appendChild(el('h3', null, '🏠 The app (on your NAS)'));
+    var appLine = el('p', 'ad-upline', 'Checking…'), appMsg = el('p', 'ad-hint', '');
+    app.appendChild(appLine);
+    var upBtn = btn('⬆️ Update the app now', '', function () { updateApp(); });
+    var chkBtn = btn('Check again', 'ghost small', function () { load(true); });
+    app.appendChild(row(upBtn, chkBtn));
+    app.appendChild(appMsg);
+    main.appendChild(app);
+
+    // Watchtower: the helper that swaps the container
+    var wt = el('div', 'ad-feature');
+    wt.appendChild(el('h3', null, '🐳 Watchtower (updates the app’s container)'));
+    var wtLine = el('p', 'ad-hint', '');
+    wt.appendChild(wtLine);
+    var wUrl = text('', 'http://watchtower:8080'), wTok = text('', 'The token from docker-compose.yml');
+    wTok.type = 'password';
+    var wForm = el('div');
+    wForm.appendChild(row(field('Watchtower address', wUrl), field('Token', wTok)));
+    wForm.appendChild(row(btn('Save', 'small', function () {
+      srv.update('setup', { url: wUrl.value.trim(), token: wTok.value.trim() }).then(function () { PH.toast('Saved'); wTok.value = ''; load(); }, function (e) { PH.toast(e.message); });
+    })));
+    wt.appendChild(wForm);
+    var how = el('a', null, '📖 How to add Watchtower on the Synology'); how.href = 'guide/setup.html#updates'; how.target = '_blank';
+    wt.appendChild(el('p', 'ad-hint')).appendChild(how);
+    main.appendChild(wt);
+
+    // this screen's kiosk app (only on the frame running the ProfessorHome kiosk)
+    var kb = window.ProfessorHomeKiosk || null, kv = '';
+    try { kv = kb && kb.getKioskVersion ? String(kb.getKioskVersion()) : ''; } catch (e) { kv = ''; }
+    var ki = el('div', 'ad-feature');
+    ki.appendChild(el('h3', null, '🖼 This frame’s kiosk app'));
+    var kLine = el('p', 'ad-upline', kv ? 'Installed: v' + kv : 'This screen is not the ProfessorHome kiosk.');
+    ki.appendChild(kLine);
+    var kMsg = el('p', 'ad-hint', 'The kiosk also updates itself: it checks every 6 hours and installs when nobody has touched the frame for 10 minutes.');
+    if (kv) {
+      var kPin = text('', 'Kiosk PIN (1234 unless you changed it)'); kPin.type = 'password'; kPin.inputMode = 'numeric';
+      var kPort = text(localStorage.getItem('ph.kioskPort') || '7979'); kPort.inputMode = 'numeric'; kPort.style.maxWidth = '110px';
+      ki.appendChild(row(field('Kiosk PIN', kPin), field('Remote port', kPort, 'Kiosk settings → remote commands')));
+      ki.appendChild(row(btn('⬆️ Update the kiosk now', '', function () {
+        var port = (kPort.value || '7979').replace(/\D/g, '') || '7979';
+        localStorage.setItem('ph.kioskPort', port);
+        kMsg.textContent = 'Asking the kiosk…';
+        fetch('http://127.0.0.1:' + port + '/?cmd=update&install=1&password=' + encodeURIComponent(kPin.value || ''), { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(function (j) { kMsg.textContent = j.statustext || j.status || (j.newer === false ? 'Already the newest version.' : JSON.stringify(j)); },
+            function () { kMsg.textContent = 'The kiosk did not answer. Turn on remote commands in the kiosk settings (tap the top-left corner 5 times), or wait: it updates itself.'; });
+      })));
+    }
+    ki.appendChild(kMsg);
+    main.appendChild(ki);
+
+    var st = null;
+    function load(fresh) {
+      srv.update('status', fresh).then(function (j) {
+        st = j;
+        var L = j.latest || {};
+        appLine.textContent = 'Installed: v' + j.version + (L.app ? '  ·  Newest: v' + L.app : '') +
+          (j.appNewer ? '  ·  ✨ an update is ready' : L.app ? '  ·  ✅ up to date' : '');
+        appMsg.textContent = j.error || (j.last && j.last.status ? 'Last update: ' + j.last.status + ' (' + U.time(new Date(j.last.at)) + ')' : '');
+        upBtn.disabled = !j.watchtower.configured;
+        upBtn.textContent = j.appNewer ? '⬆️ Update to v' + L.app : '⬆️ Update the app now';
+        wtLine.textContent = j.watchtower.configured ? '✅ Set up' + (j.watchtower.fromEnv ? ' in docker-compose.yml' : '') + ' (' + j.watchtower.url + ').' :
+          'Not set up yet: the Update button needs Watchtower running next to the app.';
+        wForm.style.display = j.watchtower.fromEnv ? 'none' : '';
+        if (!wUrl.value) wUrl.value = j.watchtower.fromEnv ? '' : j.watchtower.url || '';
+        if (kv && L.kiosk) kLine.textContent = 'Installed: v' + kv + '  ·  Newest: v' + L.kiosk + (L.kiosk === kv ? '  ·  ✅ up to date' : '  ·  ✨ an update is ready');
+      }, function (e) { appLine.textContent = 'Could not check: ' + e.message; });
+    }
+    function updateApp() {
+      var from = st ? st.version : PH.VERSION;
+      upBtn.disabled = true;
+      appMsg.textContent = 'Asking Watchtower…';
+      srv.update('app').then(function () {
+        var t0 = Date.now(), sawDown = false;
+        appMsg.textContent = 'Updating: Watchtower is getting the new version. The app stops for a moment and comes back by itself.';
+        (function poll() {
+          srv.ping().then(function (p) {
+            if (p.version && p.version !== from) {
+              appMsg.textContent = '✅ Updated to v' + p.version + '. Reloading…';
+              setTimeout(function () { location.reload(); }, 1500);
+              return;
+            }
+            if (Date.now() - t0 > 4 * 60000) {
+              appMsg.textContent = sawDown ? 'The app restarted but is still v' + p.version + '.' : 'Still v' + p.version + ': Watchtower found no newer image. GitHub builds it a few minutes after a change, so try again later.';
+              upBtn.disabled = false; load(true);
+              return;
+            }
+            setTimeout(poll, 4000);
+          }, function () { sawDown = true; appMsg.textContent = 'Restarting with the new version…'; setTimeout(poll, 4000); });
+        })();
+      }, function (e) { appMsg.textContent = e.message; upBtn.disabled = false; });
+    }
+    load();
+  };
+
   A.tabs.backup = function (main, S) {
     var ctx = S.ctx;
     main.appendChild(el('h2', null, '💾 Backup'));

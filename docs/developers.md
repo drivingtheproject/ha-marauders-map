@@ -71,7 +71,8 @@ so existing homes get the page once. Make it work in the `?mock` demo (`core/moc
 | `GET /api/ping` | `{ ok, version, storage }` |
 | `GET /api/storage` | `{ engine: 'sqlite' \| 'json', file, size, docs, node }` |
 | `GET /api/docs` · `PUT /api/docs/:key` | All documents · save one (`{ value, rev }`; 409 with the newer doc if someone was faster) |
-| `GET /api/stream` | Server-sent events: `doc` on every change |
+| `GET /api/stream` | Server-sent events: `doc` on every change, `hello { version }` on connect (an older screen reloads itself), `updating` before an update |
+| `GET /api/update/status` · `POST /api/update/setup` · `POST /api/update/app` | Newest versions on GitHub · Watchtower address and token (or `WATCHTOWER_URL` / `WATCHTOWER_TOKEN`) · ask Watchtower to update the container (202, then watch `/api/ping`) |
 | `GET/POST/DELETE /api/photos` | Photo album |
 | `POST /api/uploads` | Floor plans, voice notes |
 | `/api/google/…` · `/api/outlook/…` · `/api/immich/…` | Calendars and photos |

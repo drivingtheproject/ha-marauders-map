@@ -51,6 +51,8 @@
         es.onerror = function () { wasDown = true; self._setStatus('disconnected'); };
         es.addEventListener('doc', function (e) { if (h.doc) h.doc(JSON.parse(e.data)); });
         es.addEventListener('photos', function () { if (h.photos) h.photos(); });
+        es.addEventListener('hello', function (e) { if (h.hello) h.hello(JSON.parse(e.data)); });
+        es.addEventListener('updating', function (e) { if (h.updating) h.updating(JSON.parse(e.data)); });
       }
       open();
       return { close: function () { es.close(); } };
@@ -107,6 +109,13 @@
     // ── pings to the grown-ups' phones (Home Assistant notify) ──
     notifyServices: function () { return this.api('GET', '/api/notify/services'); },
     notifyTest: function (targets) { return this.api('POST', '/api/notify/test', { targets: targets }); },
+
+    // ── updates over the air (🔑 → 🔄 Updates) ──
+    update: function (what, a) {
+      if (what === 'status') return this.api('GET', '/api/update/status' + (a ? '?fresh=1' : ''));
+      return this.api('POST', '/api/update/' + what, a || {});     // setup { url, token }, app
+    },
+    ping: function () { return this.api('GET', '/api/ping'); },
 
     // ── weather for the house, and voice notes ──
     weather: function () { return this.api('GET', '/api/weather'); },

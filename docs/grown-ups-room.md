@@ -31,6 +31,7 @@ Every parent sees every tab. **Switch person** and **Done** are at the top right
 | 🎙 **Assistant** | The voice assistant on or off, its name, which Home Assistant voice assistant answers, listening mode (wake word), night, spoken answers, kids, this screen. See [Voice assistant](assistant.md) |
 | 🛎 **Guests** | Wi-Fi name, password and security for the QR code, house rules, door code (with a PIN to show it), a note |
 | 💾 **Backup** | Where data is kept (SQLite), **Export everything (JSON)**, **Import JSON**, go back to a daily copy |
+| 🔄 **Updates** | Installed and newest versions of the app and this frame's kiosk; **Update the app now** (through Watchtower, see [Setup](setup.md#updates)) and **Update the kiosk now** |
 | ⚙️ **Settings** | Theme, kids use their PIN, back to the first page after, the frame rests on, kids switch back after, kids' screen-time defaults, the shopping list for "add to the list", where new events go |
 
 Every save goes in the 📜 Log, and every screen sees the change straight away.

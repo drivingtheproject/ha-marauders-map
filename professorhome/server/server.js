@@ -373,6 +373,8 @@ const notify = require('./notify')(Object.assign({ hassCall, hassGet, config }, 
 const mqtt = require('./mqtt')(Object.assign({ hassCall, config, activity: () => store.docs.activity && store.docs.activity.value,
   version: () => require('./package.json').version }, helpers));
 docWatchers.push(mqtt.watch);
+const updateRoute = require('./update')(Object.assign({ version: () => require('./package.json').version,
+  onUpdating: () => broadcast('updating', { from: require('./package.json').version }) }, helpers));
 
 // ── router ──────────────────────────────────────────────────────────────────
 async function route(req, res) {
@@ -438,6 +440,8 @@ async function route(req, res) {
   if (p === '/api/stream' && m === 'GET') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.write('retry: 3000\n\n');
+    // which version this server is: a screen still on an older app reloads itself (after an update)
+    res.write('event: hello\ndata: ' + JSON.stringify({ version: require('./package.json').version }) + '\n\n');
     clients.add(res);
     req.on('close', () => clients.delete(res));
     return;
@@ -477,6 +481,7 @@ async function route(req, res) {
   if (p.startsWith('/api/hass/')) return hass.route(req, res, p.slice(10));
   if (p.startsWith('/api/notify/')) return notify.route(req, res, p.slice(12));
   if (p.startsWith('/api/mqtt/')) return mqtt.route(req, res, p.slice(10));
+  if (p.startsWith('/api/update/')) return updateRoute(req, res, p.slice(12), u.searchParams);
   // a message for the wall from outside the app (a Home Assistant automation, a phone shortcut):
   // POST /api/message { text, by, to (a member's name or id, optional), urgent }. It pops up on every screen.
   if (p === '/api/message' && m === 'POST') {

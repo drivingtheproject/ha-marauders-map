@@ -1,6 +1,10 @@
 # Synology: Container Manager → Project → Create, point it at a folder (e.g. /docker/professorhome)
 # and paste this. Then open http://<synology-ip>:8099/ on the frame
 # (or https://<synology-ip>:8443/ where a microphone is used: voice notes need https).
+#
+# Updates: the watchtower service pulls a new ProfessorHome image when you tap 🔑 → 🔄 Updates →
+# "Update the app now" (and by itself at 4 am). First change the token, in BOTH places, to your own long random word.
+# It only touches containers with the "enable" label (this app), never your other containers.
 services:
   professorhome:
     image: ghcr.io/drivingtheproject/professorhome:latest
@@ -13,4 +17,22 @@ services:
       - ./data:/data          # family, tasks, lists, photos, sign-ins: back this folder up
     environment:
       - TZ=Europe/London      # your time zone (for the daily backup and Google's repeating events)
+      - WATCHTOWER_URL=http://watchtower:8080
+      - WATCHTOWER_TOKEN=change-me-to-a-long-random-word
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
+    restart: unless-stopped
+
+  watchtower:
+    image: nickfedor/watchtower:latest      # the maintained Watchtower (the original containrrr one is no longer updated)
+    container_name: professorhome-watchtower
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    # --http-api-update: the Update button asks it through its HTTP API
+    # --http-api-periodic-polls + --schedule: it still checks by itself every day at 4 am (drop both for button only)
+    # --label-enable: only containers with the enable label; --cleanup: delete the old image afterwards
+    command: --http-api-update --http-api-periodic-polls --schedule "0 0 4 * * *" --label-enable --cleanup
+    environment:
+      - TZ=Europe/London
+      - WATCHTOWER_HTTP_API_TOKEN=change-me-to-a-long-random-word
     restart: unless-stopped
