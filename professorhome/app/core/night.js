@@ -1,7 +1,7 @@
 /* Night mode and screen sleep.
  *
  * settings.night = { on, from: '22:00', to: '06:30', look: 'clock' | 'black', idleMin (1), motion: [entity ids],
- *                    wakeMin (2), daySleepMin (0 = only at night), backlight (Fully Kiosk: turn the screen off), dim (true) }
+ *                    wakeMin (2), daySleepMin (0 = only at night), backlight (turn the screen off: ProfessorHome kiosk app or Fully Kiosk), dim (true) }
  * At night, after idleMin untouched, the frame goes to a dim clock (or black). A touch, or one of the motion sensors,
  * wakes it for wakeMin. With daySleepMin and motion sensors it also sleeps in the day when nobody is around. */
 (function () {
@@ -12,11 +12,32 @@
   function cfg() { return ((PH.App.store && PH.App.store.config.settings) || {}).night || {}; }
   N.isNight = function (now) { var c = cfg(); return !!(c.on && PH.quiet.inWindow({ from: c.from || '22:00', to: c.to || '06:30' }, now || new Date())); };
 
-  function fully(on) {
-    var f = window.fully;
-    if (!f || !cfg().backlight) return;
-    try { if (on) f.turnScreenOn(); else f.turnScreenOff(true); } catch (e) {}
+  // The screen itself: the ProfessorHome kiosk app (a dark screen that a tap wakes), else Fully Kiosk's JavaScript Interface.
+  N.device = function () {
+    var K = window.ProfessorHomeKiosk, f = window.fully, v = '';
+    if (K && K.turnScreenOn) { try { v = K.getKioskVersion ? String(K.getKioskVersion()) : ''; } catch (e) {} return { kind: 'kiosk', version: v, api: K }; }
+    if (f && f.turnScreenOff) return { kind: 'fully', api: f };
+    return null;
+  };
+  function screen(on) {
+    var d = N.device();
+    if (!d) return false;
+    try {
+      if (on) d.api.turnScreenOn();
+      else if (d.api.turnScreenDark) d.api.turnScreenDark();   // kiosk 1.6.0+: a tap wakes it, whatever its settings say
+      else d.api.turnScreenOff(true);
+      return true;
+    } catch (e) { return false; }
   }
+  function fully(on) { if (cfg().backlight) screen(on); }
+
+  // The kiosk (or Fully) woke the screen itself, from a tap on the dark screen or its own motion sensor:
+  // take the night screen away too, so the next tap reaches the page.
+  N.deviceWoke = function () { if (N.el) N.wake(); };
+  (function bindWake() {
+    var d = N.device();
+    if (d && d.api.bind) { try { d.api.bind('screenOn', 'window.PH && PH.night && PH.night.deviceWoke()'); } catch (e) {} }
+  })();
 
   N.sleep = function () {
     if (N.el) return;
@@ -49,8 +70,7 @@
   // 💤 button: on the kiosk app (or Fully) turn the backlight off now; a tap wakes it.
   // In a plain browser, show the black night screen instead; a tap wakes it.
   N.sleepNow = function () {
-    var f = window.fully;
-    if (f && f.turnScreenOff) { try { f.turnScreenOff(true); return; } catch (e) {} }
+    if (screen(false)) return;
     N.forced = true; N.sleep();
     if (N.el) { N.el.className = 'ph-night black'; }
   };

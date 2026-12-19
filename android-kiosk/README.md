@@ -28,6 +28,7 @@ The page gets `window.fully` with the **same names as Fully Kiosk's JavaScript I
 | --- | --- |
 | `getAudioVolume(stream)` / `setAudioVolume(level, stream)` | Android stream volume in % (3 = media). **Never below 5 %** (at 0 Android mutes media for every app), and unmutes the stream. |
 | `turnScreenOn()` / `turnScreenOff(keepAlive)` / `getScreenOn()` | Real screen off (device admin or root), or black + dim backlight if neither is allowed / chosen in settings. The page keeps running while it is off, so motion can switch it back on. |
+| `turnScreenDark()` (`ProfessorHomeKiosk` only) | Dark screen that **a tap wakes**, whatever the settings say: black, backlight off, touch still on. Fires `screenOn` when it wakes. The web app's night screen and 💤 Sleep use it. |
 | `setScreenBrightness(0-255)` / `getScreenBrightness()` / `resetScreenBrightness()` | Brightness. |
 | `keepScreenOn(bool)` | Keep-awake on/off. |
 | `loadStartUrl()` / `loadUrl(url)` / `reload()` / `getStartUrl()` / `setStartUrl(url)` / `clearCache()` / `restartApp()` | Page control. |
@@ -42,7 +43,8 @@ or `?cmd=idleSleep&minutes=5&password=…`. After that long without a touch the 
 is switched right off), and **a tap wakes it**. The waking tap doesn't press anything on the page. `?cmd=screenOn`,
 the page or Home Assistant can wake it too, and each wake starts a fresh idle period.
 
-For the page's night mode or Home Assistant's `screenOff` to be tap-wakeable as well, pick "Dark screen, backlight off"
+The web app's night screen and 💤 Sleep always use the tap-wakeable dark screen (since 1.6.0). For Home Assistant's
+`screenOff` to be tap-wakeable as well, pick "Dark screen, backlight off"
 under "When the page switches the screen off" (a real screen-off can only be woken by the page, HA or the power button).
 
 
@@ -50,8 +52,9 @@ Two ways, pick one (they can fight if both decide):
 
 **A. Let the page decide (no Home Assistant automation).** In ProfessorHome, 🔑 → 🌙 Night & bedtime: turn night mode on,
 pick the motion sensors, set the idle minutes (and "sleep in the day too" minutes if you want it off whenever nobody is around),
-and tick **Turn the screen off too**. The page then calls `fully.turnScreenOff()` / `turnScreenOn()` and this app really
-switches the screen off and back on. The page keeps listening to Home Assistant while the screen is off, so motion wakes it.
+and tick **Turn the screen off too**. The page then calls `ProfessorHomeKiosk.turnScreenDark()` / `turnScreenOn()` and this app
+switches the backlight off and back on. A tap wakes it (the tap doesn't press anything), and so does motion: the page keeps
+listening to Home Assistant while the screen is off.
 
 **B. Let Home Assistant decide, with commands over the network.** The app answers on port **7979** (password = kiosk PIN):
 

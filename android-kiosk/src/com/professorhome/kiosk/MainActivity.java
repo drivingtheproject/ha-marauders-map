@@ -564,6 +564,14 @@ public class MainActivity extends Activity {
         dimOff();   // no admin and no root: black screen, backlight as low as it goes
     }
 
+    /** Called by the page (turnScreenDark): always the dark screen a tap wakes, never Android's lock. */
+    void screenDark() {
+        screenOffByPage = true;
+        applyKeepOn();
+        holdCpu();
+        if (blackout.getVisibility() != View.VISIBLE) dimOff();   // twice would save the backlight as 0
+    }
+
     /** Dark screen that a tap wakes: black overlay, window brightness 0 and, with root, the backlight itself off.
      *  The panel stays "on" for Android so the touch screen keeps working. */
     private void dimOff() {
