@@ -964,7 +964,12 @@
     var look = select([['clock', 'A dim clock'], ['black', 'Black']], n.look || 'clock');
     var idle = num(n.idleMin == null ? 1 : n.idleMin, 1), wake = num(n.wakeMin == null ? 2 : n.wakeMin, 1), day = num(n.daySleepMin || 0, 0);
     var dim = check(n.dim !== false, 'Dim the pages at night when awake');
-    var back = check(n.backlight, 'Turn the screen off too (Fully Kiosk with its JavaScript interface on)');
+    var back = check(n.backlight, 'Turn the screen off too (on the frame’s kiosk app)');
+    var dev = PH.night.device ? PH.night.device() : null;
+    var backHint = el('p', 'ad-hint', dev && dev.kind === 'kiosk'
+      ? '✅ This screen is the ProfessorHome kiosk' + (dev.version ? ' v' + dev.version : '') + ': the backlight goes off, and a tap or motion turns it back on.'
+      : dev ? '✅ This screen is Fully Kiosk: the backlight goes off, and motion turns it back on.'
+        : 'Works on the frame running the ProfessorHome kiosk app (or Fully Kiosk). This screen is a plain browser, so here it only shows the night screen. The setting still reaches the frame.');
     main.appendChild(on);
     main.appendChild(row(field('From', from), field('Until', to), field('Looks like', look)));
     main.appendChild(row(field('Sleep after (minutes untouched)', idle), field('Motion keeps it awake for (minutes)', wake)));
@@ -977,7 +982,7 @@
     main.appendChild(field('Motion sensors that wake it', ms, 'Needs Home Assistant.'));
     main.appendChild(btn('+ Add a motion sensor', 'ghost small', function () { addM(''); }));
     main.appendChild(field('Sleep in the day too, after this many minutes with no motion (0 = only at night)', day));
-    main.appendChild(dim); main.appendChild(back);
+    main.appendChild(dim); main.appendChild(back); main.appendChild(backHint);
     main.appendChild(row(btn('😴 Try it now', 'ghost small', function () { A.close(); setTimeout(PH.night.test, 200); })));
 
     main.appendChild(el('h2', null, '🛏 Quiet times for kids'));

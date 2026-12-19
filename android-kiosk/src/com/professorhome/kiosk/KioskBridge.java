@@ -153,6 +153,13 @@ public class KioskBridge {
     @JavascriptInterface
     public void turnScreenOff() { turnScreenOff(true); }
 
+    /** Screen off that a tap wakes, whatever the "screen off" mode in the settings: black, backlight off, touch still on.
+     *  The web app's night screen and 💤 Sleep use it. Fires screenOn when a tap (or motion) wakes it. */
+    @JavascriptInterface
+    public void turnScreenDark() {
+        onUi(new Runnable() { @Override public void run() { act.screenDark(); } });
+    }
+
     @JavascriptInterface
     public boolean getScreenOn() {
         final boolean[] on = {true};
