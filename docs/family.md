@@ -24,7 +24,8 @@ kids tap their face (or type their PIN if ⚙️ Settings → "Kids use their PI
 A grown-up who just switched in can open 🔑 without typing the PIN again for 5 minutes.
 
 Each screen remembers its own person. After a few untouched minutes, kids switch back to the person the frame
-"rests on" (⚙️ Settings: "The frame rests on", "Kids switch back after").
+"rests on" (⚙️ Settings: "The frame rests on", "Kids switch back after"). The count goes by the clock, so it still works when the
+frame's screen has been off: a kid left on the frame is switched back as soon as the screen wakes.
 
 ## Tasks and points
 

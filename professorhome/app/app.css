@@ -1568,3 +1568,52 @@ html[data-theme="bluey"] .ph-ast-b { border-radius: 18px; }
 /* a grown-up's PIN (unlocking the door) and toasts go above the doorbell and the pop-ups */
 .al-back ~ .ph-modal-back, .ph-pop ~ .ph-modal-back, .ph-brief ~ .ph-modal-back { z-index: 95; }
 .al-back ~ .ph-toast, .ph-pop ~ .ph-toast, .ph-brief ~ .ph-toast { z-index: 96; }
+
+/* ═════════ 3.40.1 layout fixes (tested at the frame's 1280×720, 1920×1080, upright, tablet, phone) ═════════ */
+/* a card never paints over the card below it: when its slot is too short it scrolls inside its own box */
+.ph-slot > .ph-module.ph-card { overflow-y: auto; overflow-x: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.ph-slot > .ph-module.ph-card::-webkit-scrollbar { display: none; }
+/* a growing card keeps some room even when the cards above it are tall */
+.ph-slot > .ph-module.grow { min-height: 150px; }
+.ph-page.stacked .ph-slot > .ph-module.ph-card { overflow: visible; }
+/* the map's bar: spells keep their width, the news chips and faces wrap in what is left, floors go to a second row when there is no room */
+.mmap-bar { flex-wrap: wrap; row-gap: 6px; }
+.mmap-spells { flex-shrink: 0; }
+.mmap-news { flex: 1 1 120px; min-width: 0; }
+.mmap-floors { flex-wrap: wrap; justify-content: flex-end; }
+/* the clock fits its card on one line */
+.ph-clock { container-type: inline-size; }
+.ph-clock-time { white-space: nowrap; font-size: clamp(34px, 19cqw, 72px); }
+.ph-clock-date { font-size: clamp(16px, 7cqw, 24px); }
+
+/* short screens (the frame's browser is about 1280×720): a tighter side menu so most pages fit without scrolling */
+@media (min-width: 701px) and (max-height: 860px) {
+  .ph-drawer { width: 100px; padding: 8px 6px 6px; gap: 2px; }
+  .ph-drawer .ph-house { padding: 0 0 6px; }
+  .ph-house-crest { flex-basis: 32px; height: 32px; font-size: 16px; border-radius: 10px; }
+  .ph-drawer button.ph-profile { min-height: 0; padding: 4px; margin-bottom: 2px; }
+  .ph-drawer .ph-profile .ph-dface { flex-basis: 30px; width: 30px; height: 30px; }
+  .ph-drawer .ph-profile .ph-dlabel small { display: none; }
+  .ph-drawer-pages { gap: 2px; min-height: 120px; }
+  .ph-drawer button.ph-dbtn { min-height: 54px; padding: 4px 2px; gap: 1px; font-size: 12.5px; }
+  .ph-drawer .ph-dbtn .ph-dicon { width: 32px; height: 32px; line-height: 32px; font-size: 21px; border-radius: 10px; }
+  .ph-drawer .ph-dbtn .ph-dlabel { -webkit-line-clamp: 1; }
+  .ph-drawer-foot { grid-template-columns: repeat(3, 1fr); gap: 2px; padding-top: 4px; }
+  .ph-drawer-foot > * { grid-column: auto; }
+  .ph-drawer .ph-drawer-foot > .ph-dbtn { min-height: 40px; padding: 2px 0; }
+  .ph-drawer .ph-drawer-foot > .ph-dbtn .ph-dicon { width: 28px; height: 28px; line-height: 28px; font-size: 18px; }
+  .ph-drawer-foot > .ph-dbtn .ph-dlabel { display: none; }
+  .ph-drawer .ph-drawer-foot .ph-dbadge { top: 0; right: 0; min-width: 18px; height: 18px; font-size: 11px; }
+  html[data-theme="bluey"] .ph-dbtn .ph-dicon { flex-basis: 32px; height: 32px; }
+  .ph-title { font-size: 22px; margin-bottom: 6px; }
+  .ph-card { padding: 12px 14px; }
+}
+/* Grown-ups' Room on a phone: the title fits one line, rows of choices wrap */
+@media (max-width: 700px) {
+  .ad-top h1 { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; }
+  .ad-top .ad-me { display: none; }
+  .ph-admin .ad-row { flex-wrap: wrap; }
+  .ph-admin .ad-row > .ph-cal-swatches { flex-wrap: wrap; }
+}
+/* Grown-ups' Room tabs keep their size and the tab list scrolls (on phones they squashed into each other) */
+.ad-tabs > .ad-tab { flex-shrink: 0; }
