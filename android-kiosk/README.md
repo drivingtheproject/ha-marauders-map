@@ -16,7 +16,7 @@ It is its own folder: nothing in `professorhome/` changed, and the web app works
 - Sound plays without a tap first.
 - Shows a "Can't reach ProfessorHome" screen and retries every 15 s when the NAS is down; reloads when Wi-Fi comes back.
 - **Hidden settings:** tap the **top-left corner 5 times** within 3 seconds, then the PIN (default **1234**, change it there).
-- Settings also has buttons for: make it the home screen, allow screen off / brightness / mic, turn Frameo and Fully off or back on, open Android settings, restart.
+- Settings also has buttons for: make it the home screen, allow screen off / brightness / mic, turn Frameo off or back on, open Android settings, restart.
 - `chrome://inspect` works over adb (WebView debugging is on), for checking the page's console.
 
 ## The bridge (`window.fully`)
@@ -177,16 +177,14 @@ ADB checks:
    .\adb shell appops set com.professorhome.kiosk WRITE_SETTINGS allow
    .\adb shell dumpsys deviceidle whitelist +com.professorhome.kiosk
    ```
-5. When the page looks right, turn Fully Kiosk and Frameo off (both come back with `pm enable`):
+5. When the page looks right, turn Frameo off (it comes back with `pm enable`):
    ```powershell
-   .\adb shell pm disable-user --user 0 de.ozerov.fully
    .\adb shell pm disable-user --user 0 net.frameo.frame
    .\adb reboot
    ```
    After the reboot the frame should come straight up in ProfessorHome.
 
-**Undo:** turn Frameo back on first (`.\adb shell pm enable net.frameo.frame`, and `.\adb shell pm enable de.ozerov.fully`
-for Fully), then `.\adb uninstall com.professorhome.kiosk`. Android then asks which home app to use.
+**Undo:** turn Frameo back on first (`.\adb shell pm enable net.frameo.frame`), then `.\adb uninstall com.professorhome.kiosk`. Android then asks which home app to use.
 
 **Open the settings from the laptop:** `.\adb shell am start -n com.professorhome.kiosk/.MainActivity --ez settings true` (shows the PIN box).
 
