@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.40.1';
+  var VERSION = PH.VERSION = '3.41.0';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -752,6 +752,20 @@
       document.querySelectorAll('.ph-modal-back').forEach(function (b) { b.remove(); });
       App.currentId = null; App.current = 0;
       App.render();
+    },
+
+    // ── after an update the server is newer than this screen's files: load the new app (once per version) ──
+    serverVersion: function (v) {
+      if (!v || v === VERSION || App.mock) return;
+      var key = 'ph.reloadedFor';
+      try { if (sessionStorage.getItem(key) === v) return; } catch (e) {}
+      clearTimeout(App._reloadT);
+      (function later() {
+        // not in the middle of something: the Grown-ups' Room, the designer, a dialog or a drawing
+        if (document.querySelector('.ph-admin,.ph-designing,.ph-modal-back,.ph-inking')) { App._reloadT = setTimeout(later, 30000); return; }
+        try { sessionStorage.setItem(key, v); } catch (e) {}
+        location.reload();
+      })();
     },
 
     // ── the page designer: works on a copy of the pages, shown live ──

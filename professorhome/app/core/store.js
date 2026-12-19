@@ -53,6 +53,8 @@
         self.server.stream({
           doc: function (d) { if (self._take(d.key, d)) self._emit(d.key); },
           photos: function () { self._emit('photos'); },
+          hello: function (d) { if (PH.App && PH.App.serverVersion) PH.App.serverVersion(d.version); },
+          updating: function () { if (PH.toast) PH.toast('ProfessorHome is updating. The screen comes back by itself in a minute or two.'); },
           resync: function () {
             self.server.docs().then(function (all) { KINDS.forEach(function (k) { if (all[k] && self._take(k, all[k])) self._emit(k); }); });
           }
