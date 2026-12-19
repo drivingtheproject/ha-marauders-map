@@ -1162,6 +1162,31 @@
       }
 
       // ── ✎ editing the map: drag things, tap one to change or delete it, ＋ to add, then Save ──
+      // ── characters and plants (from the Floor map builder package: modules/floorplan/life.js) ──
+      var life = null;
+      function lifeReady() {
+        if (PH.FloorLife) return Promise.resolve();
+        if (!PH.Mods || !PH.Mods.packages.floorplan) return Promise.reject(new Error('Characters need the Floor map builder module (🔑 → 📦 Modules)'));
+        return PH.Mods.loadPackage('floorplan');
+      }
+      function mountLife(floor, now) {
+        if (life) { life.destroy(); life = null; }
+        var data = editing && draft ? draft : floor;
+        if (!editing && !(floor.actors && floor.actors.length) && !(floor.plants && floor.plants.length)) return;
+        var m = map;
+        function go() {
+          if (map !== m || !PH.FloorLife) return;
+          if (life) life.destroy();
+          life = PH.FloorLife.mount(m, { actors: data.actors || (data.actors = []), plants: data.plants || (data.plants = []) }, ctx, {
+            night: isNight, editing: editing,
+            panel: function (title) { var p = editPanel(title); p.classList.add('fp-panelhost'); return p; },
+            closePanel: closePanel
+          });
+          life.map = m;
+        }
+        if (now && PH.FloorLife) return go();
+        lifeReady().then(go, function () { /* the package is off: no characters */ });
+      }
       var editBase = null;
       function adminReady() { return PH.Admin ? Promise.resolve() : PH.loadScript('core/admin.js?v=' + PH.VERSION); }
       function clone(o) { return JSON.parse(JSON.stringify(o || {})); }
@@ -1170,14 +1195,16 @@
           if (!m) return;
           return adminReady().then(function () {
             editBase = cur; editing = true;
-            draft = { place: clone(cur.place), extras: clone(cur.extras || []), rooms: {} };
+            draft = { place: clone(cur.place), extras: clone(cur.extras || []), rooms: {}, actors: clone(cur.actors || []), plants: clone(cur.plants || []) };
+            if (!Array.isArray(draft.actors)) draft.actors = [];
+            if (!Array.isArray(draft.plants)) draft.plants = [];
             if (!Array.isArray(draft.extras)) draft.extras = [];
             editStart();
           });
         });
       }
       function preview() {
-        var f = Object.assign({}, editBase, { place: draft.place, extras: draft.extras });
+        var f = Object.assign({}, editBase, { place: draft.place, extras: draft.extras, actors: draft.actors, plants: draft.plants });
         if (Object.keys(draft.rooms).length) f.rooms = Object.assign({}, editBase.rooms, draft.rooms);
         closePanel();
         build(f);
@@ -1207,6 +1234,14 @@
           toolDrag(b, k);
           tools.appendChild(b);
         });
+        // characters (animals, sun, moon) and growing plants: the Floor map builder's, laid over this map (life.js)
+        [['🦉', 'Characters', 'addCharacter'], ['🌻', 'Plants', 'addPlant']].forEach(function (t) {
+          var b = U.el('button', 'mmap-tool wide', t[0] + ' ' + t[1]); b.type = 'button'; b.title = 'Add: ' + t[1].toLowerCase();
+          b.onclick = function () {
+            lifeReady().then(function () { if (!life || life.map !== map) mountLife(cur, true); if (life) life[t[2]](); }, function (e) { ctx.toast(e.message); });
+          };
+          tools.appendChild(b);
+        });
         var listB = U.el('button', 'mmap-tool wide', '📋 On this floor'); listB.type = 'button'; listB.onclick = listPanel;
         tools.appendChild(listB);
         editBar.appendChild(tools);
@@ -1214,6 +1249,7 @@
         var cancel = U.el('button', 'mmap-tab', 'Cancel'); cancel.onclick = editCancel;
         editBar.appendChild(save); editBar.appendChild(cancel);
         bar.appendChild(editBar);
+        mountLife(cur);
       }
       // 3.38.0: drag a tool from the toolbar and drop it on the map: it is added where it lands
       function toolDrag(b, k) {
@@ -1264,6 +1300,7 @@
           var f = c.floors.filter(function (x) { return x.id === id; })[0];
           if (!f) return;
           f.place = d.place; f.extras = d.extras;
+          f.actors = d.actors.length ? d.actors : undefined; f.plants = d.plants.length ? d.plants : undefined;
           if (Object.keys(d.rooms).length) f.rooms = Object.assign({}, f.rooms, d.rooms);
         });
         ctx.toast('Map saved');
@@ -1544,6 +1581,7 @@
         buildDevices(floor, art);
         buildShutters(floor, art);
         buildExtras(floor);
+        mountLife(floor);
         owl = full(null, 'mmap-owl');
         critter = full(null, 'mmap-critter');
         watch = { 'sun.sun': ['_sky'] }; dockPrefix = '';
@@ -1817,6 +1855,7 @@
         // Bluey Ground Floor terrace: Gecky the purple gecko by day, Mr Cottonsocks the naughty toy cat at night
         set(critter, bl && cur && cur.builtin === 'ground-floor' ? (n ? 'bluey-cat.svg' : 'bluey-gecko.svg') : null);
         updateSun();
+        if (life) life.refresh();
       }
       function on(id) { var s = ctx.state(id); return !!s && s.state === 'on'; }
 
@@ -1949,7 +1988,7 @@
           if (entered && !editing && Date.now() - lastInk > 4000) play();
           else if (map) map.classList.remove('inkwait');
         },
-        destroy: function () { if (panel) panel.close(); devices.forEach(function (o) { if (o.anim) o.anim.cancel(); }); clearInk(); if (ro) ro.disconnect(); window.removeEventListener('resize', fit); }
+        destroy: function () { if (life) life.destroy(); if (panel) panel.close(); devices.forEach(function (o) { if (o.anim) o.anim.cancel(); }); clearInk(); if (ro) ro.disconnect(); window.removeEventListener('resize', fit); }
       };
     }
   });

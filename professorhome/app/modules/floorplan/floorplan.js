@@ -938,5 +938,7 @@
       };
     }
   });
-  PH.FLOORPLAN = { SPRITES: SPRITES, PLANTS: PLANTS, DEVICES: DEVICES, sky: sky };
+  // shared with life.js (characters and plants on the House Map)
+  PH.FLOORPLAN = { SPRITES: SPRITES, PLANTS: PLANTS, DEVICES: DEVICES, sky: sky, keyframes: keyframes, pointAt: pointAt,
+    spriteEl: spriteEl, plantEl: plantEl, MOTIONS: MOTIONS, MODES: MODES, WHENS: WHENS, GROWS: GROWS, ON: ON, BASE: BASE };
 })();

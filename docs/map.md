@@ -7,6 +7,18 @@ You can add your own floors from any floor-plan picture.
 The map always opens on the Ground Floor. The floor buttons, spells and status chips sit in a bar **above** the map,
 never over walls or doors.
 
+## Characters and plants
+
+The House Map has the same animals and plants as the [Floor map builder](floor-map-builder.md). Tap **✎** on the map, then:
+
+- **🦉 Characters**: pick the sun, moon, owl, bird, butterfly, bee, ladybug, dog, cat, hippogriff or your own animated picture,
+  then tap the map point by point where it goes and tap **✓ Done**. Tap a character to set when it shows (day, night, or
+  when an entity is on), how fast it goes, what it does at the end of its path, and how it moves.
+- **🌻 Plants**: pick one; it appears in the middle. Drag it to where it grows and choose how it grows.
+
+Drag a character to move its whole path, or drag the dots to change it. **💾 Save** keeps them, per floor.
+They come from the Floor map builder module, so it must be on in 🔑 → 📦 Modules (it is, unless you turned it off).
+
 ## Pictures for each theme, and when it is night
 
 **Each theme has its own set of floors.** 🔑 → 🏠 Floors → **🎨 Floors for each theme**: tick the floors each theme shows
