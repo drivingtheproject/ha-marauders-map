@@ -172,3 +172,12 @@
   .fp-panel { left: 8px; right: 8px; width: auto; top: auto; height: 55vh; }
   .fp-full .fp-bar .ph-btn { padding: 4px 8px; font-size: 13px; }
 }
+
+/* characters and plants laid over the House Map (life.js) */
+.fp-life { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+.fp-life .fp-layer { position: absolute; inset: 0; pointer-events: none; }
+.fp-life.fp-editing .fp-actor, .fp-life.fp-editing .fp-plant { pointer-events: auto; cursor: grab; touch-action: none; }
+.fp-life .fp-edit { z-index: 2; }
+.fp-drawbar { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 3; pointer-events: auto; display: flex; gap: 8px; align-items: center;
+  padding: 6px 10px; border-radius: 999px; background: var(--card-solid); box-shadow: 0 4px 14px rgba(0, 0, 0, .35); font-weight: 600; font-size: 14px; white-space: nowrap; }
+.mmap-editpanel .fp-grid { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); }

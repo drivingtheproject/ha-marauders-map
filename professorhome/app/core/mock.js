@@ -621,10 +621,10 @@
       var self = this;
       return this._later(function () {
         var own = self.ownMods_ = self.ownMods_ || [];
-        var builtin = [{ id: 'floorplan', name: 'Floor map builder', version: '1.0.0', author: 'ProfessorHome', icon: '🗺', where: 'builtin', base: 'modules/floorplan/',
+        var builtin = [{ id: 'floorplan', name: 'Floor map builder', version: '1.1.0', author: 'ProfessorHome', icon: '🗺', where: 'builtin', base: 'modules/floorplan/',
           description: 'Draw your own home: day and night pictures, lights and sensors, animals that walk your paths, growing plants.',
           types: [{ type: 'floorplan', label: 'Floor map (your own)', icon: '🗺', description: 'Your home on a picture, with animals, plants, sun and moon', grow: true }],
-          scripts: ['floorplan.js'], styles: ['floorplan.css'] }];
+          scripts: ['floorplan.js', 'life.js'], styles: ['floorplan.css'] }];
         if (what === 'market') return { name: 'ProfessorHome modules (demo)', modules: [
           { id: 'floorplan', name: 'Floor map builder', version: '1.0.0', author: 'ProfessorHome', icon: '🗺', description: 'Your own floor maps with animals, plants, sun and moon.', url: 'https://example.com/floorplan/module.json' },
           { id: 'hello-card', name: 'Hello card (example)', version: '1.0.0', author: 'ProfessorHome', icon: '👋', description: 'The smallest module there is: a template to copy when you write your own.', url: 'https://example.com/hello-card/module.json' }] };
