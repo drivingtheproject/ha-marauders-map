@@ -171,8 +171,8 @@
       sunPath: { x0: 230, x1: 1170, y: 309, lift: 8, aim: [700, 1150] }, geometry: GEOMETRY, rooms: ROOMS, names: PH.MAP_NAMES },
     'ground-floor': { id: 'ground', name: 'Ground Floor', w: GW, h: GH, base: 'ground.jpg', night: 'ground-night.jpg',
       paper: 'ground-paper.jpg', ink: 'ground-ink.webp', sky: 'ground-sky-',
-      bluey: { view: [205, 120, 1470, 922], base: 'bluey-ground.jpg', night: 'bluey-ground-night.jpg', paper: 'bluey-ground-paper.jpg', ink: 'bluey-ground-ink.webp' },
-      sunPath: { x0: 300, x1: 1340, y: 224, lift: 26, aim: [836, 900] }, geometry: GROUND_GEOMETRY, rooms: GROUND_ROOMS, names: GROUND_NAMES,
+      bluey: { view: [205, 84, 1470, 922], base: 'bluey-ground.jpg', night: 'bluey-ground-night.jpg', paper: 'bluey-ground-paper.jpg', ink: 'bluey-ground-ink.webp' },
+      sunPath: { x0: 300, x1: 1340, y: 138, lift: 26, aim: [836, 900] }, geometry: GROUND_GEOMETRY, rooms: GROUND_ROOMS, names: GROUND_NAMES,
       doors: GROUND_DOORS, doorSensors: GROUND_DOOR_SENSORS, windows: GROUND_WINDOWS, shutters: GROUND_SHUTTERS, inside: [266, 273, 1140, 587], power: GROUND_POWER,
       // furniture the robot vacuum drives UNDER (island + stools, dining table + chairs, L-sofa); art px [x, y, w, h], same in both themes
       furniture: [[429, 317, 72, 149], [699, 319, 160, 204], [1051, 435, 64, 62], [1051, 492, 298, 58]], devices: GROUND_DEVICES, deviceEntities: GROUND_DEVICE_ENTITIES }
