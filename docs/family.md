@@ -115,6 +115,10 @@ Each kid's time on any screen is counted (every 20 seconds while their profile i
 | Then locked for | 2 hours | The same |
 | Screen time a day, in all | 60 minutes | The same (used up = locked until tomorrow) |
 
+While a kid is using the frame, a small **⏳ N min left** shows under their name in the side menu: the shorter of
+what is left in this go and what is left today. It turns red for the last three minutes, and a reminder pops up
+when two minutes are left.
+
 Rewards can add minutes for the day. A locked kid sees why and when it ends, and can **ask a parent to unlock**:
 the ask shows in ✅ Approvals and pings the parents' phones (📱 Phone pings). A parent can unlock from Approvals,
 People or Switch person, with their PIN.
