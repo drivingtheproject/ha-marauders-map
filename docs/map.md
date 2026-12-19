@@ -12,11 +12,11 @@ never over walls or doors.
 The House Map has the same animals and plants as the [Floor map builder](floor-map-builder.md). Tap **✎** on the map, then:
 
 - **🦉 Characters**: pick the sun, moon, owl, bird, butterfly, bee, ladybug, dog, cat, hippogriff or your own animated picture,
-  then tap the map point by point where it goes and tap **✓ Done**. Tap a character to set when it shows (day, night, or
-  when an entity is on), how fast it goes, what it does at the end of its path, and how it moves.
+  then click (or tap) the map point by point where it goes and tap **✓ Done**. Tap a character to set when it shows (day, night, or
+  when an entity is on), how fast it goes, what it does at the end of its path, how long it stays hidden between runs, and how it moves.
 - **🌻 Plants**: pick one; it appears in the middle. Drag it to where it grows and choose how it grows.
 
-Drag a character to move its whole path, or drag the dots to change it. **💾 Save** keeps them, per floor.
+Drag a character to move its whole path, or drag the dots to change it. Only a click (left button, or a tap) adds a path point, so dragging a character, plant or dot never adds one, even while you are drawing. **↶ Undo** takes the last point off. **💾 Save** keeps them, per floor.
 They come from the Floor map builder module, so it must be on in 🔑 → 📦 Modules (it is, unless you turned it off).
 
 ## Pictures for each theme, and when it is night

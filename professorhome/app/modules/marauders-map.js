@@ -1211,7 +1211,7 @@
       }
       function editStart() {
         map.classList.add('editing');
-        map.addEventListener('click', function (e) { if (editing) { e.stopPropagation(); e.preventDefault(); } }, true);
+        map.addEventListener('click', function (e) { if (editing && !(e.target.closest && e.target.closest('.fp-drawbar'))) { e.stopPropagation(); e.preventDefault(); } }, true);
         // motion trails are invisible until someone moves: show them while editing so they can be moved
         Object.keys(movers).forEach(function (k) {
           var mv = movers[k], e = mv.els[0][0];
@@ -1329,7 +1329,7 @@
         }
         window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
       });
-      function closePanel() { if (panelEl) { panelEl.remove(); panelEl = null; } }
+      function closePanel() { var p = panelEl; panelEl = null; if (p && p.parentNode) p.parentNode.removeChild(p); }
       function editPanel(title) {
         closePanel();
         panelEl = U.el('div', 'mmap-editpanel');
