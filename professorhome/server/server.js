@@ -11,6 +11,7 @@
  *   /api/outlook/...            Outlook / Microsoft 365 calendars (outlook.js)
  *   /api/immich/...             photos from an Immich server (immich.js)
  *   POST /api/message           { text, by, to, urgent }: a message for the wall (pops up on every screen)
+ *   GET  /api/bins/ics          the bin calendar link from 🔑 → Bins, fetched here { text } (kept 3 hours, ?fresh=1)
  *   POST /api/hass/token        passes a Home Assistant sign-in to the HA address in settings
  *                               (HA does not answer cross-site token requests from a browser)
  *   /api/hass/...               one long-lived HA token kept here, HA relayed to every screen (hass.js)
@@ -35,6 +36,7 @@ const GOOGLE_TOKEN = process.env.GOOGLE_TOKEN_URL || 'https://oauth2.googleapis.
 const GEOCODE = process.env.GEOCODE_URL || 'https://geocoding-api.open-meteo.com/v1/search';
 const WEATHER = process.env.WEATHER_URL || 'https://api.open-meteo.com/v1/forecast';
 let weatherCache = { key: '', at: 0, data: null };
+let binsIcsCache = { url: '', at: 0, text: '' };
 const GOOGLE_API = process.env.GOOGLE_API_URL || 'https://www.googleapis.com/calendar/v3';
 const GOOGLE_SCOPES = 'https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events';
 
@@ -514,6 +516,28 @@ async function route(req, res) {
         lat: x.latitude, lon: x.longitude, timezone: x.timezone || ''
       })));
     } catch (e) { return fail(res, 502, 'Could not search places right now'); }
+  }
+  if (p === '/api/bins/ics' && m === 'GET') {
+    // the council's bin calendar link from 🔑 → Bins (only that link, so the server is no open proxy), kept for 3 hours
+    const conf = store.docs.config && store.docs.config.value, bc = (conf && conf.settings && conf.settings.binCal) || {};
+    const url = String(bc.url || '').trim().replace(/^webcals?:\/\//i, 'https://');
+    if (!/^https?:\/\//i.test(url)) return fail(res, 409, 'Add the bin calendar link in 🔑 → Bins first');
+    const fresh = u.searchParams.get('fresh') === '1';
+    if (!fresh && binsIcsCache.url === url && Date.now() - binsIcsCache.at < 3 * 3600000) return send(res, 200, { text: binsIcsCache.text, at: binsIcsCache.at });
+    try {
+      const get = x => fetch(x, { headers: { Accept: 'text/calendar, */*' }, redirect: 'follow', signal: AbortSignal.timeout(20000) });
+      // webcal:// is usually https, sometimes plain http
+      const r = await get(url).catch(e => { if (/^webcal:/i.test(bc.url.trim())) return get(url.replace(/^https:/i, 'http:')); throw e; });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const text = await r.text();
+      if (text.length > 3 * 1024 * 1024) throw new Error('too big');
+      if (!/BEGIN:VCALENDAR/i.test(text)) throw new Error('not a calendar');
+      binsIcsCache = { url, at: Date.now(), text };
+      return send(res, 200, { text, at: binsIcsCache.at });
+    } catch (e) {
+      if (binsIcsCache.url === url && binsIcsCache.text) return send(res, 200, { text: binsIcsCache.text, at: binsIcsCache.at, stale: true });
+      return fail(res, 502, 'Could not fetch the bin calendar (' + e.message + ')');
+    }
   }
   if (p === '/api/weather' && m === 'GET') {
     // today's and tomorrow's weather for the house (Open-Meteo, free, no key), kept for 20 minutes

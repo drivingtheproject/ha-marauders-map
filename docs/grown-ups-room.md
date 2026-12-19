@@ -14,7 +14,7 @@ Every parent sees every tab. **Switch person** and **Done** are at the top right
 | 🔄 **Chore rota** | Jobs that take turns between kids, daily or weekly, with points |
 | 🎒 **School bag** | What each kid packs, every day and per weekday |
 | 🛒 **Lists** | Add, rename and remove lists (to-do and shopping to start with) |
-| 🗑 **Bins** | Each bin: name and icon, the weekday, every how many weeks and one collection date to count from, or a Home Assistant waste-collection sensor |
+| 🗑 **Bins** | The **bin calendar** (upload the council's .ics file, paste its .ics/webcal link, or pick a Google or Outlook calendar), **🔎 Check the calendar** to see every bin type in it and add them as bins in one tap. Each bin: name, icon, colour, and where its days come from: the bin calendar (words in the event title), a weekday every so many weeks, or a Home Assistant waste-collection sensor |
 | ✨ **Wall features** | Each on or off for every screen, with its settings: photo screensaver, doorbell (live camera, unlock), morning briefing, message pop-ups (and the phone link), chore streak bonuses, the house's energy sensors, bin night reminder |
 | 🚨 **Alerts** | Full-screen alerts: on for smoke, gas, CO and leaks; add doorbells and other sensors, each with a camera; sound on or off |
 | 🔊 **Sound** | Volume, night volume, set the frame's speaker (Fully Kiosk), test sound |
