@@ -178,13 +178,18 @@
   }
 
   // ── memory match ──
+  // Only emoji the frame's Android 8.1 font can draw (Unicode 9 / Emoji 4 or older, no ZWJ).
+  // Newer ones (🦴 🧁 🪁 🪄 🧹 🐈‍⬛) show as the same blank box, so pairs looked identical.
+  var MEM_BLUEY = ['🐶', '🎾', '🏖️', '🎈', '🐾', '🍦', '🍉', '🍕', '🚗', '🌈', '☀️', '🎨', '🎁', '🍓', '🦋', '🐢', '🚲', '🌻', '⚽', '🎂', '🍪', '🛁'];
+  var MEM_MARAUDER = ['🦉', '⚡', '🐈', '🗝️', '📜', '🕯️', '🐉', '🏰', '🔮', '🐍', '🦌', '🌙', '🍄', '🕷️', '🦇', '👑', '🗡️', '🎩', '⚗️', '📚', '💎', '🐸', '🦊', '🏆'];
   function memory(ctx, cfg) {
     choose(ctx, 'Memory match', [[6, '🙂 Easy (6 pairs)'], [8, '🤓 Medium (8 pairs)'], [10, '🧠 Hard (10 pairs)']]).then(function (n) {
       if (!n) return;
       var t = table('🃏 Memory match', start);
       function start() {
-        var pics = bluey() ? ['🐶', '🦴', '🎾', '🥣', '🏖️', '🧁', '🎈', '🐾', '🪁', '🍦'] : ['🦉', '🪄', '🧹', '⚡', '🐈‍⬛', '🗝️', '📜', '🕯️', '🐉', '🏰'];
-        var deck = shuffle(pics.slice(0, n).concat(pics.slice(0, n)));
+        // a fresh random set of n different pictures every game
+        var pics = shuffle((bluey() ? MEM_BLUEY : MEM_MARAUDER).slice()).slice(0, n);
+        var deck = shuffle(pics.concat(pics));
         var open = [], found = 0, tries = 0, busy = false;
         t.area.textContent = '';
         var grid = U.el('div', 'gm-mem cols-' + (n === 6 ? 4 : 5));
