@@ -1,7 +1,7 @@
 /* The certificate for the HTTPS port (server.js). Browsers only give a page the microphone on https:// (or localhost),
  * so voice notes need it. Put your own cert.pem + key.pem in DATA_DIR/tls, or let this make a self-signed pair once
- * (needs the openssl command, which the Docker image has). A self-signed certificate shows a warning: in Fully Kiosk
- * turn on Advanced Web Settings → Ignore SSL Errors; in a browser tap Advanced → Proceed. */
+ * (needs the openssl command, which the Docker image has). A self-signed certificate shows a warning: the kiosk app
+ * accepts it (setting "Accept self-signed certificates"); in a browser tap Advanced → Proceed. */
 'use strict';
 const fs = require('fs');
 const path = require('path');

@@ -867,12 +867,12 @@
     var n = (ctx.store.config.settings || {}).night || {};
     var nWrap = el('div'); nWrap.appendChild(nightOn); nWrap.appendChild(nightBox);
     main.appendChild(field('Night', nWrap, 'Night is ' + (n.from || '22:00') + ' to ' + (n.to || '06:30') + ' (set in 🌙 Night & bedtime).'));
-    var dev = check(c.device !== false, 'Also set the frame\'s own speaker volume (Fully Kiosk)');
+    var dev = check(c.device !== false, 'Also set the frame\'s own speaker volume (kiosk app)');
     dev.input.addEventListener('change', function () { PH.sound.save({ device: dev.input.checked }, who); });
     main.appendChild(dev);
     main.appendChild(el('p', 'ad-hint', PH.sound.hasDevice()
-      ? '✅ This screen is Fully Kiosk: the slider sets its speaker volume.'
-      : 'This screen is not Fully Kiosk (or its JavaScript Interface is off), so only the app\'s own sounds get louder or softer. In Fully: Advanced Web Settings → Enable JavaScript Interface.'));
+      ? '✅ This screen is the ProfessorHome kiosk app: the slider sets its speaker volume.'
+      : 'This screen is not the ProfessorHome kiosk app, so only the app\'s own sounds get louder or softer.'));
     main.appendChild(row(btn('🔔 Test sound', '', function () { PH.sound.ac(); if (PH.chime) PH.chime(); else PH.sound.beep(); setTimeout(showStatus, 600); })));
     // this screen only: some tablets stay silent with Web Audio but play ordinary audio fine
     var eng = el('select');
@@ -886,7 +886,7 @@
     function showStatus() {
       var st = PH.sound.status();
       stat.textContent = 'This screen: ' + (st.engine === 'media' ? 'media player' : 'Web Audio ' + st.state + (st.rate ? ' at ' + st.rate + ' Hz' : '')) +
-        ' · level ' + st.level + '%' + (st.fully ? ' · frame media volume ' + (st.device == null ? '?' : st.device + '%') + (st.applied == null ? '' : ' (app asked ' + st.applied + '%)') : ' · not Fully Kiosk');
+        ' · level ' + st.level + '%' + (st.kiosk ? ' · frame media volume ' + (st.device == null ? '?' : st.device + '%') + (st.applied == null ? '' : ' (app asked ' + st.applied + '%)') : ' · not the kiosk app');
     }
     showStatus();
     main.appendChild(stat);
@@ -970,8 +970,7 @@
     var dev = PH.night.device ? PH.night.device() : null;
     var backHint = el('p', 'ad-hint', dev && dev.kind === 'kiosk'
       ? '✅ This screen is the ProfessorHome kiosk' + (dev.version ? ' v' + dev.version : '') + ': the backlight goes off, and a tap or motion turns it back on.'
-      : dev ? '✅ This screen is Fully Kiosk: the backlight goes off, and motion turns it back on.'
-        : 'Works on the frame running the ProfessorHome kiosk app (or Fully Kiosk). This screen is a plain browser, so here it only shows the night screen. The setting still reaches the frame.');
+      : 'Works on the frame running the ProfessorHome kiosk app. This screen is a plain browser, so here it only shows the night screen. The setting still reaches the frame.');
     main.appendChild(on);
     main.appendChild(row(field('From', from), field('Until', to), field('Looks like', look)));
     main.appendChild(row(field('Sleep after (minutes untouched)', idle), field('Motion keeps it awake for (minutes)', wake)));

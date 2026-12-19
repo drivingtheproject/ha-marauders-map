@@ -17,7 +17,7 @@ Every parent sees every tab. **Switch person** and **Done** are at the top right
 | 🗑 **Bins** | The **bin calendar** (upload the council's .ics file, paste its .ics/webcal link, or pick a Google or Outlook calendar), **🔎 Check the calendar** to see every bin type in it and add them as bins in one tap. Each bin: name, icon, colour, and where its days come from: the bin calendar (words in the event title), a weekday every so many weeks, or a Home Assistant waste-collection sensor |
 | ✨ **Wall features** | Each on or off for every screen, with its settings: photo screensaver, doorbell (live camera, unlock), morning briefing, message pop-ups (and the phone link), chore streak bonuses, the house's energy sensors, bin night reminder |
 | 🚨 **Alerts** | Full-screen alerts: on for smoke, gas, CO and leaks; add doorbells and other sensors, each with a camera; sound on or off |
-| 🔊 **Sound** | Volume, night volume, set the frame's speaker (Fully Kiosk), test sound |
+| 🔊 **Sound** | Volume, night volume, set the frame's speaker (kiosk app), test sound |
 | 🌙 **Night & bedtime** | Night screen (hours, look, sleep after, motion wake, dim, screen off, day sleep) and kids' quiet times |
 | 📱 **Phone pings** | Which phones get pings for approvals and unlock requests; test ping |
 | 🖼 **Photos** | Upload photos from any phone or computer, delete them, pick Immich albums |

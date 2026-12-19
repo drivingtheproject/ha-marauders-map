@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.45.2';
+  var VERSION = PH.VERSION = '3.46.0';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
