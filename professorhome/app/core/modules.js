@@ -11,7 +11,7 @@
 
   // what each built-in module is, for the pickers: [type, label, icon, what it does]
   var BUILTIN = [
-    ['marauders-map', 'Marauder’s Map', '🗺', 'The house plan with footprints (needs Home Assistant)'],
+    ['marauders-map', 'House Map', '🗺', 'The house plan with footprints; day and night pictures per theme (needs Home Assistant)'],
     ['clock', 'Clock', '🕰', 'Time, date and weather'],
     ['calendar', 'Calendar', '📅', 'Family calendar: week, month, day or list'],
     ['family', 'Family board', '👪', 'Everyone’s faces, stars and where they are'],

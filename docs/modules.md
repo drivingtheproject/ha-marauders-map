@@ -14,7 +14,7 @@ from people you trust. Writing your own: [Developers → Writing a module](devel
 
 | Card | What it does | Settings |
 |---|---|---|
-| **Marauder's Map** · HA | The living house map. See [The Marauder's Map](map.md) | Floor, all floors at once, follow motion, thresholds, stretch, ink-in, spells, people, energy, ✎ |
+| **House Map** · HA | The living house map (was the Marauder's Map): day and night pictures per theme, night from the sun or any sensor. See [The House Map](map.md) | Floor, all floors at once, follow motion, thresholds, stretch, ink-in, spells, people, energy, ✎ |
 | **Floor map (your own)** | Any home on any picture: floors with day and night pictures, lights that glow, sensors, animals that walk the paths you draw, plants that grow, sun, moon and weather. A module package. See [Floor map builder](floor-map-builder.md) | Which floor (or all with tabs), keep shape or stretch, ✎ |
 | **Clock** | Time, date, next sunrise or sunset | Show seconds |
 | **Voice assistant** · HA | A big 🎙 talk button, what the assistant is doing and its last answer, example questions. See [Voice assistant](assistant.md) | Hide the example questions |

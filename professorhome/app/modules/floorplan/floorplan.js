@@ -169,6 +169,14 @@
       else if (now < t.rise) { rise = t.rise; var y = place && place.lat != null && sunTimes(now - 864e5, place.lat, place.lon); set = y ? y.set : t.set - 864e5; }
       else { set = t.set; var tm = place && place.lat != null && sunTimes(now + 864e5, place.lat, place.lon); rise = tm ? tm.rise : t.rise + 864e5; }
     }
+    // the home's own rule for night (🔑 → Floors → Day and night): always day or night, or an entity
+    var rule = ((ctx.store && ctx.store.config.settings) || {}).mapNight || {};
+    if (rule.mode === 'day') night = false;
+    if (rule.mode === 'night') night = true;
+    if (rule.mode === 'entity' && rule.entity && ctx.state) {
+      var e = ctx.state(rule.entity);
+      if (e && !U.missing(e)) { var hit = rule.state ? e.state === rule.state : /^(on|true|home|open|night|below_horizon)$/.test(e.state); night = rule.invert ? !hit : hit; }
+    }
     if (force === 'day') night = false;
     if (force === 'night') night = true;
     var frac = night ? (now - set) / (rise - set) : (now - rise) / (set - rise);

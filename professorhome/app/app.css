@@ -1642,3 +1642,5 @@ html[data-theme="bluey"] .ph-ast-b { border-radius: 18px; }
 .ad-modacts { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .ad-modadd { margin-top: 10px; padding-top: 4px; border-top: 1px solid rgba(var(--ink-rgb), .15); }
 .ad-modadd .ad-row input[type=text] { flex: 1; min-width: 200px; }
+.ad-card { margin: 16px 0; padding: 10px 14px; border: 1px solid rgba(var(--ink-rgb), .18); border-radius: var(--radius); background: rgba(var(--hi-rgb), .4); }
+.ad-card h3 { margin: 0 0 4px; }

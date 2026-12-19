@@ -14,7 +14,7 @@ const PAGES = [
   ['README.md', 'index.html', 'Overview'],
   ['docs/setup.md', 'setup.html', 'Setup'],
   ['docs/connections.md', 'connections.html', 'Connections'],
-  ['docs/map.md', 'map.html', "The Marauder's Map"],
+  ['docs/map.md', 'map.html', 'The House Map'],
   ['docs/floor-map-builder.md', 'floor-map-builder.html', 'Floor map builder'],
   ['docs/family.md', 'family.html', 'Family, kids and points'],
   ['docs/modules.md', 'modules.html', 'Cards'],

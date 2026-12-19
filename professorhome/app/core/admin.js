@@ -351,7 +351,7 @@
     ];
     tabs = tabs.concat([['me', '🔐 PIN & theme']]);
     if (isAdmin) tabs = [['home', '🏡 Home'], ['connections', '🔌 Connections']].concat(tabs).concat([['menu', '🧭 Sidebar menu'], ['pages', '🗂 Pages'], ['modules', '📦 Modules'], ['calendars', '📅 Calendars'], ['floors', '🏠 Floors'], ['spells', '🪄 Spells'], ['assistant', '🎙 Assistant'], ['guests', '🛎 Guests'], ['backup', '💾 Backup'], ['updates', '🔄 Updates'], ['settings', '⚙️ Settings']]);
-    // the Marauder's Map turned off (🔑 → 📦 Modules): its Floors and Spells pages go too
+    // the House Map turned off (🔑 → 📦 Modules): its Floors and Spells pages go too
     if (PH.Mods && !PH.Mods.enabled('marauders-map')) tabs = tabs.filter(function (t) { return t[0] !== 'floors' && t[0] !== 'spells'; });
     if (tab === 'hass') tab = 'connections';      // the old Home Assistant tab
     if (me.setup) tab = 'people';
@@ -1884,6 +1884,80 @@
       }));
     });
     main.appendChild(adds);
+    main.appendChild(nightSection(((ctx.store.config.settings || {}).mapNight) || {}, false));
+
+    // when the night picture shows: the sun (Home Assistant's sun.sun), any entity, or always day / night
+    function nightSection(v, perFloor) {
+      v = Object.assign({}, v);
+      var d = el(perFloor ? 'details' : 'div', perFloor ? 'ad-details' : 'ad-card');
+      if (perFloor) d.appendChild(el('summary', null, '🌗 Day and night for this floor' + (v.mode ? '' : ' (same as the house)')));
+      else { d.appendChild(el('h3', null, '🌗 Day and night')); d.appendChild(el('p', 'ad-hint', 'Every floor shows its night picture (and stars, the owl, the moon) when this says it is night. Each floor can have its own rule too (open the floor).')); }
+      var modes = [['', perFloor ? 'Same as the house' : 'The sun (Home Assistant’s sun.sun)'], ['entity', 'A sensor or switch of mine'], ['day', 'Always the day picture'], ['night', 'Always the night picture']];
+      if (perFloor) modes.splice(1, 0, ['sun', 'The sun (sun.sun)']);
+      var mode = select(modes, v.mode || '');
+      var ent = entitySelect(ctx, ['binary_sensor', 'input_boolean', 'switch', 'light', 'sensor', 'input_select', 'sun', 'select', 'schedule', 'person', 'media_player'], v.entity || '');
+      var st = text(v.state || '', 'empty = on (or true, home, open, night)');
+      var inv = check(v.invert, 'The other way round (night while it is NOT like that)');
+      var more = el('div');
+      more.appendChild(field('Night when this entity…', ent));
+      more.appendChild(field('…has this state', st, 'For example: on, Night, sleeping, below_horizon. Night picture while it matches.'));
+      more.appendChild(inv);
+      function show() { more.style.display = mode.value === 'entity' ? '' : 'none'; }
+      mode.onchange = show; show();
+      d.appendChild(field('Use the night picture when', mode));
+      d.appendChild(more);
+      function value() {
+        if (!mode.value) return undefined;
+        var o = { mode: mode.value };
+        if (mode.value === 'entity') { o.entity = ent.value.trim() || undefined; o.state = st.value.trim() || undefined; if (inv.input.checked) o.invert = true; }
+        return o;
+      }
+      if (perFloor) d.value = value;
+      else d.appendChild(row(btn('Save day and night', 'small', function () {
+        S.save('changed when the map turns to night', function (c) { c.settings = c.settings || {}; c.settings.mapNight = value(); });
+      })));
+      return d;
+    }
+
+    // the pictures a floor uses in each theme: pick from the ones that ship with the app, or upload your own
+    function picturesSection(f) {
+      var d = el('details', 'ad-details');
+      d.appendChild(el('summary', null, '🖼 Pictures for each theme (day and night)'));
+      d.appendChild(el('p', 'ad-hint', 'Choose which picture this floor shows in each theme, by day and by night. “Standard” is the one the floor comes with. Rooms, lights and sensors stay where they are, so pick a picture of the same floor.'));
+      var art = JSON.parse(JSON.stringify(f.art || {}));
+      var pics = (PH.MAP_PICTURES || []).slice();
+      (PH.App.THEMES || [['marauder', 'Marauder'], ['bluey', 'Bluey']]).forEach(function (t) {
+        var cur = art[t[0]] = art[t[0]] || {};
+        var line = el('div', 'ad-row');
+        line.appendChild(el('b', 'ad-label', t[1].split(' (')[0]));
+        [['day', '☀️ Day'], ['night', '🌙 Night']].forEach(function (k) {
+          var opts = [['', 'Standard']].concat(pics);
+          if (cur[k[0]] && !pics.some(function (p) { return p[0] === cur[k[0]]; })) opts.push([cur[k[0]], 'My picture: ' + decodeURIComponent(cur[k[0]].split('/').pop())]);
+          var s2 = select(opts, cur[k[0]] || '');
+          s2.onchange = function () { cur[k[0]] = s2.value || undefined; };
+          var up = el('input'); up.type = 'file'; up.accept = 'image/*'; up.title = 'Upload a picture';
+          up.onchange = function () {
+            if (!up.files[0]) return;
+            PH.toast('Uploading…');
+            A.upload(ctx, up.files[0]).then(function (r) {
+              cur[k[0]] = r.url;
+              var o = el('option', null, 'My picture: ' + up.files[0].name); o.value = r.url; s2.appendChild(o); s2.value = r.url;
+              PH.toast('Picture ready');
+            }, function (e) { PH.toast('Upload failed: ' + e.message); });
+          };
+          line.appendChild(field(k[1], row(s2, up)));
+        });
+        d.appendChild(line);
+      });
+      var nr = nightSection(f.nightWhen || {}, true);
+      main.appendChild(d);
+      main.appendChild(nr);
+      collectors.push(function () {
+        Object.keys(art).forEach(function (t) { if (!art[t].day && !art[t].night) delete art[t]; else { if (!art[t].day) delete art[t].day; if (!art[t].night) delete art[t].night; } });
+        if (Object.keys(art).length) f.art = art; else delete f.art;
+        var w = nr.value(); if (w) f.nightWhen = w; else delete f.nightWhen;
+      });
+    }
 
     function saveAll(what) { return S.save(what, function (c) { c.floors = floors; c.floorsV = 2; }); }
 
@@ -1896,6 +1970,7 @@
         btn('↑ Move up', 'ghost small', function () { if (fi) { floors.splice(fi - 1, 0, floors.splice(fi, 1)[0]); saveAll('moved floor ' + f.name); } })));
       if (f.builtin) builtinRooms(f);
       else customFloor(f);
+      picturesSection(f);
       extrasSection(f);
       main.appendChild(row(
         btn('Save floor', '', function () { f.name = name.value.trim() || f.name; collect(); saveAll('changed floor ' + f.name); }),
@@ -2415,7 +2490,7 @@
 
     // Home Assistant: the address and one long-lived token, kept on the server for every screen
     main.appendChild(el('h2', null, '🏰 Home Assistant'));
-    main.appendChild(el('p', 'ad-hint', 'For the Marauder’s Map, the spells and home/away on the family board. Everything else works without it.'));
+    main.appendChild(el('p', 'ad-hint', 'For the House Map, the spells and home/away on the family board. Everything else works without it.'));
     var hb = el('div', 'ad-box');
     main.appendChild(hb);
     function hassBox() {
