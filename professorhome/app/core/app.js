@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.44.0';
+  var VERSION = PH.VERSION = '3.45.0';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -224,7 +224,7 @@
           if (params.has('setup')) return App.setup();
           if (params.has('send')) return App.sendPage();
           store.on(function (kind) {
-            if (kind === 'config') { App.migrate(store.config); App.startHass(); App.loadModules().then(App.render); }
+            if (kind === 'config') { App.migrate(store.config); App.startHass(); PH.Mods.refresh(server).then(App.loadModules).then(App.render); }
             else {
               // locked on another screen: this one lets go too
               var kid = kind === 'activity' && App.profile();
@@ -233,7 +233,7 @@
             if (kind !== 'config') App.dataListeners.forEach(function (fn) { try { fn(kind); } catch (e) { console.error(e); } });
           });
           App.startHass();
-          return App.loadModules().then(function () {
+          return PH.Mods.refresh(server).then(App.loadModules).then(function () {
             App.render();
             setInterval(App.screenTick, 20000);
             // turning the screen: lay the pages out again (columns side by side, or one under the other)
@@ -332,9 +332,9 @@
       var pages = (App.store && App.store.config && App.store.config.pages) || PH.defaultPages();
       var need = { 'marauders-map': 1 };
       pages.forEach(function (p) { (p.modules || []).forEach(function (m) { need[m.type] = m.src || 1; }); });
-      return Promise.all(Object.keys(need).filter(function (t) { return !modules[t]; }).map(function (t) {
-        var src = need[t] === 1 ? 'modules/' + t + '.js?v=' + VERSION : need[t];
-        return loadScript(src).catch(function (e) { console.error(e); PH.toast(e.message); });
+      // modules turned off in 🔑 → 📦 Modules are not loaded at all (a module package runs its own code)
+      return Promise.all(Object.keys(need).filter(function (t) { return !modules[t] && PH.Mods.enabled(t); }).map(function (t) {
+        return PH.Mods.load(t, need[t]).catch(function (e) { console.error(e); PH.toast(e.message); });
       }));
     },
 
@@ -408,7 +408,8 @@
           box.mmCfg = mcfg;
           if (mcfg.grow || (def && def.card === false)) box.classList.add('grow');
           slot.appendChild(box);
-          if (!def) { box.appendChild(U.el('p', 'ph-muted', 'Unknown module: ' + mcfg.type)); return; }
+          if (!PH.Mods.enabled(mcfg.type)) { box.appendChild(U.el('p', 'ph-muted', '📦 ' + mcfg.type + ' is turned off (🔑 → 📦 Modules).')); return; }
+          if (!def) { box.appendChild(U.el('p', 'ph-muted', 'Unknown module: ' + mcfg.type + (PH.Mods.typeOf[mcfg.type] ? '' : ' (is its module installed? 🔑 → 📦 Modules)'))); return; }
           var mctx = Object.create(ctx);
           mctx.cfg = mcfg;
           try {

@@ -116,6 +116,18 @@
       return this.api('POST', '/api/update/' + what, a || {});     // setup { url, token }, app
     },
     ping: function () { return this.api('GET', '/api/ping'); },
+    // 🔑 → 🧩 Modules: list, marketplace, install (link or .zip), remove
+    modules: function (what, a) {
+      if (what === 'market') return this.api('GET', '/api/modules/market' + (a ? '?url=' + encodeURIComponent(a) : ''));
+      if (what === 'install') return this.api('POST', '/api/modules/install', { url: a });
+      if (what === 'upload') return this.api('POST', '/api/modules/upload', undefined, { blob: a, type: 'application/zip' });
+      if (what === 'remove') return this.api('DELETE', '/api/modules/' + encodeURIComponent(a));
+      return this.api('GET', '/api/modules');
+    },
+    // a file kept as it is (animated GIF/WebP/SVG characters keep their animation and see-through parts)
+    uploadFile: function (file, name) {
+      return this.api('POST', '/api/uploads?name=' + encodeURIComponent(name || file.name || 'file'), undefined, { blob: file, type: file.type || 'image/png' });
+    },
 
     // ── weather for the house, and voice notes ──
     weather: function () { return this.api('GET', '/api/weather'); },

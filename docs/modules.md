@@ -4,11 +4,18 @@ A page is made of cards. Add, move and set them up with **✎ Design** in the si
 or in 🔑 → 🗂 Pages. Every card has ⚙ settings; most have a **Title**.
 Cards marked **HA** need Home Assistant. Everything else works without it.
 
+**Turning cards on and off, and adding new ones:** 🔑 → 📦 Modules. Turn off what your home doesn't use (it is then not
+loaded on any screen, and not in the card picker). Add new modules from the marketplace, from a link, from a .zip, or by copying
+a module's folder into `modules/` in the app's data folder (on a Synology: the folder you gave the container as `/data`), then
+**Look again** and turn it on. Modules you add are off until you turn them on, because they run on every screen; only add ones
+from people you trust. Writing your own: [Developers → Writing a module](developers.md).
+
 ## Home and map
 
 | Card | What it does | Settings |
 |---|---|---|
 | **Marauder's Map** · HA | The living house map. See [The Marauder's Map](map.md) | Floor, all floors at once, follow motion, thresholds, stretch, ink-in, spells, people, energy, ✎ |
+| **Floor map (your own)** | Any home on any picture: floors with day and night pictures, lights that glow, sensors, animals that walk the paths you draw, plants that grow, sun, moon and weather. A module package. See [Floor map builder](floor-map-builder.md) | Which floor (or all with tabs), keep shape or stretch, ✎ |
 | **Clock** | Time, date, next sunrise or sunset | Show seconds |
 | **Voice assistant** · HA | A big 🎙 talk button, what the assistant is doing and its last answer, example questions. See [Voice assistant](assistant.md) | Hide the example questions |
 | **Who's home** · HA | Everyone's face, home or where they are, and minutes until home (travel-time sensor in 👪 People) | One small row |

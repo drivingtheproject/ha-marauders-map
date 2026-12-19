@@ -6,40 +6,8 @@
   var U = PH.util, D = PH.data, A = PH.Admin, App = PH.App;
   var ui = A.ui;
 
-  // what each built-in module is, for the "add a module" picker
-  var INFO = {
-    'marauders-map': ['🗺', 'The house plan with footprints (needs Home Assistant)'],
-    clock: ['🕰', 'Time, date and weather'],
-    calendar: ['📅', 'Family calendar: week, month, day or list'],
-    family: ['👪', 'Everyone’s faces, stars and where they are'],
-    tasks: ['🧹', 'Today’s jobs to tick off'],
-    rewards: ['🎁', 'Spend stars on treats'],
-    todo: ['🛒', 'A to-do or shopping list'],
-    photos: ['🖼', 'Photo album slideshow'],
-    drawing: ['🎨', 'A drawing pad for the kids'],
-    reminders: ['⏰', 'Reminders and kitchen timers that ring when time is up'],
-    reading: ['📚', 'Reading and homework minutes, with streaks'],
-    allowance: ['💰', 'Pocket money: swap points for money'],
-    games: ['🎮', 'Game zone: noughts & crosses, four in a row, memory, sudoku'],
-    meals: ['🍽', 'This week’s dinners; ingredients go to the shopping list'],
-    routine: ['🌅', 'Morning and bedtime routine as big picture cards'],
-    bins: ['🗑', 'Bin day: what goes out next, lit up the night before'],
-    presence: ['🏠', 'Who’s home, and how long until the others are'],
-    riddle: ['🧩', 'A riddle a day (and more for the ones who solve it)'],
-    leaving: ['👋', 'Leaving home: what’s still open or on, and All off'],
-    energy: ['⚡', 'Power now, solar, today’s use, solar made and cost'],
-    messages: ['📌', 'Notes and voice messages for the family'],
-    countdown: ['⏳', 'Birthdays and days until holidays'],
-    outfit: ['🌤', 'Today’s weather and what to wear'],
-    photoday: ['📅', 'Photo of the day, with “on this day” memories'],
-    goals: ['🫙', 'Savings goals: a jar that fills up from pocket money or points'],
-    rota: ['🔄', 'Chore rota: jobs that take turns, scoreboard and star of the week'],
-    schoolbag: ['🎒', 'School bag: what to pack for each school day'],
-    guest: ['🛎', 'Guest card: Wi-Fi QR code, house rules, door code'],
-    recap: ['📊', 'Our week: chores, points, reading and photos, per kid'],
-    briefing: ['☀️', 'Morning briefing: weather, calendar, kids’ tasks, bins, read out loud'],
-    streaks: ['🔥', 'Chore streaks: days in a row and the next bonus']
-  };
+  // what each module is (icon, what it does): core/modules.js
+  var INFO = PH.MODULE_INFO;
   var ICONS = ['🏠', '⭐', '📅', '📜', '🗺', '🎨', '🍳', '🧹', '🎁', '🖼', '🎮', '📚', '🌙', '☀️', '🦄', '🦖', '⚽', '🎵', '🌱', '✨'];
 
   var S = PH.Designer = { me: null, dirty: false };
@@ -130,8 +98,7 @@
     var s = sheet('What goes here?');
     var grid = U.el('div', 'ds-picker');
     var types = {};
-    PH.KNOWN_MODULES.forEach(function (k) { types[k[0]] = k[1]; });
-    Object.keys(PH.modules).forEach(function (k) { types[k] = PH.modules[k].label || types[k] || k; });
+    PH.Mods.catalog().forEach(function (k) { types[k.type] = (PH.modules[k.type] && PH.modules[k.type].label) || k.label; });
     Object.keys(types).forEach(function (t) {
       var info = INFO[t] || ['▦', ''];
       var b = U.el('button', 'ds-pick');
@@ -141,11 +108,11 @@
       if (info[1]) b.appendChild(U.el('small', null, info[1]));
       b.onclick = function () {
         s.close();
-        (PH.modules[t] ? Promise.resolve() : PH.loadScript('modules/' + t + '.js?v=' + PH.VERSION)).then(function () {
+        PH.Mods.load(t).then(function () {
           p.modules = p.modules || [];
           var m = { type: t, area: area };
           if (t === 'todo') m.list = 'todo';
-          if (['calendar', 'todo', 'photos', 'drawing', 'tasks', 'rewards', 'reminders', 'marauders-map', 'reading', 'allowance', 'games', 'meals', 'routine', 'messages', 'photoday', 'goals', 'rota', 'schoolbag', 'recap', 'briefing', 'streaks'].indexOf(t) >= 0) m.grow = true;
+          if (['calendar', 'todo', 'photos', 'drawing', 'tasks', 'rewards', 'reminders', 'marauders-map', 'reading', 'allowance', 'games', 'meals', 'routine', 'messages', 'photoday', 'goals', 'rota', 'schoolbag', 'recap', 'briefing', 'streaks'].indexOf(t) >= 0 || PH.Mods.grows(t)) m.grow = true;
           p.modules.push(m);
           changed();
         });

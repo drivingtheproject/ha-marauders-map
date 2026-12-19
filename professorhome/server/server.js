@@ -42,6 +42,7 @@ const GOOGLE_SCOPES = 'https://www.googleapis.com/auth/calendar.calendarlist.rea
 
 fs.mkdirSync(PHOTOS, { recursive: true });
 fs.mkdirSync(UPLOADS, { recursive: true });
+const mods = require('./modules')(APP_DIR, DATA_DIR);   // 🔑 → 🧩 Modules: the family's own module packages
 
 // ── small JSON files, written atomically ────────────────────────────────────
 function readJSON(file, fallback) {
@@ -557,11 +558,22 @@ async function route(req, res) {
       return send(res, 200, data);
     } catch (e) { return fail(res, 502, 'Could not get the weather right now'); }
   }
+  // ── modules (🔑 → 🧩 Modules) ──
+  if (p === '/api/modules' && m === 'GET') return send(res, 200, { modules: mods.list(), folder: mods.OWN, market: mods.DEFAULT_MARKET });
+  if (p === '/api/modules/market' && m === 'GET') return send(res, 200, await mods.market(u.searchParams.get('url') || ''));
+  if (p === '/api/modules/install' && m === 'POST') {
+    const b = await readJSONBody(req);
+    return send(res, 200, { module: await mods.installUrl(String(b.url || '').trim()) });
+  }
+  if (p === '/api/modules/upload' && m === 'POST') return send(res, 200, { module: mods.installZip(await readBody(req, 30 * 1024 * 1024)) });
+  const modm = p.match(/^\/api\/modules\/([^/]+)$/);
+  if (modm && m === 'DELETE') { mods.remove(modm[1]); return send(res, 200, { ok: true }); }
   if (p.startsWith('/api/')) return fail(res, 404, 'not found');
 
   if (m !== 'GET' && m !== 'HEAD') return fail(res, 405, 'no');
   if (p.startsWith('/photos/')) return serveFile(req, res, PHOTOS, p.slice(8), 'public, max-age=86400');
   if (p.startsWith('/uploads/')) return serveFile(req, res, UPLOADS, p.slice(9), 'public, max-age=86400');
+  if (p.startsWith('/ext/')) return serveFile(req, res, mods.OWN, p.slice(5));      // the family's own modules
   // /admin is the app opening straight into the Grown-ups' Room
   if (p === '/admin/') { res.writeHead(302, { Location: '/admin' + (u.search || '') }); return res.end(); }
   if (p === '/guide') { res.writeHead(302, { Location: 'guide/' }); return res.end(); }

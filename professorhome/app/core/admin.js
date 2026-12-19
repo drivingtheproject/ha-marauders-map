@@ -350,7 +350,9 @@
       ['rewards', '🎁 Rewards'], ['rota', '🔄 Chore rota'], ['bag', '🎒 School bag'], ['lists', '🛒 Lists'], ['bins', '🗑 Bins'], ['features', '✨ Wall features'], ['alerts', '🚨 Alerts'], ['sound', '🔊 Sound'], ['night', '🌙 Night & bedtime'], ['phones', '📱 Phone pings'], ['photos', '🖼 Photos'], ['log', '📜 Log']
     ];
     tabs = tabs.concat([['me', '🔐 PIN & theme']]);
-    if (isAdmin) tabs = [['home', '🏡 Home'], ['connections', '🔌 Connections']].concat(tabs).concat([['menu', '🧭 Sidebar menu'], ['pages', '🗂 Pages'], ['calendars', '📅 Calendars'], ['floors', '🏠 Floors'], ['spells', '🪄 Spells'], ['assistant', '🎙 Assistant'], ['guests', '🛎 Guests'], ['backup', '💾 Backup'], ['updates', '🔄 Updates'], ['settings', '⚙️ Settings']]);
+    if (isAdmin) tabs = [['home', '🏡 Home'], ['connections', '🔌 Connections']].concat(tabs).concat([['menu', '🧭 Sidebar menu'], ['pages', '🗂 Pages'], ['modules', '📦 Modules'], ['calendars', '📅 Calendars'], ['floors', '🏠 Floors'], ['spells', '🪄 Spells'], ['assistant', '🎙 Assistant'], ['guests', '🛎 Guests'], ['backup', '💾 Backup'], ['updates', '🔄 Updates'], ['settings', '⚙️ Settings']]);
+    // the Marauder's Map turned off (🔑 → 📦 Modules): its Floors and Spells pages go too
+    if (PH.Mods && !PH.Mods.enabled('marauders-map')) tabs = tabs.filter(function (t) { return t[0] !== 'floors' && t[0] !== 'spells'; });
     if (tab === 'hass') tab = 'connections';      // the old Home Assistant tab
     if (me.setup) tab = 'people';
     var root = el('div', 'ph-admin');
@@ -1692,13 +1694,12 @@
           line.appendChild(opts);
           card.appendChild(line);
         });
-        var types = Object.keys(PH.modules).map(function (k) { return [k, PH.modules[k].label || k]; });
-        types = types.concat(PH.KNOWN_MODULES.filter(function (k) { return !PH.modules[k[0]]; }));
+        var types = PH.Mods.catalog().map(function (k) { return [k.type, (PH.modules[k.type] && PH.modules[k.type].label) || k.label]; });
         var add = select([['', '+ Add a module…']].concat(types), '');
         add.onchange = function () {
           if (!add.value) return;
           var t = add.value;
-          (PH.modules[t] ? Promise.resolve() : PH.loadScript('modules/' + t + '.js?v=' + PH.VERSION)).then(function () {
+          PH.Mods.load(t).then(function () {
             p.modules = p.modules || [];
             p.modules.push({ type: t, area: L.names[L.names.length - 1] });
             draw();
@@ -1723,15 +1724,140 @@
       btn('Undo changes', 'ghost', S.redraw)
     ));
   };
-  // modules that ship with the app, so they can be added before they are loaded
-  PH.KNOWN_MODULES = [['marauders-map', 'Marauder’s Map'], ['clock', 'Clock'], ['calendar', 'Calendar'], ['family', 'Family board'],
-    ['tasks', 'Tasks for today'], ['rewards', 'Rewards shop'], ['todo', 'To-do / shopping list'], ['photos', 'Photo album'], ['drawing', 'Drawing pad'], ['reminders', 'Reminders & timers'],
-    ['reading', 'Reading & homework'], ['allowance', 'Pocket money'], ['games', 'Game zone'],
-    ['meals', 'Meal planner'], ['routine', 'Morning & bedtime routine'], ['bins', 'Bin day'], ['presence', 'Who’s home'], ['riddle', 'Riddle of the day'],
-    ['leaving', 'Leaving home check'], ['energy', 'Energy today'],
-    ['messages', 'Message board'], ['countdown', 'Birthdays & countdowns'], ['outfit', 'Weather & what to wear'], ['photoday', 'Photo of the day'],
-    ['goals', 'Savings goals'], ['rota', 'Chore rota'], ['schoolbag', 'School bag'], ['guest', 'Guest card'], ['recap', 'Our week'], ['assistant', 'Voice assistant'],
-    ['briefing', 'Morning briefing'], ['streaks', 'Chore streaks']];
+  // ── modules: turn modules on and off, add your own (marketplace, link, .zip, or a folder) ──
+  A.tabs.modules = function (main, S) {
+    var ctx = S.ctx, M = PH.Mods;
+    main.appendChild(el('h2', null, 'Modules'));
+    main.appendChild(el('p', 'ad-hint', 'Everything on the pages is a module. Turn off the ones your home doesn’t use, and add new ones: from the marketplace, from a link, from a .zip, or by copying a module folder into the modules folder on the server. A module turned off is not loaded on any screen.'));
+    var wrap = el('div', 'ad-modules');
+    main.appendChild(wrap);
+    function setOn(id, on) {
+      return S.save((on ? 'turned on' : 'turned off') + ' module ' + id, function (c) {
+        c.settings = c.settings || {};
+        c.settings.modules = Object.assign({}, c.settings.modules, (function () { var o = {}; o[id] = on; return o; })());
+      });
+    }
+    function card(icon, name, sub, desc, on, actions, id) {
+      var c = el('div', 'ad-modcard' + (on ? ' on' : ''));
+      c.appendChild(el('span', 'ad-modicon', icon || '📦'));
+      var t = el('div', 'ad-grow');
+      t.appendChild(el('b', null, name));
+      if (sub) t.appendChild(el('small', 'ad-modsub', sub));
+      if (desc) t.appendChild(el('p', 'ad-hint', desc));
+      c.appendChild(t);
+      var r = el('div', 'ad-modacts');
+      if (id) {
+        var sw = check(on, on ? 'On' : 'Off');
+        sw.classList.add('ad-switch');
+        sw.input.onchange = function () { setOn(id, sw.input.checked); };
+        r.appendChild(sw);
+      }
+      (actions || []).forEach(function (a) { r.appendChild(a); });
+      c.appendChild(r);
+      return c;
+    }
+    function draw() {
+      wrap.textContent = '';
+      wrap.appendChild(el('p', 'ad-hint', 'Looking for modules…'));
+      M.refresh(ctx.server).then(function () {
+        wrap.textContent = '';
+        var pk = M.packages, ids = Object.keys(pk);
+        // packages: the ones that ship with the app, then the family's own
+        wrap.appendChild(el('h3', null, '📦 Module packages'));
+        if (!ids.length) wrap.appendChild(el('p', 'ad-hint', 'None yet.'));
+        ids.forEach(function (id) {
+          var p = pk[id];
+          var sub = 'v' + p.version + (p.author ? ' · ' + p.author : '') + ' · ' + (p.where === 'builtin' ? 'ships with the app' : 'added by you' + (p.replaces ? ' (replaces the built-in v' + p.replaces + ')' : '')) +
+            ' · ' + (p.types || []).map(function (t) { return t.label; }).join(', ');
+          var acts = [];
+          if (p.homepage) { var a = el('a', 'ph-btn ghost small', 'Website'); a.href = p.homepage; a.target = '_blank'; a.rel = 'noopener'; acts.push(a); }
+          if (p.where === 'own') acts.push(btn('Remove', 'ghost small danger', function () {
+            PH.ask('Remove ' + p.name + '?', 'Its files are deleted from the server. Pages that use it show “Unknown module” until you take it off them.', [{ label: 'Remove', value: true, cls: 'danger' }]).then(function (ok) {
+              if (ok) ctx.server.modules('remove', id).then(function () { PH.toast('Removed'); draw(); }, function (e) { PH.toast(e.message); });
+            });
+          }));
+          wrap.appendChild(card(p.icon, p.name, sub, p.description, M.enabled(id), acts, id));
+        });
+        // built-in single-file modules
+        wrap.appendChild(el('h3', null, '🔧 Built-in modules'));
+        var grid = el('div', 'ad-modgrid');
+        PH.Mods.catalog(true).filter(function (c) { return !c.pkg; }).forEach(function (c) {
+          grid.appendChild(card(c.icon, c.label, null, c.desc, M.enabled(c.type), null, c.type));
+        });
+        wrap.appendChild(grid);
+        add();
+      });
+    }
+    // ── adding modules ──
+    function add() {
+      var box = el('div', 'ad-modadd');
+      box.appendChild(el('h3', null, '🛍 Marketplace'));
+      var mUrl = text((ctx.store.config.settings || {}).moduleMarket || '', M.market || 'marketplace link');
+      var list = el('div', 'ad-modgrid');
+      function browse() {
+        list.textContent = '';
+        list.appendChild(el('p', 'ad-hint', 'Opening the marketplace…'));
+        ctx.server.modules('market', mUrl.value.trim()).then(function (r) {
+          list.textContent = '';
+          if (!r.modules.length) list.appendChild(el('p', 'ad-hint', 'The marketplace is empty.'));
+          r.modules.forEach(function (x) {
+            var have = M.packages[x.id];
+            var label = !have ? 'Install' : have.where === 'own' && have.version !== x.version ? 'Update to v' + x.version : have.where === 'builtin' && have.version !== x.version ? 'Get v' + x.version : 'Installed ✓';
+            var b = btn(label, 'small' + (have && label === 'Installed ✓' ? ' ghost' : ''), function () { install(x.url, b); });
+            if (label === 'Installed ✓') b.disabled = true;
+            list.appendChild(card(x.icon, x.name, 'v' + x.version + (x.author ? ' · ' + x.author : ''), x.description, false, [b]));
+          });
+        }, function (e) { list.textContent = ''; list.appendChild(el('p', 'ad-banner', 'Could not open the marketplace: ' + e.message)); });
+      }
+      box.appendChild(row(mUrl, btn('Browse', 'small', browse),
+        btn('Use this marketplace', 'ghost small', function () { S.save('changed the module marketplace', function (c) { c.settings = c.settings || {}; c.settings.moduleMarket = mUrl.value.trim() || undefined; }); })));
+      box.appendChild(el('small', 'ad-hint', 'Empty = the ProfessorHome marketplace. A marketplace is a JSON list anyone can host (docs: Modules → Writing a module package).'));
+      box.appendChild(list);
+
+      box.appendChild(el('h3', null, '🔗 From a link'));
+      var link = text('', 'https://…/module.json or https://…/my-module.zip');
+      var lb = btn('Install', 'small', function () { install(link.value.trim(), lb); });
+      box.appendChild(row(link, lb));
+
+      box.appendChild(el('h3', null, '🗜 From a .zip'));
+      var up = el('input'); up.type = 'file'; up.accept = '.zip,application/zip';
+      up.onchange = function () {
+        if (!up.files[0]) return;
+        warn().then(function (ok) {
+          if (!ok) return;
+          ctx.server.modules('upload', up.files[0]).then(done, function (e) { PH.toast(e.message); });
+        });
+      };
+      box.appendChild(up);
+
+      box.appendChild(el('h3', null, '📁 From a folder'));
+      var f = el('p', 'ad-hint');
+      f.appendChild(document.createTextNode('Copy the module’s folder (the one with module.json in it) into '));
+      f.appendChild(el('code', null, M.folder || 'data/modules'));
+      f.appendChild(document.createTextNode(' on the server (on a Synology: the data folder you gave the container, then modules/). Then tap Look again and turn it on.'));
+      box.appendChild(f);
+      box.appendChild(btn('Look again', 'ghost small', draw));
+      wrap.appendChild(box);
+    }
+    function warn() {
+      return PH.ask('Add a module?', 'A module runs its own code on every screen and can see the family’s data. Only add modules from people you trust.', [{ label: 'I trust it, add it', value: true }]);
+    }
+    function install(url, b) {
+      if (!url) return PH.toast('Paste a link first');
+      warn().then(function (ok) {
+        if (!ok) return;
+        if (b) { b.disabled = true; b.textContent = 'Installing…'; }
+        ctx.server.modules('install', url).then(done, function (e) { PH.toast(e.message); if (b) { b.disabled = false; b.textContent = 'Try again'; } });
+      });
+    }
+    function done(r) {
+      var m = r.module;
+      PH.toast('Installed ' + (m ? m.name : 'the module'));
+      // a newer copy of a module this screen already loaded: the screens load it fresh
+      if (m) setOn(m.id, true); else draw();
+    }
+    draw();
+  };
 
   // ── floors ───────────────────────────────────────────────────────────────
   A.tabs.floors = function (main, S) {

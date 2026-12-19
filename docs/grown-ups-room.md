@@ -25,6 +25,7 @@ Every parent sees every tab. **Switch person** and **Done** are at the top right
 | 🔐 **PIN & theme** | Change your own PIN; Marauder or Bluey |
 | 🧭 **Sidebar menu** | Which pages each person sees in the side menu |
 | 🗂 **Pages** | Pages as a form: name, icon, layout, who can see it, cards and their settings |
+| 📦 **Modules** | Turn cards on and off for the whole home; add modules from the marketplace, a link, a .zip or the modules folder; remove the ones you added. See [Cards](modules.md) |
 | 📅 **Calendars** | Name and colour each calendar, choose where new events go |
 | 🏠 **Floors** | The map's entities per floor and room, icons, doors, shutters, appliances, the robot vacuum and its calibration, the dock, new floors |
 | 🪄 **Spells** | Map spell buttons: name, Bluey name, icon, and the scene, script or automation it runs |

@@ -1,0 +1,11 @@
+{
+  "id": "hello-card",
+  "name": "Hello card (example)",
+  "version": "1.0.0",
+  "author": "ProfessorHome",
+  "icon": "👋",
+  "description": "The smallest module there is: a card that says hello to whoever is using the screen. Copy this folder to start your own module.",
+  "types": [{ "type": "hello-card", "label": "Hello card", "icon": "👋", "description": "Says hello to whoever is using the screen", "grow": false }],
+  "scripts": ["hello-card.js"],
+  "styles": ["hello-card.css"]
+}
