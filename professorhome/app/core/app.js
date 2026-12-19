@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var PH = window.PH = window.PH || {};
-  var VERSION = PH.VERSION = '3.43.2';
+  var VERSION = PH.VERSION = '3.44.0';
   var modules = PH.modules = {};
 
   PH.register = function (type, def) { modules[type] = def; };
@@ -524,6 +524,8 @@
         var lab = who.querySelector('.ph-dlabel');
         lab.appendChild(U.el('b', null, me ? (me.nick || me.name) : 'Who?'));
         lab.appendChild(U.el('small', null, me ? (App.ROLE_NAMES[me.role] || me.role) : 'Tap'));
+        // a kid sees how much screen time is left, right under their name
+        if (me && me.role === 'kid') { lab.appendChild(U.el('span', 'ph-timeleft')); setTimeout(App.showTimeLeft, 0); }
         who.title = me ? me.name + ' (tap to switch)' : 'Who’s here?';
         who.onclick = App.switchProfile;
         nav.appendChild(who);
@@ -705,6 +707,30 @@
       if (u) { localStorage.setItem('ph.screen', JSON.stringify(u)); return u; }
       try { return JSON.parse(localStorage.getItem('ph.screen') || '{}') || {}; } catch (e) { return {}; }
     },
+    // milliseconds of screen time a kid has left now: the shorter of this sitting and today's total (null = no limit)
+    timeLeft: function (me) {
+      var L = App.kidLimit(me), now = Date.now(), left = Infinity;
+      var r = App._usage()[me.id] || { ms: 0, last: now, pend: 0 };
+      var ms = now - r.last > Math.max(L.hours, 0.5) * 3600000 ? 0 : r.ms;
+      if (L.min) left = Math.min(left, L.min * 60000 - ms);
+      if (L.day) left = Math.min(left, (L.day + L.bonus - App.usedToday(me.id)) * 60000 - (r.pend || 0));
+      return left === Infinity ? null : Math.max(0, left);
+    },
+    showTimeLeft: function () {
+      var el = document.querySelector('.ph-timeleft'), me = App.profile();
+      if (!el) return;
+      var left = me && me.role === 'kid' ? App.timeLeft(me) : null;
+      el.hidden = left == null;
+      var role = el.parentNode.querySelector('small');
+      if (role) role.hidden = left != null;            // the time left takes the place of "Kid"
+      if (left == null) return;
+      var min = Math.ceil(left / 60000);
+      el.textContent = '⏳ ' + (min >= 60 ? Math.floor(min / 60) + 'h ' + (min % 60 ? (min % 60) + 'm' : '') : min + ' min') + ' left';
+      el.classList.toggle('low', min <= 3);
+      el.parentNode.parentNode.title = me.name + ': ' + min + ' minute' + (min === 1 ? '' : 's') + ' of screen time left (tap to switch)';
+      if (min <= 2 && App._warned !== me.id) { App._warned = me.id; PH.toast((me.nick || me.name) + ', ' + (min <= 1 ? 'one minute' : 'two minutes') + ' of screen time left!'); }
+      if (min > 2 && App._warned === me.id) App._warned = null;
+    },
     screenTick: function () {
       var me = App.profile(), now = Date.now();
       if (!me || me.role !== 'kid' || App.draft) return;
@@ -728,6 +754,7 @@
         });
       }
       u[me.id] = r; App._usage(u);
+      App.showTimeLeft();
       if (L.day && App.usedToday(me.id) >= L.day + L.bonus) {
         var mid = new Date(); mid.setHours(24, 0, 0, 0);
         delete u[me.id]; App._usage(u);

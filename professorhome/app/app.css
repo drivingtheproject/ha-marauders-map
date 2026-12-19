@@ -560,6 +560,13 @@ html[data-theme="bluey"] .ph-admin { background: #f3f9ff; }
 .ph-profile .ph-dface.ph-dicon { font-size: 26px; }
 .ph-profile .ph-dlabel b { display: block; font-size: 19px; overflow: hidden; text-overflow: ellipsis; }
 .ph-profile .ph-dlabel small { display: block; font-size: 13px; opacity: .75; }
+.ph-profile .ph-dlabel small[hidden] { display: none; }
+/* a kid's screen time left, small under their name; turns red for the last few minutes */
+.ph-timeleft { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--gold); font-variant-numeric: tabular-nums; }
+.ph-timeleft[hidden] { display: none; }
+.ph-timeleft.low { color: #e0533d; animation: ph-timeleft-pulse 1.6s ease-in-out infinite; }
+@keyframes ph-timeleft-pulse { 50% { opacity: .55; } }
+.ph-drawer .ph-profile .ph-dlabel { -webkit-line-clamp: 3; }
 .ph-drawer .ph-navpage.limited .ph-dlabel::after { content: ' 🔒'; font-size: 13px; opacity: .6; }
 .ph-empty-page { grid-column: 1 / -1; align-self: center; justify-self: center; max-width: 520px; text-align: center; font-size: 22px; font-style: italic; color: var(--ink-soft); }
 
@@ -961,6 +968,8 @@ html[data-theme="bluey"] .mmap-editpanel { background: #fff; border-radius: 20px
   .ph-drawer .ph-dbtn .ph-dicon { width: 34px; height: 34px; line-height: 34px; font-size: 22px; }
   .ph-drawer .ph-dbtn .ph-dlabel { -webkit-line-clamp: 1; }
   .ph-drawer .ph-profile .ph-dlabel small { display: none; }
+  .ph-drawer .ph-profile .ph-dlabel { -webkit-line-clamp: 2; }
+  .ph-timeleft { font-size: 10.5px; margin-top: 0; }
   .ph-drawer .ph-dbtn .ph-dbadge { top: 2px; right: 6px; }
   :root { --gap: 10px; }
   .ph-card { padding: 12px 14px; }
