@@ -38,7 +38,6 @@ import org.json.JSONObject;
 public class SettingsActivity extends Activity {
     static final int RESULT_RELOAD = RESULT_FIRST_USER + 1;
     static final String FRAMEO = "net.frameo.frame";
-    static final String FULLY = "de.ozerov.fully";
 
     private LinearLayout box;
     private EditText url, pin, retry, zoom, port, boost, idle;
@@ -161,8 +160,6 @@ public class SettingsActivity extends Activity {
         });
         rootButton("Turn Frameo off", "pm disable-user --user 0 " + FRAMEO);
         rootButton("Turn Frameo back on", "pm enable " + FRAMEO);
-        rootButton("Turn Fully Kiosk off", "pm disable-user --user 0 " + FULLY);
-        rootButton("Turn Fully Kiosk back on", "pm enable " + FULLY);
         button("Clear the page's saved data and cache", new View.OnClickListener() {
             @Override public void onClick(View v) { confirm("Clear the page's saved data? Screen sign-ins on this frame are lost.", new Runnable() {
                 @Override public void run() {
@@ -180,9 +177,6 @@ public class SettingsActivity extends Activity {
         });
         button("Open Frameo", new View.OnClickListener() {
             @Override public void onClick(View v) { launch(FRAMEO); }
-        });
-        button("Open Fully Kiosk", new View.OnClickListener() {
-            @Override public void onClick(View v) { launch(FULLY); }
         });
         button("Restart the kiosk", new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -221,7 +215,6 @@ public class SettingsActivity extends Activity {
                                 "Screen off       " + yes(admin || root) + (admin ? " (device admin)" : root ? " (root)" : "") + "\n" +
                                 "Brightness       " + yes(Settings.System.canWrite(SettingsActivity.this) || root) + "\n" +
                                 "Frameo           " + appState(FRAMEO) + "\n" +
-                                "Fully Kiosk      " + appState(FULLY) + "\n" +
                                 "Motion sensor    " + (Pir.path.isEmpty() ? "none found" : Pir.changed ? "working" : "found, no motion seen yet") + "\n" +
                                 "Kiosk update     " + Updater.last + "\n" +
                                 "Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + "), " + Build.MANUFACTURER + " " + Build.MODEL);
