@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 110"><style>
+.w{transform-origin:84px 46px;animation:f .7s ease-in-out infinite alternate}
+@keyframes f{from{transform:rotate(-30deg)}to{transform:rotate(38deg)}}
+.a{animation:g .7s ease-in-out infinite alternate}.b{animation:g .7s ease-in-out infinite alternate-reverse}
+@keyframes g{from{transform:rotate(28deg)}to{transform:rotate(-18deg)}}
+.t{transform-origin:34px 52px;animation:s 1.4s ease-in-out infinite alternate}
+@keyframes s{from{transform:rotate(-8deg)}to{transform:rotate(14deg)}}
+</style>
+<g class="t"><path d="M36 50 Q14 46 8 70 Q18 60 22 72 Q24 58 38 58Z" fill="#6b6359"/></g>
+<path class="b" style="transform-origin:46px 64px" d="M42 62 L40 92 L48 92 L50 64Z" fill="#8f877c"/>
+<path class="a" style="transform-origin:58px 64px" d="M54 62 L54 94 L62 94 L64 64Z" fill="#a8a196"/>
+<rect x="38" y="91" width="11" height="5" rx="1.5" fill="#3a332c"/><rect x="53" y="93" width="11" height="5" rx="1.5" fill="#3a332c"/>
+<ellipse cx="70" cy="58" rx="36" ry="17" fill="#b9b2a7"/>
+<path d="M96 46 Q112 54 108 72 Q96 74 90 66Z" fill="#eeeae3"/>
+<path class="a" style="transform-origin:96px 66px" d="M94 64 L96 92 L100 92 L102 66Z" fill="#e8b33c"/>
+<path class="b" style="transform-origin:86px 66px" d="M84 64 L84 90 L89 90 L92 66Z" fill="#d9a02c"/>
+<path d="M95 92 l-3 4 M98 92 l0 5 M101 92 l3 4 M84 90 l-3 4 M87 90 l0 5 M90 90 l3 4" stroke="#3a332c" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M96 52 Q100 30 114 24 Q130 20 136 32 Q134 42 120 44 Q112 52 108 62Z" fill="#f4f1ea"/>
+<path d="M104 30 L98 22 L108 26 L106 18 L114 24Z" fill="#dcd6cc"/>
+<path d="M134 30 Q148 32 150 40 Q142 38 134 40Z" fill="#f0b93a"/><path d="M134 37 Q142 40 146 40" stroke="#b07f17" stroke-width="1.4" fill="none"/>
+<circle cx="126" cy="30" r="3.2" fill="#e89b1a"/><circle cx="126" cy="30" r="1.6" fill="#1a1a1a"/>
+<g class="w">
+<path d="M84 46 Q70 4 30 2 Q44 12 40 16 Q54 18 52 26 Q64 28 62 36 Q74 38 76 48Z" fill="#8a8277"/>
+<path d="M80 44 Q66 12 36 6 M76 46 Q62 22 46 18 M72 48 Q62 32 56 28" stroke="#5f584f" stroke-width="1.6" fill="none"/>
+</g>
+</svg>

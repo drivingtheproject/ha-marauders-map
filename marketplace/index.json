@@ -1,0 +1,25 @@
+{
+  "name": "ProfessorHome modules",
+  "modules": [
+    {
+      "id": "floorplan",
+      "name": "Floor map builder",
+      "version": "1.0.0",
+      "author": "ProfessorHome",
+      "icon": "🗺",
+      "description": "Your own floor maps: day and night pictures, devices, animals that walk your paths, growing plants, sun, moon and weather.",
+      "url": "https://raw.githubusercontent.com/drivingtheproject/ha-marauders-map/main/professorhome/app/modules/floorplan/module.json",
+      "homepage": "https://github.com/drivingtheproject/ha-marauders-map/blob/main/docs/floor-map-builder.md"
+    },
+    {
+      "id": "hello-card",
+      "name": "Hello card (example)",
+      "version": "1.0.0",
+      "author": "ProfessorHome",
+      "icon": "👋",
+      "description": "The smallest module there is: a template to copy when you write your own.",
+      "url": "hello-card/module.json",
+      "homepage": "https://github.com/drivingtheproject/ha-marauders-map/tree/main/marketplace/hello-card"
+    }
+  ]
+}

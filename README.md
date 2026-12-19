@@ -33,7 +33,7 @@ The same guides are built into the app as web pages: open `http://<server>:8099/
 |---|---|
 | [Setup](docs/setup.md) | Install (Synology, Home Assistant add-on, plain Node), the frame and Fully Kiosk, first run, updating, backups |
 | [Connections](docs/connections.md) | Home Assistant, Google Calendar, Outlook, Immich, MQTT, phone pings |
-| [The Marauder's Map](docs/map.md) | Floors, lights, motion, doors, shutters, sunlight, appliances, the Roborock robot and its dock, spells, the map editor, night visitors, themes |
+| [The House Map](docs/map.md) | Floors, lights, motion, doors, shutters, sunlight, appliances, the Roborock robot and its dock, spells, the map editor, night visitors, themes |
 | [Family, kids and points](docs/family.md) | People, roles and PINs, profiles, tasks, points, rewards, approvals, pocket money, goals, chore rota, screen time, quiet times |
 | [Cards (modules)](docs/modules.md) | Every card you can put on a page, and its options |
 | [The screen](docs/screen.md) | Pages and the page designer, the sidebar menu per person, themes, night screen, sound and volume, alerts, phones and tablets |

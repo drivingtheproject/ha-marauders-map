@@ -1628,3 +1628,19 @@ html[data-theme="bluey"] .ph-ast-b { border-radius: 18px; }
 .ad-tabs > .ad-tab { flex-shrink: 0; }
 /* 🔑 → 🔄 Updates */
 .ad-upline { font-size: 18px; margin: 4px 0 10px; }
+
+/* 🔑 → 📦 Modules */
+.ad-modules h3 { margin: 18px 0 8px; }
+.ad-modgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; }
+.ad-modcard { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius); margin-bottom: 8px;
+  border: 1px solid rgba(var(--ink-rgb), .18); background: rgba(var(--hi-rgb), .45); opacity: .75; }
+.ad-modgrid .ad-modcard { margin: 0; }
+.ad-modcard.on { opacity: 1; border-color: rgba(var(--wax-rgb), .45); }
+.ad-modicon { font-size: 28px; line-height: 1; }
+.ad-modcard .ad-hint { margin: 2px 0 0; }
+.ad-modsub { display: block; opacity: .7; font-size: 12px; }
+.ad-modacts { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.ad-modadd { margin-top: 10px; padding-top: 4px; border-top: 1px solid rgba(var(--ink-rgb), .15); }
+.ad-modadd .ad-row input[type=text] { flex: 1; min-width: 200px; }
+.ad-card { margin: 16px 0; padding: 10px 14px; border: 1px solid rgba(var(--ink-rgb), .18); border-radius: var(--radius); background: rgba(var(--hi-rgb), .4); }
+.ad-card h3 { margin: 0 0 4px; }

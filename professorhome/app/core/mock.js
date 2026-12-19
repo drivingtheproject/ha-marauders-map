@@ -616,6 +616,31 @@
     },
     notifyServices: function () { return this._later(function () { return ['mobile_app_sams_phone', 'mobile_app_priyas_phone']; }); },
     notifyTest: function () { return this._later(function () { PH.toast('📱 To phones: ProfessorHome – Pings work!'); return { ok: true }; }); },
+    // the demo has the built-in modules and a pretend marketplace
+    modules: function (what, a) {
+      var self = this;
+      return this._later(function () {
+        var own = self.ownMods_ = self.ownMods_ || [];
+        var builtin = [{ id: 'floorplan', name: 'Floor map builder', version: '1.0.0', author: 'ProfessorHome', icon: '🗺', where: 'builtin', base: 'modules/floorplan/',
+          description: 'Draw your own home: day and night pictures, lights and sensors, animals that walk your paths, growing plants.',
+          types: [{ type: 'floorplan', label: 'Floor map (your own)', icon: '🗺', description: 'Your home on a picture, with animals, plants, sun and moon', grow: true }],
+          scripts: ['floorplan.js'], styles: ['floorplan.css'] }];
+        if (what === 'market') return { name: 'ProfessorHome modules (demo)', modules: [
+          { id: 'floorplan', name: 'Floor map builder', version: '1.0.0', author: 'ProfessorHome', icon: '🗺', description: 'Your own floor maps with animals, plants, sun and moon.', url: 'https://example.com/floorplan/module.json' },
+          { id: 'hello-card', name: 'Hello card (example)', version: '1.0.0', author: 'ProfessorHome', icon: '👋', description: 'The smallest module there is: a template to copy when you write your own.', url: 'https://example.com/hello-card/module.json' }] };
+        if (what === 'install' || what === 'upload') {
+          var m = { id: 'hello-card', name: 'Hello card (example)', version: '1.0.0', author: 'ProfessorHome', icon: '👋', where: 'own', base: 'modules/hello-card/',
+            description: 'The smallest module there is.', types: [{ type: 'hello-card', label: 'Hello card', icon: '👋', description: 'Says hello', grow: false }], scripts: ['hello-card.js'], styles: [] };
+          self.ownMods_ = own.filter(function (x) { return x.id !== m.id; }).concat([m]);
+          return { module: m };
+        }
+        if (what === 'remove') { self.ownMods_ = own.filter(function (x) { return x.id !== a; }); return { ok: true }; }
+        return { modules: builtin.concat(own), folder: '/data/modules', market: 'https://raw.githubusercontent.com/…/marketplace/index.json' };
+      });
+    },
+    uploadFile: function (file) {
+      return new Promise(function (res) { var r = new FileReader(); r.onload = function () { res({ url: r.result }); }; r.readAsDataURL(file); });
+    },
     uploadVoice: function (blob) {
       return new Promise(function (res) { var r = new FileReader(); r.onload = function () { res({ url: r.result }); }; r.readAsDataURL(blob); });
     },

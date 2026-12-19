@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 100"><style>
+.w{transform-origin:54px 50px;animation:f .22s ease-in-out infinite alternate}
+@keyframes f{from{transform:rotate(-55deg)}to{transform:rotate(30deg)}}
+</style>
+<path d="M30 54 L8 44 L12 54 L6 64Z" fill="#2c6fb3"/>
+<ellipse cx="54" cy="56" rx="26" ry="16" fill="#3d8bd9"/>
+<ellipse cx="58" cy="62" rx="16" ry="9" fill="#cfe7ff"/>
+<circle cx="80" cy="44" r="13" fill="#3d8bd9"/>
+<path d="M92 42 L104 46 L92 50Z" fill="#f2a52a"/>
+<circle cx="84" cy="41" r="2.8" fill="#14243a"/><circle cx="85" cy="40" r="1" fill="#fff"/>
+<g class="w"><path d="M54 50 Q40 14 22 20 Q34 34 40 52Z" fill="#2c6fb3"/></g>
+</svg>

@@ -1,4 +1,4 @@
-/* Marauder's Map: every floor of the house, with a switcher when there is more than one.
+/* House Map (was the Marauder's Map; type 'marauders-map' kept so saved pages still work): every floor of the house, with a switcher when there is more than one.
  * Floors and their rooms come from the admin pages (stored in HA):
  *   built-in "First Floor": the hand-drawn parchment art with its own SVG effects
  *   your own floors: any uploaded plan; rooms are rectangles you draw, effects are drawn in CSS
@@ -203,6 +203,13 @@
     }
     return list;
   };
+  // the floors a theme shows (🔑 → Floors → Floors for each theme): floor.themes = ['marauder', 'bluey']; none ticked = every theme
+  PH.themeFloors = function (config, theme) {
+    theme = theme || (document.documentElement.dataset.theme === 'bluey' ? 'bluey' : 'marauder');
+    var all = PH.mapFloors(config);
+    var mine = all.filter(function (f) { return !f.themes || !f.themes.length || f.themes.indexOf(theme) >= 0; });
+    return mine.length ? mine : all;
+  };
   // the robot vacuum's own coordinates (from its map) -> pixels of the floor art, from calibration points
   // [{rx, ry, x, y}]: 3 or more points fit any turn, flip or stretch; 2 points assume the axes line up
   PH.mapVacuumTransform = function (points) {
@@ -402,11 +409,38 @@
     if (kind === 'vacuum') return 'round';
     return choice;
   };
+  function themeNow() { return document.documentElement.dataset.theme === 'bluey' ? 'bluey' : 'marauder'; }
+  // the pictures a floor uses in this theme (🔑 → Floors → Pictures): floor.art = { marauder: { day, night }, bluey: { day, night } }
+  function picksOf(floor) { var p = floor && floor.art && floor.art[themeNow()]; return p && (p.day || p.night) ? p : null; }
+  // every picture that ships with the map, for the pickers; view = the part of it that is the house (cropped like the built-in floors)
+  var PICTURES = [];
+  var PIC_VIEW = {};
+  Object.keys(ART).forEach(function (k) {
+    var a = ART[k], b = a.bluey || {};
+    PICTURES.push([a.base, 'Parchment ' + a.name + ' (day)'], [a.night, 'Parchment ' + a.name + ' (night)']);
+    if (b.base) PICTURES.push([b.base, 'Cartoon ' + a.name + ' (day)'], [b.night, 'Cartoon ' + a.name + ' (night)']);
+    PIC_VIEW[a.base] = a.view || null; if (b.base) PIC_VIEW[b.base] = b.view || null;
+  });
+  PH.MAP_PICTURES = PICTURES;
+  var picked = {};
   function artOf(floor) {
     var a = floor && floor.builtin ? (ART[floor.builtin] || ART['first-floor']) : null;
-    if (a && a.bluey && document.documentElement.dataset.theme === 'bluey') return a._bluey || (a._bluey = Object.assign({}, a, a.bluey, { theme: 'bluey' }));
-    return a;
+    if (a && a.bluey && themeNow() === 'bluey') a = a._bluey || (a._bluey = Object.assign({}, a, a.bluey, { theme: 'bluey' }));
+    var p = a && picksOf(floor);
+    if (!p) return a;
+    var key = floor.builtin + '|' + themeNow() + '|' + (p.day || '') + '|' + (p.night || '');
+    if (picked[key]) return picked[key];
+    var o = Object.assign({}, a);
+    if (p.day && p.day !== a.base) {
+      o.base = o.paper = o.ink = p.day;
+      o.view = PIC_VIEW.hasOwnProperty(p.day) ? PIC_VIEW[p.day] : null;
+    }
+    if (p.night) o.night = p.night;
+    return (picked[key] = o);
   }
+  // a floor of your own: its picture, or the one picked for this theme
+  function dayPic(floor) { var p = picksOf(floor); return (p && p.day) || floor.image; }
+  function nightPic(floor) { var p = picksOf(floor); return (p && p.night) || floor.night; }
   var lastInk = 0;
 
   // a rectangle as a slightly shaky pen line (the wobble is baked in, so it costs nothing to draw)
@@ -446,7 +480,7 @@
 
   PH.register('marauders-map', {
     card: false,
-    label: 'Marauder’s Map',
+    label: 'House Map',
     options: [
       { key: 'floor', label: 'Floor', type: 'select', choices: function (ctx) {
         return [['', 'All floors (buttons to switch, starts on the Ground Floor)']].concat(PH.mapFloors(ctx.store.config).map(function (f) { return [f.id, 'Only ' + f.name]; }));
@@ -464,7 +498,7 @@
     create: function (el, cfg, ctx) {
       var base = cfg.assets || 'map/';
       var th = Object.assign({ hot: 25, cold: 18, humid: 65 }, (ctx.store.config.settings || {}).thresholds, cfg.thresholds);
-      var allFloors = PH.mapFloors(ctx.store.config);
+      var everyFloor = PH.mapFloors(ctx.store.config), allFloors = PH.themeFloors(ctx.store.config);
       // every floor at once: one map per floor, side by side or one above the other
       if (cfg.split && !cfg.floor && allFloors.length > 1) {
         el.classList.add('mmap-split', 'split-' + (cfg.split === 'stack' ? 'stack' : 'side'));
@@ -485,7 +519,7 @@
         return { update: each('update'), onShow: each('onShow'), destroy: each('destroy') };
       }
       // one chosen floor, or all of them with buttons
-      var floors = cfg.floor ? allFloors.filter(function (f) { return f.id === cfg.floor; }) : allFloors;
+      var floors = cfg.floor ? everyFloor.filter(function (f) { return f.id === cfg.floor; }) : allFloors;
       if (!floors.length) floors = allFloors;
       var movers = {}, extras = [], editing = false, draft = null, editBar = null, panelEl = null;
       var dockPrefix = '', seq = 0, cur = null, R = {}, map, sky, stars, owl, critter, watch = {}, doors = [], devices = [], furn = null;
@@ -714,7 +748,7 @@
       }
       function updateSun() {
         if (!sunlit) return;
-        var s = ctx.state('sun.sun'), up = !!s && s.state === 'above_horizon';
+        var s = ctx.state('sun.sun'), up = !!s && s.state === 'above_horizon' && !isNight();   // the night picture: no sunbeams
         var az = s ? parseFloat(s.attributes.azimuth) : NaN, el = s ? parseFloat(s.attributes.elevation) : NaN;
         if (isNaN(el)) el = 35;
         var rad = Math.PI / 180, gdx = Math.sin(az * rad), gdy = -Math.cos(az * rad);   // the way the light travels (south is up)
@@ -1420,9 +1454,9 @@
         }
         view = art && art.view || null;
         ratio = view ? (view[2] - view[0]) / (view[3] - view[1]) : art ? art.w / art.h : (floor.width && floor.height ? floor.width / floor.height : 4 / 3);
-        var baseImg = full(art ? art.base : floor.image, 'mmap-base');
+        var baseImg = full(art ? art.base : dayPic(floor), 'mmap-base');
         if (!art && !floor.width) baseImg.onload = function () { ratio = baseImg.naturalWidth / baseImg.naturalHeight; fit(); };
-        if (art || floor.night) full(art ? art.night : floor.night, 'mmap-night');
+        if (art || nightPic(floor)) full(art ? art.night : nightPic(floor), 'mmap-night');
         furn = art && art.furniture ? furnitureLayer(art) : null;
         sky = art && art.sky ? full(null, 'mmap-sky') : null;
         stars = STARS.map(function (p) { return img(null, p[0], p[1], 1.5); });
@@ -1513,6 +1547,8 @@
         owl = full(null, 'mmap-owl');
         critter = full(null, 'mmap-critter');
         watch = { 'sun.sun': ['_sky'] }; dockPrefix = '';
+        var nw = nightRule();
+        if (nw.entity) (watch[nw.entity] = watch[nw.entity] || []).push('_sky');
         extras.forEach(function (o) { if (o.x.entity) (watch[o.x.entity] = watch[o.x.entity] || []).push('_x:' + o.x.id); });
         doors.concat(devices).concat(sunlit ? sunlit.wins : []).forEach(function (d) { if (d.id) (watch[d.id] = watch[d.id] || []).push('_things'); });
         devices.forEach(function (d) {
@@ -1562,7 +1598,7 @@
           box.appendChild(etch);
         } else {
           box.appendChild(U.el('div', 'mmap-paper plain'));
-          var e2 = U.el('img', 'mmap-etch'); e2.src = A(floor.image); e2.alt = '';
+          var e2 = U.el('img', 'mmap-etch'); e2.src = A(dayPic(floor)); e2.alt = '';
           box.appendChild(e2);
         }
         // the pen: one shaky line per room, the house outline first, then room by room down the house
@@ -1742,7 +1778,22 @@
       drawSpells();
       ctx.onData(function (kind) { if (kind === 'config') drawSpells(); });
 
-      function isNight() { var s = ctx.state('sun.sun'); return !!s && s.state === 'below_horizon'; }
+      // which picture shows: the floor's own rule, else the home's (🔑 → Floors → Day and night), else the sun
+      function nightRule() {
+        var f = cur && cur.nightWhen;
+        if (f && f.mode) return f;
+        return (ctx.store.config.settings || {}).mapNight || {};
+      }
+      function isNight() {
+        var r = nightRule();
+        if (r.mode === 'day') return false;
+        if (r.mode === 'night') return true;
+        if (r.mode === 'entity' && r.entity) {
+          var e = ctx.state(r.entity);
+          if (e && !U.missing(e)) { var hit = r.state ? e.state === r.state : /^(on|true|home|open|night|below_horizon)$/.test(e.state); return r.invert ? !hit : hit; }
+        }
+        var s = ctx.state('sun.sun'); return !!s && s.state === 'below_horizon';
+      }
       function skyBucket() {
         var s = ctx.state('sun.sun');
         if (!s) return null;
@@ -1755,6 +1806,7 @@
         var n = isNight();
         map.classList.toggle('is-night', n);
         var b = skyBucket();
+        if (b && n !== (b.indexOf('night_') === 0)) b = null;      // night picture by day (or the other way): no sun or moon drawn
         if (sky) { var ca = artOf(cur); set(sky, b ? ca.sky + b + '.svg' : null); }
         stars.forEach(function (s, i) { set(s, n ? 'star' + (i % 3 + 1) + '.svg?' + i : null); });
         // Ground Floor nights: a bat crosses, and later a cat strolls along the terrace (same loop)

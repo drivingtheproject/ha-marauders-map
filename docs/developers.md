@@ -36,8 +36,51 @@ Change data with `ctx.store.edit(kind, fn, { who, what })`: `fn` edits the doc a
 
 ## Writing a module
 
-Drop a file in `professorhome/app/modules/` and it appears in the designer's card picker
-once it is listed in `PH.KNOWN_MODULES` (`core/admin.js`) and the designer's `INFO` (`core/designer.js`) (or load it by adding `{ type: 'my-thing' }` to a page).
+There are two ways to write one.
+
+**A module package** (best for anything you want to share): a folder with a `module.json`. It can have several
+scripts, its own CSS and pictures, and it can be installed by anyone from 🔑 → 📦 Modules (marketplace, link, .zip,
+or by copying the folder into the server's `data/modules/`). The smallest one is
+[`marketplace/hello-card`](../marketplace/hello-card); the floor map builder (`professorhome/app/modules/floorplan`) is a big one.
+
+```json
+{
+  "id": "hello-card",
+  "name": "Hello card (example)",
+  "version": "1.0.0",
+  "author": "You",
+  "icon": "👋",
+  "description": "What it does, shown in 🔑 → 📦 Modules",
+  "types": [{ "type": "hello-card", "label": "Hello card", "icon": "👋", "description": "Shown in the card picker", "grow": false }],
+  "scripts": ["hello-card.js"],
+  "styles": ["hello-card.css"],
+  "files": ["pictures/wave.svg"]
+}
+```
+
+- `id`: small letters, numbers, `-` or `_`; it is also the folder name. A package with the same id as one that ships with the app replaces it.
+- `types`: the card types its scripts register (`PH.register(type, …)`); they show in the designer's card picker with this label and icon.
+- `scripts` load in order; `styles` are added as `<link>`s. `files` lists everything else, so an install from a link can fetch it.
+- Its own files are at `PH.Mods.base('<type>')` (`modules/<id>/` for one that ships with the app, `ext/<id>/` for one you added).
+- A package someone added is **off** until a grown-up turns it on in 🔑 → 📦 Modules, because it runs code on every screen.
+  Built-in modules are on until someone turns them off. Both are kept in `settings.modules` (`{ id: true | false }`).
+
+**A marketplace** is a JSON file anyone can host (GitHub raw is fine). Links may be relative to the marketplace file:
+
+```json
+{ "name": "Our modules", "modules": [
+  { "id": "hello-card", "name": "Hello card", "version": "1.0.0", "author": "You", "icon": "👋",
+    "description": "…", "url": "hello-card/module.json", "homepage": "https://…" } ] }
+```
+
+`url` points at the package's `module.json` (its files are fetched next to it) or at a `.zip` with `module.json` inside
+(at the top or in one folder, like a GitHub download). The default marketplace is [`marketplace/index.json`](../marketplace/index.json)
+in this repository; set another one in 🔑 → 📦 Modules or with the `MODULE_MARKET_URL` environment variable.
+
+**A single file** in `professorhome/app/modules/` (how the built-in cards are made). Add it to the list in
+`core/modules.js` so it shows in the card picker (or load it by adding `{ type: 'my-thing' }` to a page).
+
+The code is the same either way:
 
 ```js
 PH.register('my-thing', {
@@ -57,12 +100,12 @@ PH.register('my-thing', {
 `onData(fn)`, `every(fn, ms)`, `toast`, `ask`. Only modules that show Home Assistant things use
 `ctx.hass` (null when HA isn't connected), `state(id)`, `states` and `call(domain, service, data, target)`.
 `PH.family` has people, avatars, rings and the PIN pad; `PH.lists` and `PH.cal` handle lists and calendars.
+`PH.Admin.ui` (load `core/admin.js` first) has the form pieces the Grown-ups' Room uses, and `PH.Admin.entityPicker`.
 
 A module's `create` may return `{ update(changedIds), destroy(), onShow() }`.
 
-When you add a module, also add it to `PH.KNOWN_MODULES` (`core/admin.js`), the designer's `INFO` and grow list
-(`core/designer.js`), and, if it should be on a built-in page, `PH.defaultPages` plus `App.NEW_PAGES` (`core/app.js`)
-so existing homes get the page once. Make it work in the `?mock` demo (`core/mock.js`).
+For a built-in module, also add it to the grow list (`core/designer.js`) and, if it should be on a built-in page,
+`PH.defaultPages` plus `App.NEW_PAGES` (`core/app.js`) so existing homes get the page once. Make it work in the `?mock` demo (`core/mock.js`).
 
 ## Server API
 
@@ -74,7 +117,9 @@ so existing homes get the page once. Make it work in the `?mock` demo (`core/moc
 | `GET /api/stream` | Server-sent events: `doc` on every change, `hello { version }` on connect (an older screen reloads itself), `updating` before an update |
 | `GET /api/update/status` · `POST /api/update/setup` · `POST /api/update/app` | Newest versions on GitHub · Watchtower address and token (or `WATCHTOWER_URL` / `WATCHTOWER_TOKEN`) · ask Watchtower to update the container (202, then watch `/api/ping`) |
 | `GET/POST/DELETE /api/photos` | Photo album |
-| `POST /api/uploads` | Floor plans, voice notes |
+| `POST /api/uploads` | Floor plans, characters, voice notes (pictures are kept as they are, animations too) |
+| `GET /api/modules` · `GET /api/modules/market?url=` | Module packages (built-in and the family's own, plus the modules folder) · a marketplace list |
+| `POST /api/modules/install` · `POST /api/modules/upload` · `DELETE /api/modules/:id` | Install from a link (`{ url }` to a module.json or .zip) · from a .zip (the body) · remove one the family added |
 | `/api/google/…` · `/api/outlook/…` · `/api/immich/…` | Calendars and photos |
 | `/api/hass/websocket` · `/api/hass/…` | Home Assistant relay (the server adds the token) |
 | `/api/hass/tts/<file>` | The voice assistant's spoken answer (HA's `/api/tts_proxy/<file>`), passed through for https screens |

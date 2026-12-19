@@ -1,0 +1,17 @@
+{
+  "id": "floorplan",
+  "name": "Floor map builder",
+  "version": "1.0.0",
+  "author": "ProfessorHome",
+  "icon": "🗺",
+  "description": "Build your own home map: any day and night pictures, as many floors as you like, lights and sensors from Home Assistant, a sun and moon that follow the real sky, animals that walk or fly the paths you draw, plants that grow, and weather. Upload your own characters too.",
+  "homepage": "https://github.com/drivingtheproject/ha-marauders-map/blob/main/docs/floor-map-builder.md",
+  "minApp": "3.45.0",
+  "types": [
+    { "type": "floorplan", "label": "Floor map (your own)", "icon": "🗺", "description": "Your home on any picture: devices, animals, plants, sun and moon", "grow": true }
+  ],
+  "scripts": ["floorplan.js"],
+  "styles": ["floorplan.css"],
+  "files": ["sprites/sun.svg", "sprites/moon.svg", "sprites/owl.svg", "sprites/dog.svg", "sprites/cat.svg", "sprites/butterfly.svg",
+            "sprites/ladybug.svg", "sprites/bird.svg", "sprites/bee.svg", "sprites/hippogriff.svg", "README.md"]
+}

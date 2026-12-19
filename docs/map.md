@@ -1,11 +1,35 @@
-# The Marauder's Map
+# The House Map
 
-The map card (`marauders-map`) draws the house and brings it to life from Home Assistant.
+The House Map card (it used to be called the Marauder's Map; its type is still `marauders-map`, so saved pages keep working) draws the house and brings it to life from Home Assistant.
 Two floors ship built in, the **Ground Floor** and the **First Floor**, each drawn by hand in both themes.
 You can add your own floors from any floor-plan picture.
 
 The map always opens on the Ground Floor. The floor buttons, spells and status chips sit in a bar **above** the map,
 never over walls or doors.
+
+## Pictures for each theme, and when it is night
+
+**Each theme has its own set of floors.** 🔑 → 🏠 Floors → **🎨 Floors for each theme**: tick the floors each theme shows
+(for example the Marauder theme shows Ground Floor and First Floor, the Bluey theme shows Ground Floor and a Garden floor you
+added). A floor not ticked in any theme shows in every theme. Add as many floors as you like with **+ Add a floor**.
+The Floor map (your own) card does the same: ✎ → ⚙ Floor → *Shown in these themes*.
+
+Each floor can show a different picture in each theme, by day and by night: 🔑 → 🏠 Floors → open a floor →
+**🖼 Pictures for each theme**. Pick one of the pictures that ship with the app (parchment or cartoon, either floor) or
+upload your own. *Standard* is the picture the floor comes with. Rooms, lights and sensors stay where they are, so pick a
+picture of the same floor.
+
+The night picture (with the stars, the owl and the moon) shows when **🌗 Day and night** says it is night
+(🔑 → 🏠 Floors, below the list). The choices:
+
+- **The sun** (Home Assistant's `sun.sun`, the old way and still the default).
+- **A sensor or switch of mine**: any entity, for example an `input_boolean.night_mode`, a bedtime schedule, a dark-outside
+  sensor or the hall light. Night while it is on (or true, home, open, night), or while it has the state you type.
+  Tick *the other way round* for night while it is **not** like that.
+- **Always the day picture** or **always the night picture**.
+
+Each floor can have its own rule too (open the floor → 🌗 Day and night for this floor). The Floor map (your own) card
+follows the house rule as well. Sunbeams through the windows only shine while the day picture is showing.
 
 ## When the map opens
 

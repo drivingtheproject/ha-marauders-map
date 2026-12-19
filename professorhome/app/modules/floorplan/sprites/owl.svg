@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100"><style>
+.wl{transform-origin:46px 52px;animation:a .45s ease-in-out infinite alternate}
+.wr{transform-origin:74px 52px;animation:b .45s ease-in-out infinite alternate}
+@keyframes a{from{transform:rotate(-38deg)}to{transform:rotate(22deg)}}
+@keyframes b{from{transform:rotate(38deg)}to{transform:rotate(-22deg)}}
+.e{transform-box:fill-box;transform-origin:center;animation:k 5s infinite}
+@keyframes k{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+</style>
+<g class="wl"><path d="M46 50 Q24 26 4 44 Q16 48 12 58 Q26 52 26 64 Q36 56 46 64Z" fill="#6b4626"/><path d="M40 52 Q26 42 14 48" stroke="#4a2f18" stroke-width="2" fill="none"/></g>
+<g class="wr"><path d="M74 50 Q96 26 116 44 Q104 48 108 58 Q94 52 94 64 Q84 56 74 64Z" fill="#6b4626"/><path d="M80 52 Q94 42 106 48" stroke="#4a2f18" stroke-width="2" fill="none"/></g>
+<path d="M44 34 L44 18 L54 28Z M76 34 L76 18 L66 28Z" fill="#8a5a33"/>
+<ellipse cx="60" cy="56" rx="20" ry="27" fill="#8a5a33"/>
+<ellipse cx="60" cy="66" rx="12" ry="16" fill="#ecd9b0"/>
+<path d="M54 60 l2 3 l2-3 M62 60 l2 3 l2-3 M56 68 l2 3 l2-3 M60 74 l2 3 l2-3" stroke="#a37a4a" stroke-width="1.5" fill="none"/>
+<circle cx="51" cy="41" r="9" fill="#fff4cf"/><circle cx="69" cy="41" r="9" fill="#fff4cf"/>
+<g class="e"><circle cx="51" cy="41" r="5" fill="#f2a500"/><circle cx="51" cy="41" r="3" fill="#1d130a"/></g>
+<g class="e"><circle cx="69" cy="41" r="5" fill="#f2a500"/><circle cx="69" cy="41" r="3" fill="#1d130a"/></g>
+<path d="M57 47 L60 54 L63 47Z" fill="#e39a2d"/>
+<path d="M52 82 l-2 5 M55 82 l0 6 M65 82 l0 6 M68 82 l2 5" stroke="#e39a2d" stroke-width="2.5" stroke-linecap="round"/>
+</svg>
