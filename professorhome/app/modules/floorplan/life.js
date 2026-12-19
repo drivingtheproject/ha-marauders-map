@@ -102,9 +102,9 @@
       function changed() { if (opts.onChange) opts.onChange(); }
       function draggable(o) {
         o.el.addEventListener('pointerdown', function (e) {
-          if (drawing) return;
+          if (e.button) return;
           e.preventDefault(); e.stopPropagation();
-          var start = pct(e), moved = false, d = o.def;
+          var ev0 = e, start = pct(e), moved = false, d = o.def;
           var orig = o.kind === 'actor' ? JSON.parse(JSON.stringify(d.path || [])) : [d.x, d.y];
           function move(ev) {
             var q = pct(ev), dx = q[0] - start[0], dy = q[1] - start[1];
@@ -121,7 +121,9 @@
           }
           function up() {
             window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
-            if (moved) changed(); else (o.kind === 'actor' ? actorPanel : plantPanel)(o);
+            if (moved) { if (o.kind === 'actor') build(); changed(); }
+            else if (drawing) { drawing.path.push(pct(ev0)); build(); drawBar(); }
+            else (o.kind === 'actor' ? actorPanel : plantPanel)(o);
           }
           window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
         });
@@ -146,6 +148,7 @@
             var h = U.el('i', 'fp-handle' + (i === 0 ? ' first' : ''));
             h.style.left = p[0] + '%'; h.style.top = p[1] + '%';
             h.addEventListener('pointerdown', function (e) {
+              if (e.button) return;
               e.preventDefault(); e.stopPropagation();
               function mv(ev) { var q = pct(ev); a.path[i] = q; h.style.left = q[0] + '%'; h.style.top = q[1] + '%'; pl.setAttribute('points', a.path.map(function (pp) { return pp.join(','); }).join(' ')); }
               function upH() { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', upH); build(); changed(); }
@@ -156,13 +159,24 @@
           });
         });
       }
-      // drawing a path: every tap on the map adds a point
+      // drawing a path: a click (left button or a tap, without dragging) on the map adds a point.
+      // Characters, plants and path dots still drag while drawing, so moving them never adds points.
       function capture(e) {
         if (!drawing) return;
-        if (e.target.closest && e.target.closest('.mmap-editpanel, .fp-drawbar')) return;
-        e.preventDefault(); e.stopPropagation();
-        drawing.path.push(pct(e));
-        build(); drawBar();
+        if (e.target.closest && e.target.closest('.mmap-editpanel, .fp-drawbar, .fp-actor, .fp-plant, .fp-handle')) return;
+        e.stopPropagation();
+        if (e.button) return;
+        e.preventDefault();
+        var sx = e.clientX, sy = e.clientY, at0 = pct(e), far = false;
+        function mv(ev) { if (Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) > 8) far = true; }
+        function up() {
+          window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', cancel);
+          if (far || !drawing) return;
+          drawing.path.push(at0);
+          build(); drawBar();
+        }
+        function cancel() { far = true; up(); }
+        window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', cancel);
       }
       host.addEventListener('pointerdown', capture, true);
       var drawBarEl = null;
@@ -171,9 +185,9 @@
         drawBarEl = null;
         if (!drawing) return;
         drawBarEl = U.el('div', 'fp-drawbar');
-        drawBarEl.appendChild(U.el('span', null, '✏️ Tap the map where it goes, point by point (' + drawing.path.length + ')'));
+        drawBarEl.appendChild(U.el('span', null, '✏️ Click the map where it goes, point by point. Drag to move things (' + drawing.path.length + ')'));
         var undo = U.el('button', 'ph-btn small ghost', '↶ Undo'); undo.type = 'button';
-        undo.onclick = function () { drawing.path.pop(); build(); drawBar(); };
+        undo.onclick = function () { if (drawing.path.length) drawing.path.pop(); build(); drawBar(); changed(); };
         var done = U.el('button', 'ph-btn small', '✓ Done'); done.type = 'button';
         done.onclick = function () {
           var a = drawing; drawing = null; drawBar();
@@ -219,7 +233,7 @@
             img.src = res.url;
           }, function (e) { PH.toast(e.message); });
         });
-        p.appendChild(U.el('p', 'ep-hint', 'Pick one, then tap the map point by point where it goes. The sun and moon move along their path with the time of day.'));
+        p.appendChild(U.el('p', 'ep-hint', 'Pick one, then click (or tap) the map point by point where it goes. Dragging moves things and never adds points. The sun and moon move along their path with the time of day.'));
         function start(a) {
           data.actors.push(a);
           close(); drawing = a; build(); drawBar(); changed();
@@ -269,6 +283,9 @@
           secs.onchange = function () { set('seconds', +secs.value || 20, true); };
           var pause = row(p, 'Rest at the end (seconds)', PH.Admin.ui.num(v('pause', 0), 0));
           pause.onchange = function () { set('pause', +pause.value || 0, true); };
+          var away = row(p, 'Hidden between runs (minutes, 0 = always there)', PH.Admin.ui.num(v('away', 0), 0));
+          away.step = 'any';
+          away.onchange = function () { set('away', +away.value > 0 ? +away.value : null, true); };
           var mode = row(p, 'At the end', sel2(FP.MODES, v('mode', 'loop')));
           mode.onchange = function () { set('mode', mode.value, true); };
           var mo = row(p, 'Movement', sel2(FP.MOTIONS, v('motion', 'none')));

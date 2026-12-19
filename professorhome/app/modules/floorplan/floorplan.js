@@ -224,7 +224,15 @@
     }
     if (walk < 1) frames.push({ offset: 1, transform: frames[frames.length - 1].transform });
     frames[frames.length - 1].offset = 1;
-    return { frames: frames, ms: (seconds + pause) * 1000 };
+    // hidden between runs: it waits out of sight at its start, fades in, goes its path (and rests), then fades out
+    var away = Math.max(0, +(a.away != null ? a.away : sp.away || 0)) * 60;
+    if (!away) return { frames: frames, ms: (seconds + pause) * 1000 };
+    var fade = Math.min(0.8, seconds / 6), T = away + fade + seconds + pause + fade;
+    var h = away / T, fi = (away + fade) / T, fo = (away + fade + seconds + pause) / T;
+    var out = [{ offset: 0, transform: frames[0].transform, opacity: 0 }, { offset: h, transform: frames[0].transform, opacity: 0 }];
+    frames.forEach(function (f) { out.push({ offset: fi + f.offset * (fo - fi), transform: f.transform, opacity: 1 }); });
+    out.push({ offset: 1, transform: frames[frames.length - 1].transform, opacity: 0 });
+    return { frames: out, ms: T * 1000 };
   }
 
   // ── a character's picture: a built-in sprite, an animated picture, or a sprite sheet ──
@@ -550,8 +558,8 @@
         var ui = PH.Admin.ui;
         function tb(label, fn, cls) { var x = ui.btn(label, 'small ' + (cls || 'ghost'), fn); b.appendChild(x); return x; }
         if (drawing) {
-          b.appendChild(U.el('span', 'fp-drawhint', '✏️ Tap the map where it goes, point by point (' + drawing.path.length + ' so far).'));
-          tb('↶ Undo point', function () { drawing.path.pop(); drawPaths(); drawBar(); });
+          b.appendChild(U.el('span', 'fp-drawhint', '✏️ Click the map where it goes, point by point. Drag to move things (' + drawing.path.length + ' so far).'));
+          tb('↶ Undo point', function () { if (drawing.path.length) drawing.path.pop(); build(); drawBar(); });
           tb('✓ Done', function () { E.finishPath(); }, '');
           return;
         }
@@ -574,7 +582,7 @@
 
       // ── side panel ──
       var panel = null;
-      function closePanel() { if (panel) panel.remove(); panel = null; if (sel) { sel.el.classList.remove('sel'); sel = null; } }
+      function closePanel() { var pn = panel; panel = null; if (pn && pn.parentNode) pn.parentNode.removeChild(pn); if (sel) { sel.el.classList.remove('sel'); sel = null; } }
       function openPanel(title) {
         closePanel();
         panel = U.el('div', 'fp-panel parchment');
@@ -738,7 +746,7 @@
             img.src = res.url;
           }, function (e) { PH.toast(e.message); });
         });
-        p.appendChild(U.el('small', 'ad-hint', 'Then tap the map point by point where it should go. The sun and moon move along their path with the time of day; the others walk or fly it. Your own: an animated GIF/WebP/SVG plays as it is; a sprite sheet (frames side by side in one picture) is set up in the next step.'));
+        p.appendChild(U.el('small', 'ad-hint', 'Then click (or tap) the map point by point where it should go. The sun and moon move along their path with the time of day; the others walk or fly it. Your own: an animated GIF/WebP/SVG plays as it is; a sprite sheet (frames side by side in one picture) is set up in the next step.'));
         function start(a) {
           map().actors = map().actors || [];
           map().actors.push(a);
@@ -778,6 +786,8 @@
           var secs = ui.num(v('seconds', 20), 1); secs.onchange = function () { set('seconds', +secs.value || 20, true); };
           var pause = ui.num(v('pause', 0), 0); pause.onchange = function () { set('pause', +pause.value || 0, true); };
           p.appendChild(ui.row(ui.field('Seconds for the path', secs), ui.field('Rest at the end (s)', pause)));
+          var away = ui.num(v('away', 0), 0); away.step = 'any'; away.onchange = function () { set('away', +away.value > 0 ? +away.value : null, true); };
+          p.appendChild(ui.field('Hidden between runs (minutes, 0 = always there)', away));
           var mode = ui.select(MODES, v('mode', 'loop')); mode.onchange = function () { set('mode', mode.value, true); };
           p.appendChild(ui.field('At the end', mode));
           var mo = ui.select(MOTIONS, v('motion', 'none')); mo.onchange = function () { set('motion', mo.value, true); };
@@ -848,9 +858,9 @@
       }
       E.draggable = function (o, kind) {
         o.el.addEventListener('pointerdown', function (e) {
-          if (drawing) return;
+          if (e.button) return;
           e.preventDefault(); e.stopPropagation();
-          var start = pct(e), moved = false, d = o.def;
+          var ev0 = e, start = pct(e), moved = false, d = o.def;
           var orig = kind === 'actor' ? clone(d.path || []) : [d.x, d.y];
           try { o.el.setPointerCapture(e.pointerId); } catch (x) { /* old browser */ }
           function move(ev) {
@@ -871,7 +881,9 @@
             o.el.removeEventListener('pointermove', move);
             o.el.removeEventListener('pointerup', up);
             o.el.removeEventListener('pointercancel', up);
-            if (!moved) (kind === 'actor' ? E.actorPanel : kind === 'plant' ? E.plantPanel : E.devicePanel)(o);
+            if (moved) { if (kind === 'actor') build(); if (drawing) drawBar(); }
+            else if (drawing) addPoint(pct(ev0));
+            else (kind === 'actor' ? E.actorPanel : kind === 'plant' ? E.plantPanel : E.devicePanel)(o);
           }
           o.el.addEventListener('pointermove', move);
           o.el.addEventListener('pointerup', up);
@@ -903,6 +915,7 @@
             h.style.left = p[0] + '%'; h.style.top = p[1] + '%';
             h.title = i === 0 ? 'Start' : 'Point ' + (i + 1);
             h.addEventListener('pointerdown', function (e) {
+              if (e.button) return;
               e.preventDefault(); e.stopPropagation();
               try { h.setPointerCapture(e.pointerId); } catch (x) { /* old browser */ }
               function mv(ev) { var q = pct(ev); a.path[i] = q; h.style.left = q[0] + '%'; h.style.top = q[1] + '%'; pl.setAttribute('points', a.path.map(function (pp) { return pp.join(','); }).join(' ')); if (i === 0 && sel) sel.el.style.transform = 'translate(' + (q[0] / 100 * S.w) + 'px,' + (q[1] / 100 * S.h) + 'px)'; }
@@ -916,9 +929,26 @@
         });
         L.classList.toggle('drawing', !!drawing);
       }
+      function addPoint(q) {
+        drawing.path.push(q); drawPaths(); drawBar();
+        if (drawing.path.length === 1) { build(); if (drawing) drawBar(); }
+      }
       stage.addEventListener('pointerdown', function (e) {
         if (!editing) return;
-        if (drawing) { e.preventDefault(); drawing.path.push(pct(e)); drawPaths(); drawBar(); if (drawing.path.length === 1) { build(); drawing && drawBar(); } return; }
+        if (drawing) {
+          // a click (left button or a tap, without dragging) adds a point; a drag adds nothing
+          if (e.button) return;
+          e.preventDefault();
+          var sx = e.clientX, sy = e.clientY, at0 = pct(e), far = false;
+          var mv = function (ev) { if (Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) > 8) far = true; };
+          var up = function () {
+            window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', cancel);
+            if (!far && drawing) addPoint(at0);
+          };
+          var cancel = function () { far = true; up(); };
+          window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', cancel);
+          return;
+        }
         if (e.target === stage || e.target.classList.contains('fp-layer') || e.target.classList.contains('fp-day') || e.target.classList.contains('fp-night')) { closePanel(); drawPaths(); }
       });
 

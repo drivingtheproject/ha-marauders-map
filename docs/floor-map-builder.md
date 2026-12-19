@@ -49,13 +49,14 @@ Each has an optional name on the map, its own emoji, and a size.
 
 ## Characters
 
-Pick one, then **tap the map point by point** where it goes and tap **✓ Done**. Then set:
+Pick one, then **click (or tap) the map point by point** where it goes (dragging moves things and never adds a point; **↶ Undo point** takes the last one off) and tap **✓ Done**. Then set:
 
 - **When it is on the map**: always, in the day, at night, or **when an entity is on** (the dog runs out when the garden
   motion sensor sees someone; the owl comes when the porch light is on).
 - **How it moves**: along its path, or **with the time of day**. The sun and moon do that: they rise at the first point
   of their path, are at the middle at midday (or midnight) and set at the last. Draw their path across the sky.
 - **Seconds for the path**, **rest at the end**, and **at the end**: start again, go there and back, or go round to the start.
+- **Hidden between runs (minutes)**: after each run it fades away and stays hidden this long, then comes back (like the cat on the terrace). 0 keeps it on the map all the time.
 - **Movement**: glide, fly (rise and dip), flutter, walk (little steps), hop. **Lean into turns** suits creatures seen from above, like the ladybug.
 - **Size** and a **name**.
 
