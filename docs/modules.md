@@ -49,15 +49,22 @@ A game in the Game zone: "Where is France?" Tap the map to put a pin, move it as
 **Here it is!** The map shows the right place, how far off the pin was, and a small fact. Ten questions a game.
 
 - **What to find:** a bit of everything, continents and seas, countries, or cities and sights.
+- **Inside one country:** pick one of 48 countries, then what to find: its states (or provinces, regions), cities,
+  the capitals of the states, or famous sights. Not every country has every topic; the menu shows what there is.
+- **Inside one city:** pick one of 16 cities, then historical places, famous buildings and squares, museums and
+  science, parks and beaches, sport and fun, or stations and airports. The map shows roads, water and parks, no names.
 - **How hard:** easy (India, the Pacific, the Eiffel Tower), medium or hard (Slovenia, the Tasman Sea, Petra).
 - **Stars:** three for spot on, two for close, one for nearby. For a country, continent or sea, nearby is up to
   600 km from its edge on easy, 400 on medium and 250 on hard. For a city or sight it is 900, 650 and 400 km.
+  In a country or city it shrinks with the map: in India about 700 km for a city on easy, in London about 4 km.
 - **Points:** a kid playing as themselves gets 1 point for every place found, nearby counts too, up to 10 a day.
   Change both on the Game zone card (🔑 → Pages, or the page designer); 0 points turns them off.
 - Pinch, scroll or use ＋ and － to zoom, drag to move, 🌍 for the whole map. 🔊 reads the question out loud.
 
 The map is stored in the app, so it works without the internet. It comes from
 [Natural Earth](https://www.naturalearthdata.com/) (public domain).
+The city maps are © OpenStreetMap contributors, from [Overture Maps](https://overturemaps.org/) (ODbL). The countries
+and cities, and what is asked, are in `app/games/`; `tools/country-maps.py` and `tools/city-maps.py` make the maps.
 
 ## Planning
 

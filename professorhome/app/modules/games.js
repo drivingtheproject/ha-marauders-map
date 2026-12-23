@@ -33,8 +33,8 @@
     var area = U.el('div', 'gm-area');
     box.appendChild(head); box.appendChild(area); back.appendChild(box);
     document.body.appendChild(back);
-    var api = { area: area, say: function (t) { status.textContent = t; }, closed: false, onClose: null };
-    close.onclick = function () { api.closed = true; back.remove(); if (api.onClose) api.onClose(); };
+    var api = { area: area, again: again, say: function (t) { status.textContent = t; }, closed: false, onClose: null };
+    api.close = close.onclick = function () { api.closed = true; back.remove(); if (api.onClose) api.onClose(); };
     again.onclick = function () { onNew(api); };
     return api;
   }
