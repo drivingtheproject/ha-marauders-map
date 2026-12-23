@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><style>
+.u{transform-origin:50px 50px;animation:f 1.9s ease-in-out infinite alternate}
+@keyframes f{from{transform:scaleY(1)}to{transform:scaleY(.18)}}
+</style>
+<g class="u">
+<path d="M48 48 C30 6 6 10 10 30 C12 42 30 46 48 50Z" fill="#f08a24"/>
+<path d="M52 48 C66 10 90 14 86 32 C84 42 68 46 52 50Z" fill="#f6a23c"/>
+<path d="M48 52 C26 58 14 80 28 86 C38 90 46 70 48 54Z" fill="#7b4fc9"/>
+<path d="M52 52 C70 60 82 78 70 84 C60 88 54 70 52 54Z" fill="#9468dc"/>
+<circle cx="24" cy="26" r="4" fill="#fff"/><circle cx="74" cy="28" r="3.5" fill="#fff"/>
+<circle cx="30" cy="76" r="3.5" fill="#ffd34d"/><circle cx="68" cy="74" r="3" fill="#ffd34d"/>
+<path d="M10 30 C12 42 30 46 48 50 M86 32 C84 42 68 46 52 50" stroke="#3a2412" stroke-width="2" fill="none"/>
+</g>
+<ellipse cx="50" cy="50" rx="18" ry="3.6" fill="#3a2412"/>
+<path d="M67 49 Q80 38 88 40 M67 51 Q80 60 88 60" stroke="#3a2412" stroke-width="1.6" fill="none"/>
+<circle cx="88" cy="40" r="2" fill="#3a2412"/><circle cx="88" cy="60" r="2" fill="#3a2412"/>
+</svg>
