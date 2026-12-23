@@ -7,6 +7,10 @@
  * Points (a logged-in kid): cfg.mapPoints for every place found, spot on or nearby (1), at most cfg.mapMax a day (10),
  * counted in activity.worldmap[day][kid]. Given at once, so a screen that locks mid-game takes nothing away.
  *
+ * It can also be played inside one country (states, cities, capitals, sights: countries.js and countries/<id>.json)
+ * or one city (historical places, museums, parks...: cities.js and cities/<id>.json). Each is a "ground": how to
+ * project, what to paint and how near is near (worldGround, countryGround, cityGround); the rest is the same game.
+ *
  * Drawing: one canvas. While fingers move, the canvas only slides and stretches (CSS); it is redrawn when they let
  * go, which keeps it smooth on the frame's small processor. Pins and the name are ordinary elements on top. */
 (function () {
@@ -18,6 +22,8 @@
   // how far off still counts, in km: [country, continent or sea (from its edge), city or sight (from the spot)]
   var NEAR = { 1: { area: 600, spot: 900 }, 2: { area: 400, spot: 650 }, 3: { area: 250, spot: 400 } };
   var SNAP = 60;                                      // this close to the edge is as good as inside (tiny countries)
+  // inside a country or a city: parts of its size, corner to corner
+  var PART = { 1: { area: 0.12, spot: 0.16 }, 2: { area: 0.08, spot: 0.11 }, 3: { area: 0.05, spot: 0.07 } };
 
   // ── the map: Miller projection, in units of one degree at the equator ──
   function py(lat) { return -1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * lat * RAD)) / RAD; }
@@ -25,24 +31,36 @@
   var Y0 = py(TOP), Y1 = py(BOTTOM), WW = 360, WH = Y1 - Y0;
   function toWorld(p) { return [p[0] + 180, py(Math.max(BOTTOM, Math.min(TOP, p[1]))) - Y0]; }
 
+  // Mercator, for the smaller maps: keeps shapes right
+  function my(la) { return -Math.log(Math.tan(Math.PI / 4 + la * RAD / 2)) / RAD; }
+  function mlat(y) { return (2 * Math.atan(Math.exp(-y * RAD)) - Math.PI / 2) / RAD; }
+
+  function getJSON(f) { return fetch('games/' + f + '.json?v=' + PH.VERSION).then(function (r) { if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); }); }
+  // a ring or line in the files: [lon, lat, dlon, dlat, ...] in 1/q degrees
+  function unpack(d, q) {
+    var pts = [], x = 0, y = 0, b = [999, 999, -999, -999];
+    for (var i = 0; i < d.length; i += 2) {
+      x += d[i]; y += d[i + 1];
+      var p = [x / q, y / q];
+      pts.push(p);
+      b = [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])];
+    }
+    return { pts: pts, box: b };
+  }
+
   var world = null;
   function load() {
     if (world) return Promise.resolve(world);
     var v = '?v=' + PH.VERSION;
     return Promise.all([
-      fetch('games/world.json' + v).then(function (r) { if (!r.ok) throw new Error('map ' + r.status); return r.json(); }),
+      getJSON('world'),
       PH.WORLD_PLACES ? null : PH.loadScript('games/places.js' + v)
     ]).then(function (a) {
       a[0].countries.forEach(function (c) {
         c.rings = c.r.map(function (d, ri) {
-          var pts = [], x = 0, y = 0, b = [999, 999, -999, -999];
-          for (var i = 0; i < d.length; i += 2) {
-            x += d[i]; y += d[i + 1];
-            var p = [x / a[0].q, y / a[0].q];
-            pts.push(p);
-            b = [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])];
-          }
-          return { pts: pts, box: b, c: (c.rc && c.rc[ri]) || c.c };
+          var r = unpack(d, a[0].q);
+          r.c = (c.rc && c.rc[ri]) || c.c;
+          return r;
         });
         delete c.r;
         c.path = pathOf(c.rings);
@@ -50,11 +68,12 @@
       return (world = a[0]);
     });
   }
-  function pathOf(rings) {
+  function pathOf(rings, to, open) {
     var p = new Path2D();
+    to = to || toWorld;
     rings.forEach(function (r) {
-      r.pts.forEach(function (q, i) { var w = toWorld(q); if (i) p.lineTo(w[0], w[1]); else p.moveTo(w[0], w[1]); });
-      p.closePath();
+      r.pts.forEach(function (q, i) { var w = to(q); if (i) p.lineTo(w[0], w[1]); else p.moveTo(w[0], w[1]); });
+      if (!open) p.closePath();
     });
     return p;
   }
@@ -152,9 +171,27 @@
     return PH.gameKit.shuffle(list);
   }
 
+  // the same inside a country or a city: topic 'mix' or one of the topics of the questions (q.topics)
+  function pickLocal(all, topic, level) {
+    var pool = all.filter(function (q) { return topic === 'mix' ? !q.only : q.topics.indexOf(topic) >= 0; });
+    PH.gameKit.shuffle(pool);
+    function fits(q) { return level === 1 ? q.level === 1 : level === 2 ? q.level <= 2 : q.level >= 2; }
+    pool.sort(function (a, b) { return (fits(b) - fits(a)) || (fits(a) ? recent.indexOf(a.name) - recent.indexOf(b.name) : (a.level - b.level) * (level === 3 ? -1 : 1)); });
+    var list = [], names = {}, kinds = {};
+    function take(q, most) {
+      if (list.length >= ROUND || names[q.name] || (most && (kinds[q.kind] || 0) >= most)) return;
+      names[q.name] = 1; kinds[q.kind] = (kinds[q.kind] || 0) + 1; list.push(q);
+    }
+    if (topic === 'mix') pool.forEach(function (q) { if (fits(q)) take(q, 3); });          // a bit of everything first
+    pool.forEach(function (q) { take(q); });
+    list.forEach(function (q) { var i = recent.indexOf(q.name); if (i >= 0) recent.splice(i, 1); recent.push(q.name); });
+    if (recent.length > 60) recent = recent.slice(-60);
+    return PH.gameKit.shuffle(list);
+  }
+
   // where a pin landed: { stars, km, at: where the answer is (for the line) }
-  function judge(q, p, level) {
-    var near = NEAR[level], d, at = null;
+  function judge(q, p, level, G) {
+    var near = G && G.near ? G.near(level) : NEAR[level], snap = G && G.snap || SNAP, d, at = null;
     if (q.at) {
       if (Math.abs(q.at[1]) > 89) {                   // a pole is the whole top or bottom of the map
         var up = q.at[1] > 0 ? 1 : -1, end = up > 0 ? TOP : BOTTOM;
@@ -173,33 +210,197 @@
       if (e2.km < e.km) e = e2;
     }
     d = e.km; at = e.at;
-    return { km: d, at: at, stars: d <= SNAP ? 3 : d <= near.area / 2 ? 2 : d <= near.area ? 1 : 0 };
+    return { km: d, at: at, stars: d <= snap ? 3 : d <= near.area / 2 ? 2 : d <= near.area ? 1 : 0 };
   }
 
   // ── colours ──
   function look() {
     return document.documentElement.dataset.theme === 'bluey'
-      ? { sea: '#8fd3f4', grid: 'rgba(255,255,255,.35)', land: ['#ffd98a', '#b9e39a', '#ffc2a1', '#d9c4f2', '#f9b9cf', '#fff0b3'], ice: '#ffffff', line: 'rgba(60,90,130,.55)', coast: '#4b7fa8', on: '#ff8a3d', onSea: '#2f8fd0' }
-      : { sea: '#b4c4b8', grid: 'rgba(60,70,60,.18)', land: ['#f6ead0', '#ecd9ac', '#e6cfa6', '#f1e0b6', '#e2c894', '#efdcc0'], ice: '#fbf5e6', line: 'rgba(66,38,16,.5)', coast: '#5b3a1e', on: '#b5452c', onSea: '#5f8f9c' };
+      ? { sea: '#8fd3f4', grid: 'rgba(255,255,255,.35)', land: ['#ffd98a', '#b9e39a', '#ffc2a1', '#d9c4f2', '#f9b9cf', '#fff0b3'], ice: '#ffffff', line: 'rgba(60,90,130,.55)', coast: '#4b7fa8', on: '#ff8a3d', onSea: '#2f8fd0',
+          away: '#e8eef2', town: '#fff6e0', park: '#bfe6a0', water: '#8fd3f4', bank: '#5aa9d6', road: '#ffb067', road2: '#f3d5a4' }
+      : { sea: '#b4c4b8', grid: 'rgba(60,70,60,.18)', land: ['#f6ead0', '#ecd9ac', '#e6cfa6', '#f1e0b6', '#e2c894', '#efdcc0'], ice: '#fbf5e6', line: 'rgba(66,38,16,.5)', coast: '#5b3a1e', on: '#b5452c', onSea: '#5f8f9c',
+          away: '#d3cbb2', town: '#f3e6c6', park: '#ccd0a0', water: '#a3bdb8', bank: '#6f8f8c', road: '#b98a52', road2: '#d9c193' };
+  }
+
+  // ── the grounds: the world, one country, one city ──
+  // { W, H: size in map units, to(lon lat), from(x, y), max: most zoom, home: what to show first, paint(g, px, C, W, s, reveal) }
+  function worldGround() {
+    return {
+      id: 'world', W: WW, H: WH, max: 14, to: toWorld,
+      from: function (x, y) { return [x - 180, lat(y + Y0)]; },
+      paint: function (g, px, C, W, s, reveal) {
+        g.strokeStyle = C.grid; g.lineWidth = px; g.beginPath();
+        for (var lo = 0; lo <= 360; lo += 30) { g.moveTo(lo, 0); g.lineTo(lo, WH); }
+        [66.5, 45, 23.4, 0, -23.4, -45, -66.5].forEach(function (la) { var y = py(la) - Y0; g.moveTo(0, y); g.lineTo(WW, y); });
+        g.stroke();
+        if (reveal && reveal.q.kind === 'sea') {
+          var sp = pathOf(reveal.q.rings);
+          g.fillStyle = g.strokeStyle = C.onSea; g.lineJoin = 'round'; g.lineWidth = 1.5;   // soft corners, up to the coast
+          g.fill(sp); g.stroke(sp);
+        }
+        // the coast first (a thick line under the land), then each country with thin borders
+        g.lineJoin = 'round'; g.strokeStyle = C.coast; g.lineWidth = (W < 500 && s < 2 ? 1.4 : 2.6) * px;
+        world.countries.forEach(function (c) { g.stroke(c.path); });
+        g.strokeStyle = C.line; g.lineWidth = 0.8 * px;
+        world.countries.forEach(function (c) {
+          g.fillStyle = c.c === 'AN' ? C.ice : C.land[c.k];
+          g.fill(c.path, 'evenodd'); g.stroke(c.path);
+        });
+      }
+    };
+  }
+
+  // a Mercator map of a box [west, south, east, north], with a little room around it
+  function boxGround(id, view, max, room) {
+    var w = view[2] - view[0], h = my(view[1]) - my(view[3]), pad = Math.max(w, h) * room;
+    var x0 = view[0] - pad, y0 = my(view[3]) - pad, k = 360 / (w + 2 * pad);      // about as many units as the world map
+    var c = [(view[0] + view[2]) / 2, (view[1] + view[3]) / 2];
+    return {
+      id: id, W: (w + 2 * pad) * k, H: (h + 2 * pad) * k, max: max,
+      to: function (p) { return [(p[0] - x0) * k, (my(Math.max(-84, Math.min(84, p[1]))) - y0) * k]; },
+      from: function (x, y) { return [x / k + x0, mlat(y / k + y0)]; },
+      unit: k, mid: c, size: km([view[0], c[1]], [view[2], c[1]]), tall: (view[3] - view[1]) * KM
+    };
+  }
+  function nearness(G, diag) {
+    G.near = function (level) { return { area: PART[level].area * diag, spot: PART[level].spot * diag }; };
+    G.snap = diag * 0.012;
+  }
+
+  // "in the south of India": north and south by the whole country, east and west by how wide it is just there
+  function whereIn(p, b, name, regions) {
+    var lo = 999, hi = -999, w = b[2] - b[0];
+    regions.forEach(function (r) {
+      r.rings.forEach(function (x) {
+        if (x.box[1] > p[1] || x.box[3] < p[1]) return;
+        x.pts.forEach(function (q, i) {
+          var o = x.pts[i ? i - 1 : x.pts.length - 1];
+          if ((q[1] > p[1]) === (o[1] > p[1])) return;
+          var at = o[0] + (q[0] - o[0]) * (p[1] - o[1]) / (q[1] - o[1]);
+          if (at >= b[0] && at <= b[2]) { lo = Math.min(lo, at); hi = Math.max(hi, at); }
+        });
+      });
+    });
+    if (hi - lo < w * 0.25) { lo = b[0]; hi = b[2]; }
+    var fx = (p[0] - lo) / (hi - lo), all = (p[0] - b[0]) / w, fy = (p[1] - b[1]) / (b[3] - b[1]);
+    var ns = fy > 0.64 ? 'north' : fy < 0.36 ? 'south' : '', ew = fx > 0.67 && all > 0.5 ? 'east' : fx < 0.33 && all < 0.5 ? 'west' : '';   // both must agree
+    return 'in the ' + (ns && ew ? ns + '-' + ew : ns || ew || 'middle') + ' of ' + name;
+  }
+  function theName(n) { return /^(United Kingdom|Netherlands|Philippines|United Arab Emirates)$/.test(n) ? 'the ' + n : n; }
+
+  function countryGround(land) {
+    return Promise.all([load(), getJSON('countries/' + land[0])]).then(function (a) {
+      var d = a[1], G = boxGround(land[0], d.view, 16, 0.06), name = theName(land[1]), m = d.main;
+      nearness(G, Math.hypot(km([m[0], (m[1] + m[3]) / 2], [m[2], (m[1] + m[3]) / 2]), (m[3] - m[1]) * KM));
+      G.home = m;
+      d.regions = d.regions.filter(function (r) { return r.r.length || (r.l = 0); });
+      d.regions.forEach(function (r) { if (/Republic|Autonomous|Territor|Islands$/.test(r.n) && !/^the /.test(r.n)) r.n = 'the ' + r.n; r.rings = r.r.map(function (x) { return unpack(x, d.q); }); r.path = pathOf(r.rings, G.to); });
+      // the neighbours, from the world map, for where the land goes on
+      var span = Math.max(d.view[2] - d.view[0], 12) * 2, mid = G.mid, round = [];
+      world.countries.forEach(function (c) {
+        if (c.n === d.n) return;
+        c.rings.forEach(function (r) {
+          var by = r.box[2] < mid[0] - 180 ? 360 : r.box[0] > mid[0] + 180 ? -360 : 0;
+          if (r.box[0] + by > mid[0] + span || r.box[2] + by < mid[0] - span) return;
+          round.push(by ? { pts: r.pts.map(function (p) { return [p[0] + by, p[1]]; }) } : r);
+        });
+      });
+      var others = pathOf(round, G.to);
+      G.paint = function (g, px, C) {
+        g.lineJoin = 'round';
+        g.strokeStyle = C.line; g.lineWidth = px; g.fillStyle = C.away;
+        g.fill(others, 'evenodd'); g.stroke(others);
+        g.strokeStyle = C.coast; g.lineWidth = 3 * px;
+        d.regions.forEach(function (r) { g.stroke(r.path); });
+        g.strokeStyle = C.line; g.lineWidth = px;
+        d.regions.forEach(function (r) { g.fillStyle = C.land[r.k]; g.fill(r.path, 'evenodd'); g.stroke(r.path); });
+      };
+
+      var qs = [], word = d.word || 'state';
+      function regionAt(p) { return d.regions.filter(function (r) { return r.n && inside(p, r.rings); })[0]; }
+      function into(p) {
+        var r = d.regions.length > 1 && regionAt(p), w = whereIn(p, m, name, d.regions);
+        return r ? 'In ' + r.n + ', ' + w : w.charAt(0).toUpperCase() + w.slice(1);
+      }
+      d.regions.forEach(function (r) {
+        if (!r.l || d.regions.length < 2) return;
+        var b = r.rings[0].box, mid = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+        var cap = (d.capitals || []).filter(function (c) { return d.regions[c[3]] === r; })[0];
+        qs.push({ kind: 'region', topics: 'r', only: r.same, level: r.l, name: r.n, icon: '🗺️', rings: r.rings, path: r.path, label: mid,
+          fact: 'A ' + word + ' ' + whereIn(mid, m, name, d.regions) + (cap ? '. Capital: ' + cap[0] : '') });
+      });
+      d.cities.forEach(function (c) {
+        var at = [c[1], c[2]];
+        qs.push({ kind: 'city', topics: 'c', level: c[3], name: c[0], icon: '🏘️', at: at, label: at, fact: c[4] ? 'The capital of ' + name : into(at) });
+      });
+      (d.capitals || []).forEach(function (c) {
+        var r = d.regions[c[3]], at = [c[1], c[2]];
+        qs.push({ kind: 'capital', topics: 'k', level: r.l || 3, name: c[0], ask: 'Where is the capital of ' + r.n + '?', listed: c[0] + ' (' + r.n + ')', icon: '🏛️', at: at, label: at,
+          fact: c[0] + ' is the capital of ' + r.n });
+      });
+      var seen = {};
+      (land[2] || []).concat(PH.WORLD_PLACES.places.filter(function (p) {
+        return Math.abs(p[3]) < 85 && !/^the (Himalayas|Sahara|Alps|Amazon)/.test(p[0]) && regionOf([p[2], p[3]]) && !d.cities.some(function (c) { return c[0] === p[0]; });
+      })).forEach(function (p) {
+        if (seen[p[0]]) return;
+        seen[p[0]] = 1;
+        qs.push({ kind: 'sight', topics: 's', level: p[1], name: p[0], icon: p[4], at: [p[2], p[3]], label: [p[2], p[3]], fact: p[5] });
+      });
+      function regionOf(p) { return d.regions.some(function (r) { return inside(p, r.rings); }); }
+      G.title = '📍 ' + land[1].replace(/^the /, '');
+      G.questions = qs;
+      var W = { state: 'States', country: 'Countries', county: 'Counties' }[word] || word.charAt(0).toUpperCase() + word.slice(1) + 's';
+      G.topics = [['r', '🗺️', W], ['c', '🏘️', 'Cities'], ['k', '🏛️', 'Capitals of the ' + W.toLowerCase()], ['s', '📸', 'Famous sights']];
+      return G;
+    });
+  }
+
+  function cityGround(city) {
+    return getJSON('cities/' + city.id).then(function (d) {
+      var G = boxGround(city.id, d.view, 9, 0);
+      nearness(G, Math.hypot(G.size, G.tall));
+      G.credit = '© OpenStreetMap contributors, Overture Maps';
+      G.clip = true;
+      function rings(l) { return l.map(function (x) { return unpack(x, d.q); }); }
+      var water = pathOf(rings(d.water), G.to), parks = pathOf(rings(d.parks), G.to);
+      var big = pathOf(rings(d.roads[0]), G.to, true), small = pathOf(rings(d.roads[1]), G.to, true);
+      G.paint = function (g, px, C, W, s) {
+        var z = Math.min(2.4, Math.sqrt(s / (W / 360)));          // roads get wider when zoomed in, slowly
+        g.fillStyle = C.town; g.fillRect(0, 0, G.W, G.H);
+        g.fillStyle = C.park; g.fill(parks, 'evenodd');
+        g.fillStyle = C.water; g.fill(water, 'evenodd');
+        g.strokeStyle = C.bank; g.lineWidth = px; g.stroke(water);
+        g.lineJoin = g.lineCap = 'round';
+        g.strokeStyle = C.road2; g.lineWidth = 1.4 * z * px; g.stroke(small);
+        g.strokeStyle = C.road; g.lineWidth = 2.6 * z * px; g.stroke(big);
+        g.lineCap = 'butt';
+      };
+      G.title = city.icon + ' ' + city.name;
+      G.questions = city.sights.map(function (p) {
+        return { kind: p[2].charAt(0), topics: p[2], level: p[1], name: p[0], at: [p[3], p[4]], label: [p[3], p[4]], icon: p[5], fact: p[6] };
+      });
+      G.topics = PH.WORLD_TOPICS;
+      return G;
+    });
   }
 
   // ── the map on the screen ──
-  function MapView(box, onPin) {
+  function MapView(box, onPin, G) {
     var C = look(), cv = U.el('canvas', 'wm-cv'), g = cv.getContext('2d');
     box.appendChild(cv);
-    var W = 0, H = 0, R = 1, v = { s: 1, x: 0, y: 0 }, drawn = v, min = 1, MAX = 14, marks = [], reveal = null, locked = false, raf = 0, later = 0, going = null;
+    var W = 0, H = 0, R = 1, v = { s: 1, x: 0, y: 0 }, drawn = v, min = 1, MAX = G.max, marks = [], reveal = null, locked = false, raf = 0, later = 0, going = null;
 
     function clamp(n) {
       n.s = Math.max(min, Math.min(min * MAX, n.s));
-      var w = WW * n.s, h = WH * n.s;
+      var w = G.W * n.s, h = G.H * n.s;
       n.x = w <= W ? (W - w) / 2 : Math.min(0, Math.max(W - w, n.x));
       n.y = h <= H ? (H - h) / 2 : Math.min(0, Math.max(H - h, n.y));
       return n;
     }
-    function screen(p) { var w = toWorld(p); return [w[0] * v.s + v.x, w[1] * v.s + v.y]; }
+    function screen(p) { var w = G.to(p); return [w[0] * v.s + v.x, w[1] * v.s + v.y]; }
     function geo(x, y) {
-      var wx = Math.max(0, Math.min(WW, (x - v.x) / v.s)), wy = Math.max(0, Math.min(WH, (y - v.y) / v.s));
-      return [wx - 180, lat(wy + Y0)];
+      var wx = Math.max(0, Math.min(G.W, (x - v.x) / v.s)), wy = Math.max(0, Math.min(G.H, (y - v.y) / v.s));
+      return G.from(wx, wy);
     }
     function place() {                                // slide what is drawn, move the pins
       var k = v.s / drawn.s;
@@ -211,40 +412,25 @@
       if (!W) return;
       drawn = { s: v.s, x: v.x, y: v.y };
       g.setTransform(R, 0, 0, R, 0, 0);
-      g.fillStyle = C.sea; g.fillRect(0, 0, W, H);
+      g.fillStyle = G.clip ? C.away : C.sea; g.fillRect(0, 0, W, H);
       g.setTransform(R * v.s, 0, 0, R * v.s, R * v.x, R * v.y);
-      g.save(); g.beginPath(); g.rect(0, 0, WW, WH); g.clip();
-      var px = 1 / v.s;
-      g.strokeStyle = C.grid; g.lineWidth = px; g.beginPath();
-      for (var lo = 0; lo <= 360; lo += 30) { g.moveTo(lo, 0); g.lineTo(lo, WH); }
-      [66.5, 45, 23.4, 0, -23.4, -45, -66.5].forEach(function (la) { var y = py(la) - Y0; g.moveTo(0, y); g.lineTo(WW, y); });
-      g.stroke();
-      if (reveal && reveal.q.kind === 'sea') {
-        var sp = pathOf(reveal.q.rings);
-        g.fillStyle = g.strokeStyle = C.onSea; g.lineJoin = 'round'; g.lineWidth = 1.5;   // soft corners, up to the coast
-        g.fill(sp); g.stroke(sp);
-      }
-      // the coast first (a thick line under the land), then each country with thin borders
-      g.lineJoin = 'round'; g.strokeStyle = C.coast; g.lineWidth = (W < 500 && v.s < 2 ? 1.4 : 2.6) * px;
-      world.countries.forEach(function (c) { g.stroke(c.path); });
-      g.strokeStyle = C.line; g.lineWidth = 0.8 * px;
-      world.countries.forEach(function (c) {
-        g.fillStyle = c.c === 'AN' ? C.ice : C.land[c.k];
-        g.fill(c.path, 'evenodd'); g.stroke(c.path);
-      });
+      var px = 1 / v.s, world1 = G.id === 'world';
+      g.save();
+      if (world1 || G.clip) { g.beginPath(); g.rect(0, 0, G.W, G.H); g.clip(); }
+      G.paint(g, px, C, W, v.s, reveal);
       if (reveal && reveal.q.rings && reveal.q.kind !== 'sea') {
         g.fillStyle = C.on; g.strokeStyle = C.coast; g.lineWidth = 1.2 * px;
-        var pt = reveal.q.path || pathOf(reveal.q.rings);
+        var pt = reveal.q.path || pathOf(reveal.q.rings, G.to);
         g.fill(pt, 'evenodd');
         if (reveal.q.kind === 'continent' && /EU|AS/.test(reveal.q.code)) {
           g.save(); g.beginPath();
           if (reveal.q.code === 'EU') g.rect(180, 0, 60, WH); else { g.rect(240, 0, 120, WH); g.rect(0, 0, 60, WH); }
           g.clip(); g.fill(russia().path, 'evenodd'); g.restore();
         }
-        if (reveal.q.kind === 'country') {
+        if (reveal.q.kind === 'country' || reveal.q.kind === 'region') {
           g.stroke(pt);
           // too small to see: a ring around it
-          var b = reveal.q.rings[0].box, a0 = toWorld([b[0], b[3]]), a1 = toWorld([b[2], b[1]]);
+          var b = reveal.q.rings[0].box, a0 = G.to([b[0], b[3]]), a1 = G.to([b[2], b[1]]);
           if (Math.max(a1[0] - a0[0], a1[1] - a0[1]) * v.s < 26) {
             g.beginPath(); g.arc((a0[0] + a1[0]) / 2, (a0[1] + a1[1]) / 2, 17 * px, 0, 7);
             g.strokeStyle = C.on; g.lineWidth = 3 * px; g.stroke();
@@ -252,7 +438,7 @@
         }
       }
       if (reveal && reveal.from && reveal.to) {
-        var A = toWorld(reveal.from), B = toWorld(reveal.to);
+        var A = G.to(reveal.from), B = G.to(reveal.to);
         if (Math.abs(A[0] - B[0]) < 180) {
           g.setLineDash([7 * px, 6 * px]); g.lineWidth = 3 * px; g.strokeStyle = C.coast;
           g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.stroke(); g.setLineDash([]);
@@ -285,12 +471,19 @@
     }
     // show these spots (lon, lat) with some room around them
     function fit(pts, most) {
-      var w = pts.map(toWorld), xs = w.map(function (p) { return p[0]; }), ys = w.map(function (p) { return p[1]; });
+      var w = pts.map(G.to), xs = w.map(function (p) { return p[0]; }), ys = w.map(function (p) { return p[1]; });
       var x0 = Math.min.apply(0, xs), x1 = Math.max.apply(0, xs), y0 = Math.min.apply(0, ys), y1 = Math.max.apply(0, ys);
-      fly(function () {
-        var s = Math.max(min, Math.min(min * most, W / ((x1 - x0) * 1.5 + 12), H / ((y1 - y0) * 1.5 + 12)));
-        return { s: s, x: W / 2 - (x0 + x1) / 2 * s, y: H / 2 - (y0 + y1) / 2 * s };
-      });
+      fly(function () { return around(x0, x1, y0, y1, most); });
+    }
+    function around(x0, x1, y0, y1, most, tight) {
+      var s = Math.max(min, Math.min(min * most, W / ((x1 - x0) * (tight ? 1.08 : 1.5) + (tight ? 0 : 12)), H / ((y1 - y0) * (tight ? 1.08 : 1.5) + (tight ? 0 : 12))));
+      return { s: s, x: W / 2 - (x0 + x1) / 2 * s, y: H / 2 - (y0 + y1) / 2 * s };
+    }
+    // the first look: everything, or the main part of a country with far-away islands
+    function home() {
+      if (!G.home) return { s: min, x: 0, y: 0 };
+      var a = G.to([G.home[0], G.home[3]]), b = G.to([G.home[2], G.home[1]]);
+      return around(a[0], b[0], a[1], b[1], 6, true);
     }
 
     // fingers and mouse: one moves the map, two zoom, a tap puts the pin
@@ -345,9 +538,9 @@
       W = w; H = h; R = Math.min(1.5, window.devicePixelRatio || 1);
       cv.width = Math.round(W * R); cv.height = Math.round(H * R);
       cv.style.width = W + 'px'; cv.style.height = H + 'px';
-      min = Math.min(W / WW, H / WH);
-      if (keep) { var c = toWorld(keep), s = min * k; v = clamp({ s: s, x: W / 2 - c[0] * s, y: H / 2 - c[1] * s }); }
-      else v = clamp({ s: min, x: 0, y: 0 });
+      min = Math.min(W / G.W, H / G.H);
+      if (keep) { var c = G.to(keep), s = min * k; v = clamp({ s: s, x: W / 2 - c[0] * s, y: H / 2 - c[1] * s }); }
+      else v = clamp(home());
       draw();
       if (going) fly(going);
     }
@@ -364,7 +557,7 @@
         var s = Math.max(min, Math.min(min * MAX, v.s * k)), f = s / v.s, to = { s: s, x: W / 2 - (W / 2 - v.x) * f, y: H / 2 - (H / 2 - v.y) * f };
         fly(function () { return to; });
       },
-      whole: function () { fly(function () { return { s: min, x: 0, y: 0 }; }); },
+      whole: function () { fly(home); },
       fit: fit, screen: screen, size: size
     };
   }
@@ -388,7 +581,8 @@
   function far(ctx, d) {
     var mi = ((ctx.store.config.settings || {}).units) === 'imperial';
     if (mi) d *= 0.6214;
-    d = d < 100 ? Math.max(1, Math.round(d)) : Math.round(d / 10) * 10;
+    if (!mi && d < 1) return Math.max(50, Math.round(d * 20) * 50) + ' m';
+    d = d < 10 ? Math.max(0.1, Math.round(d * 10) / 10) : d < 100 ? Math.round(d) : Math.round(d / 10) * 10;
     return d.toLocaleString(ctx.locale || 'en-GB') + (mi ? ' miles' : ' km');
   }
   function stars(n) { return '⭐⭐⭐'.slice(0, n); }
@@ -414,14 +608,16 @@
   }
 
   // ── one game ──
-  function game(ctx, cfg, level, what) {
-    var kit = PH.gameKit, t = kit.table('🌍 World Map', function () { start(); });
+  var MANY = /(Islands|Alps|Himalayas|Pyramids|Falls|Philippines|Maldives|Pyrenees|Dolomites|Everglades|Sundarbans|Apostles|Mountains|Steps|Peaks|Ladies|Caves|Catacombs|Botanic Gardens|Maranhenses|the Rocks)$|^the (snow monkeys|windmills|White Cliffs|Trulli|Lençóis)|^Gardens /;
+  // G: the ground of one country or city; without it the whole world
+  function game(ctx, cfg, level, what, G) {
+    var kit = PH.gameKit, t = kit.table(G ? G.title : '🌍 World Map', function () { start(); });
     t.area.classList.add('wm-area');
     t.area.parentNode.classList.add('wm-box');
     t.area.appendChild(U.el('p', 'ph-muted', 'Unrolling the map…'));
     var all = null, map, bar, qs, i, score, found, earned, log;
 
-    load().then(function () { if (!t.closed && t.area.isConnected) { all = questions(); start(); } }, function (e) {
+    load().then(function () { if (!t.closed && t.area.isConnected) { if (!G) { G = worldGround(); G.questions = questions(); } all = G.questions; start(); } }, function (e) {
       console.error(e);
       t.area.textContent = '';
       t.area.appendChild(U.el('p', 'ph-muted', 'The map could not be opened. Close this and try again.'));
@@ -429,12 +625,13 @@
 
     function start() {
       if (!all) return;
-      qs = pick(all, what, level); i = 0; score = 0; found = 0; earned = 0; log = [];
+      qs = G.id === 'world' ? pick(all, what, level) : pickLocal(all, what, level); i = 0; score = 0; found = 0; earned = 0; log = [];
       t.area.textContent = '';
       bar = U.el('div', 'wm-bar');
       var box = U.el('div', 'wm-map');
       t.area.appendChild(bar); t.area.appendChild(box);
-      map = MapView(box, drop);
+      map = MapView(box, drop, G);
+      if (G.credit) box.appendChild(U.el('div', 'wm-credit', G.credit));
       var z = U.el('div', 'wm-zoom');
       [['＋', 'Zoom in', function () { map.zoom(1.8); }], ['－', 'Zoom out', function () { map.zoom(1 / 1.8); }], ['🌍', 'Whole map', function () { map.whole(); }]].forEach(function (b) {
         var x = U.el('button', 'wm-zb', b[0]);
@@ -456,8 +653,7 @@
       say();
       bar.textContent = ''; bar.className = 'wm-bar';
       bar.appendChild(U.el('span', 'wm-icon', q.icon));
-      var text = 'Where is ' + q.name + '?';
-      if (/^the .*(Islands|Alps|Himalayas|Pyramids|Falls|Philippines|Maldives|Netherlands)$|^(Hawaii Islands|Niagara Falls|Victoria Falls)$/.test(q.name)) text = 'Where are ' + q.name + '?';
+      var text = q.ask || (MANY.test(q.name) ? 'Where are ' : 'Where is ') + q.name + '?';
       var mid = U.el('div', 'wm-q');
       mid.appendChild(U.el('b', null, text));
       mid.appendChild(U.el('small', null, i === 0 ? hint() : 'Tap the map to put your pin'));
@@ -486,7 +682,7 @@
     }
 
     function answer(q) {
-      var p = spot, r = judge(q, p, level), got = 0;
+      var p = spot, r = judge(q, p, level, G), got = 0;
       map.lock(true);
       score += r.stars;
       if (r.stars) { found++; got = pay(ctx, cfg, q); if (got > 0) earned += got; }
@@ -496,7 +692,7 @@
       map.reveal({ q: q, from: r.stars === 3 ? null : p, to: r.at });
       var label = q.at && Math.abs(q.at[1]) > 89 ? r.at : q.label;
       if (q.at) extra.push(map.mark(pinEl('there'), label));
-      var b = q.kind === 'country' && q.rings[0].box, small = b && Math.max(b[2] - b[0], b[3] - b[1]) < 6;   // the name goes under it
+      var b = (q.kind === 'country' || q.kind === 'region') && q.rings[0].box, small = b && Math.max(b[2] - b[0], b[3] - b[1]) * (G.unit || 1) < 6;   // the name goes under it
       var tag = U.el('div', 'wm-tag'); tag.appendChild(U.el('span', q.at || small ? 'under' : null, q.name.replace(/^the (?=[a-zA-Z])/, '')));
       extra.push(map.mark(tag, label));
       var show = [p, label].concat(r.at ? [r.at] : []);
@@ -506,7 +702,7 @@
       bar.textContent = ''; bar.className = 'wm-bar ' + (r.stars ? 'yes' : 'no');
       bar.appendChild(U.el('span', 'wm-icon', r.stars ? stars(r.stars) : q.icon));
       var mid = U.el('div', 'wm-q');
-      var off = r.km >= 1 ? far(ctx, r.km) + ' away' : '';
+      var off = r.km > 0.05 ? far(ctx, r.km) + ' away' : '';
       mid.appendChild(U.el('b', null, (r.stars === 3 ? 'Spot on!' : r.stars === 2 ? (r.land ? 'Yes, just a bit too far onto the land!' : 'So close! ' + off) : r.stars ? 'Nearby! ' + off : 'Not this time, ' + off) +
         (got > 0 ? '  +' + got + ' ' + PH.App.pointIcon() : '')));
       mid.appendChild(U.el('small', null, q.fact + (got < 0 ? ' · Today’s map points are all earned, play on for stars' : '')));
@@ -526,7 +722,7 @@
       var list = U.el('div', 'wm-list');
       log.forEach(function (l) {
         var row = U.el('div', l.stars ? 'yes' : 'no');
-        row.appendChild(U.el('span', null, l.q.icon + ' ' + l.q.name.charAt(0).toUpperCase() + l.q.name.slice(1)));
+        row.appendChild(U.el('span', null, l.q.icon + ' ' + (l.q.listed || l.q.name.charAt(0).toUpperCase() + l.q.name.slice(1))));
         row.appendChild(U.el('span', null, l.stars ? stars(l.stars) : '–'));
         list.appendChild(row);
       });
@@ -534,20 +730,67 @@
       var again = U.el('button', 'ph-btn', '↻ Play again');
       again.onclick = start;
       box.appendChild(again);
+      var other = U.el('button', 'ph-btn ghost', '🌍 Play somewhere else');
+      other.onclick = function () { t.close(); PH.worldMap.play(ctx, cfg); };
+      box.appendChild(other);
       t.area.appendChild(box);
       if (found >= qs.length / 2) kit.party(found === qs.length ? 'You found them all!' : 'Great exploring!', found + ' of ' + qs.length + ' places · ⭐ ' + score, '🌍');
     }
   }
 
+  // ── what to play ──
+  // a full-screen list of big buttons: [[value, icon, name], ...]; answers the value or null
+  function choice(title, items) {
+    return new Promise(function (done) {
+      var t = PH.gameKit.table(title, function () {});
+      t.again.remove();
+      t.onClose = function () { done(null); };
+      t.area.classList.add('wm-choose');
+      items.forEach(function (i) {
+        var b = U.el('button', 'wm-pick');
+        if (i[1]) b.appendChild(U.el('span', null, i[1]));
+        b.appendChild(U.el('b', null, i[2]));
+        b.onclick = function () { t.onClose = null; t.close(); done(i[0]); };
+        t.area.appendChild(b);
+      });
+    });
+  }
+  function need(what, file) { return what ? Promise.resolve() : PH.loadScript('games/' + file + '.js?v=' + PH.VERSION); }
+  function askLevel(ctx) { return PH.gameKit.choose(ctx, 'How hard?', [[1, '🙂 Easy'], [2, '🤓 Medium'], [3, '🧠 Hard']]); }
+
+  // one country or city: which one, what to find there, how hard
+  function inside1(ctx, cfg, kind) {
+    var list, land = kind === 'land';
+    return need(land ? PH.WORLD_LANDS : PH.WORLD_CITIES, land ? 'countries' : 'cities').then(function () {
+      list = land ? PH.WORLD_LANDS : PH.WORLD_CITIES;
+      var items = list.map(function (x, i) { return land ? [i + 1, '', x[1].replace(/^the /, '')] : [i + 1, x.icon, x.name]; });
+      items.sort(function (a, b) { return a[2] < b[2] ? -1 : 1; });
+      return choice(land ? '📍 Which country?' : '🏙️ Which city?', items);
+    }).then(function (n) {
+      if (!n) return;
+      return (land ? countryGround : cityGround)(list[n - 1]).then(function (G) {
+        var opts = [['mix', '🌍 A bit of everything']];
+        G.topics.forEach(function (t) {
+          var c = G.questions.filter(function (q) { return q.topics.indexOf(t[0]) >= 0; }).length;
+          if (c >= 3) opts.push([t[0], t[1] + ' ' + t[2] + ' (' + c + ')']);
+        });
+        return PH.gameKit.choose(ctx, G.title + ': what do you want to find?', opts).then(function (topic) {
+          if (topic) return askLevel(ctx).then(function (level) { if (level) game(ctx, cfg, level, topic, G); });
+        });
+      });
+    }).catch(function (e) { console.error(e); ctx.toast('That map could not be opened. Try again.'); });
+  }
+
   PH.worldMap = {
     play: function (ctx, cfg) {
-      var kit = PH.gameKit;
-      kit.choose(ctx, '🌍 World Map', [['mix', '🌍 A bit of everything'], ['sea', '🌊 Continents and seas'], ['country', '🗺️ Countries'], ['place', '🗼 Cities and sights']]).then(function (what) {
+      PH.gameKit.choose(ctx, '🌍 World Map', [['mix', '🌍 The whole world'], ['sea', '🌊 Continents and seas'], ['country', '🗺️ Countries'], ['place', '🗼 Cities and sights'],
+        ['land', '📍 Inside one country'], ['city', '🏙️ Inside one city']]).then(function (what) {
         if (!what) return;
-        kit.choose(ctx, 'How hard?', [[1, '🙂 Easy'], [2, '🤓 Medium'], [3, '🧠 Hard']]).then(function (level) { if (level) game(ctx, cfg, level, what); });
+        if (what === 'land' || what === 'city') { inside1(ctx, cfg, what); return; }
+        askLevel(ctx).then(function (level) { if (level) game(ctx, cfg, level, what); });
       });
     },
     // for tests
-    _: { load: load, questions: questions, judge: judge, pick: pick }
+    _: { load: load, questions: questions, judge: judge, pick: pick, pickLocal: pickLocal, countryGround: countryGround, cityGround: cityGround }
   };
 })();
