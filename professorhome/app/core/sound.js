@@ -28,7 +28,7 @@
     return c.nightVolume != null && c.nightVolume !== '' && S.isNight(now) ? +c.nightVolume : day;
   };
   function gainFor(level) {
-    if (fullyOk()) return level > 0 ? (level < 5 ? level / 5 : 1) : 0;   // the device volume does the work (never below 5 there)
+    if (deviceOk()) return level > 0 ? (level < 5 ? level / 5 : 1) : 0;   // the device volume does the work (never below 5 there)
     var v = Math.max(0, Math.min(100, level)) / 100;
     return v * v;                                     // ears hear loudness roughly squared
   }

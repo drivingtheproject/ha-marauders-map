@@ -3,8 +3,10 @@
  *  - Four in a row (two players, or against the frame)
  *  - Memory match (pairs of the theme's pictures)
  *  - Sudoku (4×4 for little ones, 9×9 easy or hard)
+ *  - World Map (find countries, seas and cities with a pin; games/worldmap.js, loaded the first time)
  * Playing counts toward a kid's screen time like everything else on the frame.
- * Options: title, games (which to show, all by default), points (for a win against the frame, 0 = none). */
+ * Options: title, games (which to show, all by default), points (for a win against the frame, 0 = none),
+ * mapPoints (for each place found in World Map, 1), mapMax (most World Map points a day per kid, 10). */
 (function () {
   'use strict';
   var U = PH.util, D = PH.data;
@@ -13,7 +15,8 @@
     ['ttt', '❌⭕', 'Noughts & crosses'],
     ['c4', '🔴🟡', 'Four in a row'],
     ['memory', '🃏', 'Memory match'],
-    ['sudoku', '🔢', 'Sudoku']
+    ['sudoku', '🔢', 'Sudoku'],
+    ['worldmap', '🌍', 'World Map']
   ];
   function bluey() { return document.documentElement.dataset.theme === 'bluey'; }
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
@@ -285,14 +288,23 @@
     });
   }
 
-  var PLAY = { ttt: ttt, c4: c4, memory: memory, sudoku: sudoku };
+  // ── world map (its own files: the map is only fetched when someone plays) ──
+  PH.gameKit = { table: table, choose: choose, party: party, shuffle: shuffle };
+  function worldmap(ctx, cfg) {
+    (PH.worldMap ? Promise.resolve() : PH.loadScript('games/worldmap.js?v=' + PH.VERSION)).then(function () { PH.worldMap.play(ctx, cfg); },
+      function () { ctx.toast('The World Map could not be opened. Try again.'); });
+  }
+
+  var PLAY = { ttt: ttt, c4: c4, memory: memory, sudoku: sudoku, worldmap: worldmap };
   PH.games = PLAY;
 
   PH.register('games', {
     label: 'Game zone',
     options: [
       { key: 'title', label: 'Title', type: 'text' },
-      { key: 'points', label: 'Points for a kid who wins (0 = none)', type: 'number' }
+      { key: 'points', label: 'Points for a kid who wins (0 = none)', type: 'number' },
+      { key: 'mapPoints', label: 'World Map: points for each place found (empty = 1, 0 = none)', type: 'number' },
+      { key: 'mapMax', label: 'World Map: most points a day per kid (empty = 10)', type: 'number' }
     ],
     create: function (el, cfg, ctx) {
       el.classList.add('ph-games');
