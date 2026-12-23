@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 100"><style>
+.h{transform-origin:70px 52px;animation:n 3s ease-in-out infinite}
+@keyframes n{0%,30%,60%,100%{transform:rotate(0)}38%,48%{transform:rotate(26deg)}43%{transform:rotate(14deg)}}
+</style>
+<!-- standing, wing folded, pecking now and then -->
+<path d="M30 54 L8 50 L12 58 L8 66Z" fill="#2c6fb3"/>
+<path d="M50 70 v12 M50 82 l6 0 M50 82 l-4 0 M60 70 v12 M60 82 l6 0 M60 82 l-4 0" stroke="#f2a52a" stroke-width="2.4" stroke-linecap="round"/>
+<ellipse cx="54" cy="56" rx="26" ry="16" fill="#3d8bd9"/>
+<ellipse cx="58" cy="62" rx="16" ry="9" fill="#cfe7ff"/>
+<path d="M64 48 Q44 42 22 58 Q42 68 58 62 Q66 56 64 48Z" fill="#2c6fb3"/>
+<g class="h"><circle cx="80" cy="44" r="13" fill="#3d8bd9"/><path d="M92 42 L104 46 L92 50Z" fill="#f2a52a"/>
+<circle cx="84" cy="41" r="2.8" fill="#14243a"/><circle cx="85" cy="40" r="1" fill="#fff"/></g>
+</svg>

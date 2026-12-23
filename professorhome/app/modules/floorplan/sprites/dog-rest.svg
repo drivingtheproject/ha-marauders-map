@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 100"><style>
+.t{transform-origin:38px 82px;animation:w .5s ease-in-out infinite alternate}
+@keyframes w{from{transform:rotate(-10deg)}to{transform:rotate(16deg)}}
+.h{transform-origin:78px 42px;animation:n 5s ease-in-out infinite}
+@keyframes n{0%,40%,100%{transform:rotate(0)}50%,85%{transform:rotate(-9deg)}}
+.p{transform-box:fill-box;transform-origin:50% 0;animation:p .35s ease-in-out infinite alternate}
+@keyframes p{from{transform:scaleY(.75)}to{transform:scaleY(1.1)}}
+.e{transform-box:fill-box;transform-origin:center;animation:k 4s infinite}
+@keyframes k{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+</style>
+<!-- sitting, tail wagging, tongue out -->
+<g class="t"><path d="M40 84 Q22 84 12 68 Q26 72 42 74Z" fill="#c9843d"/></g>
+<rect x="68" y="56" width="9" height="32" rx="4" fill="#b8742f"/>
+<path d="M36 80 Q36 60 58 46 Q72 36 84 46 Q88 62 78 74 Q66 88 48 88 Q36 88 36 80Z" fill="#d99a4e"/>
+<path d="M84 48 Q88 62 78 74 Q72 62 76 48Z" fill="#f1d3a3"/>
+<ellipse cx="51" cy="76" rx="15" ry="12" fill="#c9843d"/>
+<rect x="46" y="81" width="24" height="7" rx="3.5" fill="#d99a4e"/>
+<rect x="75" y="54" width="9" height="34" rx="4" fill="#d99a4e"/><rect x="75" y="82" width="13" height="6" rx="3" fill="#d99a4e"/>
+<g class="h">
+<rect x="72" y="40" width="13" height="7" rx="3" fill="#d0342c"/>
+<circle cx="86" cy="28" r="15" fill="#d99a4e"/>
+<path class="p" d="M97 40 Q97 50 101 50 Q105 50 104 40Z" fill="#f0788c"/>
+<ellipse cx="101" cy="34" rx="11" ry="8" fill="#f1d3a3"/>
+<circle cx="110" cy="31" r="3.5" fill="#2a1a10"/>
+<path d="M97 41 Q103 44 108 40" stroke="#2a1a10" stroke-width="1.8" fill="none"/>
+<path d="M76 16 Q68 22 72 40 Q80 36 82 20Z" fill="#8f5524"/>
+<g class="e"><circle cx="90" cy="24" r="2.6" fill="#2a1a10"/><circle cx="91" cy="23" r=".9" fill="#fff"/></g>
+</g>
+</svg>

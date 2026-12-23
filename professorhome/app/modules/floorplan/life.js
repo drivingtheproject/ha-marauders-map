@@ -26,7 +26,7 @@
 
       function sizeNow() { S.w = layer.clientWidth; S.h = layer.clientHeight; }
       function build() {
-        live.actors.forEach(function (o) { if (o.anim) o.anim.cancel(); });
+        live.actors.forEach(FP.stopActor);
         live = { actors: [], plants: [] };
         plantsL.textContent = ''; actorsL.textContent = '';
         sizeNow();
@@ -49,13 +49,9 @@
         if (opts.editing) draggable(o);
       }
       function addActor(a) {
-        var sp = FP.SPRITES[a.sprite] || {};
-        var d = U.el('div', 'fp-actor');
-        d.style.width = (a.size || sp.size || 6) + '%';
-        var c = U.el('div', 'fp-center'), b = U.el('div', 'fp-bob m-' + (a.motion || sp.motion || 'none'));
-        b.appendChild(FP.spriteEl(a)); c.appendChild(b); d.appendChild(c);
-        actorsL.appendChild(d);
-        var o = { def: a, sp: sp, el: d, kind: 'actor' };
+        var o = FP.makeActor(a);
+        o.kind = 'actor';
+        actorsL.appendChild(o.el);
         live.actors.push(o);
         if (opts.editing) draggable(o);
       }
@@ -64,12 +60,8 @@
       function animate() {
         if (!S.w) return;
         live.actors.forEach(function (o) {
-          if (o.anim) { o.anim.cancel(); o.anim = null; }
-          var a = o.def, P = pts(a);
-          if (!P.length) return at(o, [S.w / 2, S.h / 2]);
-          if (opts.editing || P.length < 2 || (a.follow || o.sp.follow) === 'sun' || !o.el.animate) return at(o, P[0]);
-          var k = FP.keyframes(P, a, o.sp);
-          o.anim = o.el.animate(k.frames, { duration: k.ms, iterations: Infinity, easing: 'linear', delay: -Math.random() * k.ms * 0.6 });
+          var P = pts(o.def);
+          FP.startActor(o, P.length ? P : [[S.w / 2, S.h / 2]], opts.editing);
         });
       }
       function refresh() {
@@ -82,7 +74,7 @@
           else if (w === 'entity') { var st = ctx.state(a.entity); on = !!st && (a.state ? st.state === a.state : !!FP.ON[st.state]); }
           if (opts.editing) on = true;
           o.el.classList.toggle('off', !on);
-          if (o.anim) { if (on && o.anim.playState === 'paused') o.anim.play(); else if (!on && o.anim.playState === 'running') o.anim.pause(); }
+          FP.runActor(o, on);
           if ((a.follow || o.sp.follow) === 'sun' && !opts.editing && a.path && a.path.length && S.w) {
             var p = FP.pointAt(a.path, sk.frac);
             at(o, [p.x / 100 * S.w, p.y / 100 * S.h]);
@@ -281,7 +273,7 @@
         if (v('follow', 'path') !== 'sun') {
           var secs = row(p, 'Seconds for the path', PH.Admin.ui.num(v('seconds', 20), 1));
           secs.onchange = function () { set('seconds', +secs.value || 20, true); };
-          var pause = row(p, 'Rest at the end (seconds)', PH.Admin.ui.num(v('pause', 0), 0));
+          var pause = row(p, 'Rest when it stops (seconds, 0 = never stops)', PH.Admin.ui.num(v('pause', FP.REST), 0));
           pause.onchange = function () { set('pause', +pause.value || 0, true); };
           var away = row(p, 'Hidden between runs (minutes, 0 = always there)', PH.Admin.ui.num(v('away', 0), 0));
           away.step = 'any';
@@ -335,7 +327,7 @@
         destroy: function () {
           if (ro) ro.disconnect();
           host.removeEventListener('pointerdown', capture, true);
-          live.actors.forEach(function (o) { if (o.anim) o.anim.cancel(); });
+          live.actors.forEach(FP.stopActor);
           layer.remove();
         }
       };
