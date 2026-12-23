@@ -23,7 +23,7 @@
     ['reminders', 'Reminders & timers', '⏰', 'Reminders and kitchen timers that ring when time is up'],
     ['reading', 'Reading & homework', '📚', 'Reading and homework minutes, with streaks'],
     ['allowance', 'Pocket money', '💰', 'Pocket money: swap points for money'],
-    ['games', 'Game zone', '🎮', 'Game zone: noughts & crosses, four in a row, memory, sudoku'],
+    ['games', 'Game zone', '🎮', 'Game zone: noughts & crosses, four in a row, memory, sudoku, world map'],
     ['meals', 'Meal planner', '🍽', 'This week’s dinners; ingredients go to the shopping list'],
     ['routine', 'Morning & bedtime routine', '🌅', 'Morning and bedtime routine as big picture cards'],
     ['bins', 'Bin day', '🗑', 'Bin day: what goes out next, lit up the night before'],
