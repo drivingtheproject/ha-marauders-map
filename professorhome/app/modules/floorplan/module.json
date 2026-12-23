@@ -1,7 +1,7 @@
 {
   "id": "floorplan",
   "name": "Floor map builder",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "author": "ProfessorHome",
   "icon": "🗺",
   "description": "Build your own home map: any day and night pictures, as many floors as you like, lights and sensors from Home Assistant, a sun and moon that follow the real sky, animals that walk or fly the paths you draw, plants that grow, and weather. Upload your own characters too.",
@@ -34,6 +34,14 @@
     "sprites/bird.svg",
     "sprites/bee.svg",
     "sprites/hippogriff.svg",
+    "sprites/owl-rest.svg",
+    "sprites/dog-rest.svg",
+    "sprites/cat-rest.svg",
+    "sprites/butterfly-rest.svg",
+    "sprites/ladybug-rest.svg",
+    "sprites/bird-rest.svg",
+    "sprites/bee-rest.svg",
+    "sprites/hippogriff-rest.svg",
     "README.md"
   ]
 }

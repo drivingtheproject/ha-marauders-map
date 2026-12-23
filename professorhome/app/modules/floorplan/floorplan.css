@@ -86,13 +86,21 @@
 .fp-actor { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; transition: opacity 1.2s; }
 .fp-actor.off { opacity: 0; }
 .fp-center { transform: translate(-50%, -50%); }
-.fp-bob img, .fp-sheet { display: block; width: 100%; height: auto; pointer-events: none; }
+.fp-bob img, .fp-rest img, .fp-rest canvas, .fp-sheet { display: block; width: 100%; height: auto; pointer-events: none; }
 .fp-sheet { background-repeat: no-repeat; background-position: 0 0; }
 @keyframes fp-sheet { from { background-position: 0 0; } to { background-position: 100% 0; } }
 .fp-bob.m-fly { animation: fp-fly 2.4s ease-in-out infinite alternate; }
 .fp-bob.m-flutter { animation: fp-flutter .9s ease-in-out infinite alternate; }
 .fp-bob.m-walk { animation: fp-walk .42s ease-in-out infinite alternate; }
 .fp-bob.m-hop { animation: fp-hop .7s cubic-bezier(.3, 0, .7, 1) infinite; }
+/* standing still: the resting picture takes over (startActor in floorplan.js), and the steps stop */
+.fp-rest { position: absolute; inset: 0; visibility: hidden; }
+.fp-actor.resting .fp-rest { visibility: visible; }
+.fp-actor.resting .fp-bob { visibility: hidden; }
+.fp-editing .fp-actor.sel .fp-rest { visibility: hidden; }
+.fp-editing .fp-actor.sel .fp-bob { visibility: visible; }
+.fp-breathe { transform-origin: 50% 100%; animation: fp-breathe 1.8s ease-in-out infinite alternate; }
+@keyframes fp-breathe { from { transform: scale(1); } to { transform: scale(1.02, .97); } }
 @keyframes fp-fly { from { transform: translateY(-8%); } to { transform: translateY(8%); } }
 @keyframes fp-flutter { 0% { transform: translate(0, -10%) rotate(-6deg); } 50% { transform: translate(4%, 6%) rotate(4deg); } 100% { transform: translate(-3%, -4%) rotate(8deg); } }
 @keyframes fp-walk { from { transform: translateY(0); } to { transform: translateY(-4%); } }

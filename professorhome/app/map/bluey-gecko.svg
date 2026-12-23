@@ -8,6 +8,10 @@
 .leg{transform-box:fill-box;animation:leg .45s ease-in-out infinite alternate}
 .l1,.l4{transform-origin:100% 50%}.l2,.l3{transform-origin:0 50%}
 .l2,.l4{animation-delay:-.45s}
+/* while it stops (18-30% of g) the legs stay put */
+.run{animation:run 60s linear infinite}.stop{animation:stop 60s linear infinite}
+@keyframes run{0%,18%{visibility:visible}18.01%,30%{visibility:hidden}30.01%,100%{visibility:visible}}
+@keyframes stop{0%,18%{visibility:hidden}18.01%,30%{visibility:visible}30.01%,100%{visibility:hidden}}
 @keyframes leg{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
 .tail{transform-box:fill-box;transform-origin:100% 40%;animation:tail .9s ease-in-out infinite alternate}
 @keyframes tail{from{transform:rotate(-10deg)}to{transform:rotate(10deg)}}
@@ -18,10 +22,18 @@
 <g class="g"><g transform="scale(.55)" stroke="#3d2466" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" fill="#9a6ad8">
  <!-- faces right (direction of travel) -->
  <path class="tail" d="M-10 2c-24 2-36 10-48 8s-18-8-10-12c8-2 10 4 18 2 10-2 20-6 40-6z"/>
+ <g class="run">
  <g class="leg l1"><path d="M8 -8l10 -14" fill="none"/><circle cx="19" cy="-23" r="4" fill="#c9a6f2"/></g>
  <g class="leg l2"><path d="M8 8l10 14" fill="none"/><circle cx="19" cy="23" r="4" fill="#c9a6f2"/></g>
  <g class="leg l3"><path d="M-12 -8l-10 -14" fill="none"/><circle cx="-23" cy="-23" r="4" fill="#c9a6f2"/></g>
  <g class="leg l4"><path d="M-12 8l-10 14" fill="none"/><circle cx="-23" cy="23" r="4" fill="#c9a6f2"/></g>
+ </g>
+ <g class="stop">
+ <g><path d="M8 -8l10 -14" fill="none"/><circle cx="19" cy="-23" r="4" fill="#c9a6f2"/></g>
+ <g><path d="M8 8l10 14" fill="none"/><circle cx="19" cy="23" r="4" fill="#c9a6f2"/></g>
+ <g><path d="M-12 -8l-10 -14" fill="none"/><circle cx="-23" cy="-23" r="4" fill="#c9a6f2"/></g>
+ <g><path d="M-12 8l-10 14" fill="none"/><circle cx="-23" cy="23" r="4" fill="#c9a6f2"/></g>
+ </g>
  <g class="squish">
   <ellipse cx="-2" cy="0" rx="24" ry="12"/>
   <circle cx="-8" cy="-3" r="2.2" fill="#c9a6f2" stroke="none"/><circle cx="2" cy="3" r="2.6" fill="#c9a6f2" stroke="none"/><circle cx="-14" cy="4" r="1.8" fill="#c9a6f2" stroke="none"/>

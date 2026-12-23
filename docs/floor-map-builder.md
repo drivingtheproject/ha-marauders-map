@@ -55,7 +55,10 @@ Pick one, then **click (or tap) the map point by point** where it goes (dragging
   motion sensor sees someone; the owl comes when the porch light is on).
 - **How it moves**: along its path, or **with the time of day**. The sun and moon do that: they rise at the first point
   of their path, are at the middle at midday (or midnight) and set at the last. Draw their path across the sky.
-- **Seconds for the path**, **rest at the end**, and **at the end**: start again, go there and back, or go round to the start.
+- **Seconds for the path**, and **at the end**: start again, go there and back, or go round to the start.
+- **Rest when it stops (seconds)**: it stands still at the end of its path (at both ends when it goes there and back) and does
+  something else: the dog and cat sit, the owl, bird and bee fold their wings, the butterfly opens and closes its wings slowly.
+  0 means it never stops.
 - **Hidden between runs (minutes)**: after each run it fades away and stays hidden this long, then comes back (like the cat on the terrace). 0 keeps it on the map all the time.
 - **Movement**: glide, fly (rise and dip), flutter, walk (little steps), hop. **Lean into turns** suits creatures seen from above, like the ladybug.
 - **Size** and a **name**.
@@ -66,6 +69,7 @@ character to move the whole path. Paths may start and end outside the picture, s
 **Your own characters**: ＋ Character → **Your own**. An animated GIF, animated WebP or animated SVG plays as it is.
 A **sprite sheet** (all the frames side by side in one PNG) works too: set how many frames and how many a second.
 Draw it facing **right**; it is mirrored when it goes left. Pictures with see-through parts stay see-through.
+While it rests, your own character stops at its first frame, so make that one a standing pose.
 
 ## Plants
 

@@ -16,19 +16,21 @@
   var V = '?v=' + PH.VERSION;
 
   // ── the built-in characters (files in sprites/, facing right) ──
+  // Each animal also has <name>-rest.svg, shown while it stands still: sitting, perched, wings folded.
   // follow 'sun': its place on the path is the time of day (sun) or night (moon) instead of walking it
   var SPRITES = {
     sun:        { label: 'Sun', size: 8, when: 'day', follow: 'sun', motion: 'none', aspect: 1 },
     moon:       { label: 'Moon', size: 7, when: 'night', follow: 'sun', motion: 'none', aspect: 1 },
     owl:        { label: 'Owl', size: 6, when: 'night', motion: 'fly', seconds: 24, mode: 'circle', pause: 6, aspect: 100 / 120 },
     bird:       { label: 'Bird', size: 4.5, when: 'day', motion: 'fly', seconds: 14, mode: 'loop', pause: 10, aspect: 100 / 110 },
-    butterfly:  { label: 'Butterfly', size: 3.5, when: 'day', motion: 'flutter', seconds: 30, mode: 'bounce', aspect: 1 },
-    bee:        { label: 'Bee', size: 2.6, when: 'day', motion: 'flutter', seconds: 18, mode: 'circle', aspect: 1 },
-    ladybug:    { label: 'Ladybug', size: 2.4, when: 'day', motion: 'walk', seconds: 60, mode: 'bounce', tilt: true, aspect: 1 },
+    butterfly:  { label: 'Butterfly', size: 3.5, when: 'day', motion: 'flutter', seconds: 30, mode: 'bounce', pause: 5, aspect: 1 },
+    bee:        { label: 'Bee', size: 2.6, when: 'day', motion: 'flutter', seconds: 18, mode: 'circle', pause: 4, aspect: 1 },
+    ladybug:    { label: 'Ladybug', size: 2.4, when: 'day', motion: 'walk', seconds: 60, mode: 'bounce', pause: 6, tilt: true, aspect: 1 },
     dog:        { label: 'Dog', size: 7, when: 'always', motion: 'walk', seconds: 26, mode: 'bounce', pause: 4, aspect: 100 / 130 },
     cat:        { label: 'Cat', size: 6.5, when: 'always', motion: 'walk', seconds: 34, mode: 'bounce', pause: 8, aspect: 100 / 130 },
     hippogriff: { label: 'Hippogriff', size: 12, when: 'always', motion: 'fly', seconds: 22, mode: 'loop', pause: 20, aspect: 110 / 160 }
   };
+  var REST = 4;                                     // seconds it rests at the end when nothing else is set
   var MOTIONS = [['none', 'Just glide'], ['fly', 'Fly (rise and dip)'], ['flutter', 'Flutter (quick wobble)'], ['walk', 'Walk (little steps)'], ['hop', 'Hop']];
   var MODES = [['loop', 'Start again from the first point'], ['bounce', 'Go there and back'], ['circle', 'Go round back to the start']];
   var WHENS = [['always', 'Always'], ['day', 'In the day'], ['night', 'At night'], ['entity', 'When a Home Assistant entity is on']];
@@ -197,43 +199,56 @@
       L -= s;
     }
   }
-  // Web Animations keyframes for a walk along the points (px), turning to face the way it goes
+  // Web Animations keyframes for a walk along the points (px), turning to face the way it goes.
+  // It rests at the end, and when it goes there and back at both ends. Gives back
+  //   frames  where it is        go / rest  when the moving and the resting picture show        ms  one round
   function keyframes(P, a, sp) {
-    var mode = a.mode || sp.mode || 'loop';
+    var mode = a.mode || sp.mode || 'loop', turn = P.length - 1;
     if (mode === 'bounce') P = P.concat(P.slice(0, -1).reverse());
     if (mode === 'circle') P = P.concat([P[0]]);
-    var total = pathLen(P) || 1, seconds = +(a.seconds || sp.seconds || 20), pause = +(a.pause != null ? a.pause : sp.pause || 0);
-    var walk = seconds / (seconds + pause), tilt = a.tilt != null ? a.tilt : sp.tilt;
-    var frames = [], run = 0, face = 1;
+    var total = pathLen(P) || 1, seconds = +(a.seconds || sp.seconds || 20), pause = Math.max(0, restOf(a, sp));
+    var tilt = a.tilt != null ? a.tilt : sp.tilt, away = Math.max(0, +(a.away != null ? a.away : sp.away || 0)) * 60;
     function tf(p, f, ang) { return 'translate(' + p[0].toFixed(1) + 'px,' + p[1].toFixed(1) + 'px) scaleX(' + f + ') rotate(' + (ang || 0).toFixed(1) + 'deg)'; }
-    function seg(i) { var dx = P[i + 1][0] - P[i][0], dy = P[i + 1][1] - P[i][1]; return { dx: dx, dy: dy }; }
+    function seg(i) { return { dx: P[i + 1][0] - P[i][0], dy: P[i + 1][1] - P[i][1] }; }
     function faceOf(s, was) { return Math.abs(s.dx) < 0.5 ? was : s.dx < 0 ? -1 : 1; }
     // rotate() comes before the mirror, so the same lean works both ways
     function ang(s) { if (!tilt) return 0; return clamp(Math.atan2(s.dy, Math.abs(s.dx) || 0.001) * 180 / Math.PI, -40, 40); }
-    var s0 = seg(0); face = faceOf(s0, 1);
-    frames.push({ offset: 0, transform: tf(P[0], face, ang(s0, face)) });
+    var t = 0, at = [], still = [], s0 = seg(0), face = faceOf(s0, 1), tr = tf(P[0], face, ang(s0));
+    function put(o) { at.push([t, tr, o]); }
+    // hidden between runs: it waits out of sight at its start, fades in, goes its path (and rests), then fades out
+    var fade = away ? Math.min(0.8, seconds / 6) : 0;
+    if (away) { put(0); t = away; put(0); t += fade; if (onFeet(a, sp)) still.push([0, t]); }
+    put(1);
     for (var i = 1; i < P.length; i++) {
       var sIn = seg(i - 1);
-      run += Math.hypot(sIn.dx, sIn.dy);
-      var off = run / total * walk;
-      frames.push({ offset: off, transform: tf(P[i], face, ang(sIn, face)) });
-      if (i < P.length - 1) {
+      t += Math.hypot(sIn.dx, sIn.dy) / total * seconds;
+      tr = tf(P[i], face, ang(sIn)); put(1);
+      var last = i === P.length - 1;
+      if (pause && (last || (mode === 'bounce' && i === turn))) { still.push([t, t + pause]); t += pause; put(1); }
+      if (!last) {
         var sOut = seg(i), nf = faceOf(sOut, face);
-        if (nf !== face || tilt) { face = nf; frames.push({ offset: off, transform: tf(P[i], face, ang(sOut, face)) }); }
+        if (nf !== face || tilt) { face = nf; tr = tf(P[i], face, ang(sOut)); put(1); }
       }
     }
-    if (walk < 1) frames.push({ offset: 1, transform: frames[frames.length - 1].transform });
-    frames[frames.length - 1].offset = 1;
-    // hidden between runs: it waits out of sight at its start, fades in, goes its path (and rests), then fades out
-    var away = Math.max(0, +(a.away != null ? a.away : sp.away || 0)) * 60;
-    if (!away) return { frames: frames, ms: (seconds + pause) * 1000 };
-    var fade = Math.min(0.8, seconds / 6), T = away + fade + seconds + pause + fade;
-    var h = away / T, fi = (away + fade) / T, fo = (away + fade + seconds + pause) / T;
-    var out = [{ offset: 0, transform: frames[0].transform, opacity: 0 }, { offset: h, transform: frames[0].transform, opacity: 0 }];
-    frames.forEach(function (f) { out.push({ offset: fi + f.offset * (fo - fi), transform: f.transform, opacity: 1 }); });
-    out.push({ offset: 1, transform: frames[frames.length - 1].transform, opacity: 0 });
-    return { frames: out, ms: T * 1000 };
+    if (away) { if (pause || onFeet(a, sp)) still.push([t, t + fade]); t += fade; put(0); }
+    var T = t;
+    function off(x) { return Math.min(1, x / T); }
+    // the two pictures swap at once: every change is a pair of keyframes at the same moment
+    function show(during) {
+      var out = [], was = during ? 'hidden' : 'visible', is = during ? 'visible' : 'hidden';
+      function key(x, v) { out.push({ offset: off(x), visibility: v }); }
+      key(0, was);
+      still.forEach(function (s) { key(s[0], was); key(s[0], is); key(s[1], is); key(s[1], was); });
+      key(T, was);
+      return out;
+    }
+    return {
+      frames: at.map(function (k) { var o = { offset: off(k[0]), transform: k[1] }; if (away) o.opacity = k[2]; return o; }),
+      go: still.length ? show(false) : null, rest: still.length ? show(true) : null, ms: T * 1000
+    };
   }
+  function restOf(a, sp) { return +(a.pause != null ? a.pause : sp.pause != null ? sp.pause : REST) || 0; }
+  function onFeet(a, sp) { return /^(walk|hop)$/.test(a.motion || sp.motion || ''); }
 
   // ── a character's picture: a built-in sprite, an animated picture, or a sprite sheet ──
   function spriteEl(a) {
@@ -250,6 +265,58 @@
     img.alt = ''; img.draggable = false;
     img.src = a.src || (BASE + 'sprites/' + (sp ? a.sprite : 'owl') + '.svg' + V);
     return img;
+  }
+  // the same character standing still. Built-in ones have their own drawing; your own stops at its first frame.
+  function restEl(a) {
+    var img;
+    if (!a.src) {
+      if (SPRITES[a.sprite] && SPRITES[a.sprite].follow === 'sun') return null;
+      img = U.el('img'); img.alt = ''; img.draggable = false;
+      img.src = BASE + 'sprites/' + (SPRITES[a.sprite] ? a.sprite : 'owl') + '-rest.svg' + V;
+      return img;
+    }
+    if (+a.frames > 1) {
+      var d = spriteEl(a);
+      d.style.animation = ''; d.classList.add('fp-breathe');
+      return d;
+    }
+    // a canvas keeps the first frame of an animated GIF, WebP or SVG
+    var c = U.el('canvas', 'fp-breathe');
+    img = new Image();
+    img.onload = function () {
+      var w = Math.min(480, img.naturalWidth || 300);
+      c.width = w; c.height = Math.max(1, Math.round(w * ((img.naturalHeight / img.naturalWidth) || +a.aspect || 1)));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    };
+    img.src = a.src;
+    return c;
+  }
+  // ── a character on the map: o.el moves; inside, the moving picture (.fp-bob) and the resting one (.fp-rest) take turns ──
+  function makeActor(a) {
+    var sp = SPRITES[a.sprite] || {}, d = U.el('div', 'fp-actor');
+    d.style.width = (a.size || sp.size || 6) + '%';
+    var c = U.el('div', 'fp-center'), go = U.el('div', 'fp-bob m-' + (a.motion || sp.motion || 'none')), pic = restEl(a), rest = null;
+    go.appendChild(spriteEl(a)); c.appendChild(go);
+    if (pic) { rest = U.el('div', 'fp-rest'); rest.appendChild(pic); c.appendChild(rest); }
+    d.appendChild(c);
+    return { def: a, sp: sp, el: d, go: go, rest: rest, anims: [] };
+  }
+  function stopActor(o) { o.anims.forEach(function (n) { n.cancel(); }); o.anims = []; }
+  // P = its path in px; still = keep it at its first point (while editing)
+  function startActor(o, P, still) {
+    stopActor(o);
+    var a = o.def, sun = (a.follow || o.sp.follow) === 'sun';
+    var stays = still || sun || P.length < 2 || !o.el.animate;
+    // going with the time of day is too slow to see, so an animal on its feet stands
+    o.el.classList.toggle('resting', !!o.rest && stays && (!sun || onFeet(a, o.sp)));
+    if (stays) { if (P.length) o.el.style.transform = 'translate(' + P[0][0] + 'px,' + P[0][1] + 'px)'; return; }
+    var k = keyframes(P, a, o.sp), time = { duration: k.ms, iterations: Infinity, easing: 'linear', delay: -Math.random() * k.ms * 0.6 };
+    o.anims.push(o.el.animate(k.frames, time));
+    if (o.rest && k.rest) { o.anims.push(o.go.animate(k.go, time)); o.anims.push(o.rest.animate(k.rest, time)); }
+  }
+  // off the map (night, or its entity is off): everything waits where it is
+  function runActor(o, on) {
+    o.anims.forEach(function (n) { if (on && n.playState === 'paused') n.play(); else if (!on && n.playState === 'running') n.pause(); });
   }
   function plantEl(p) {
     var box = U.el('div', 'fp-pin');
@@ -312,7 +379,7 @@
 
       // ── build the floor ──
       function build() {
-        live.actors.forEach(function (x) { if (x.anim) x.anim.cancel(); });
+        live.actors.forEach(stopActor);
         live = { actors: [], devices: [], plants: [], layers: {} };
         stage.textContent = '';
         var m = map();
@@ -392,15 +459,9 @@
 
       // ── characters ──
       function addActor(a) {
-        var sp = SPRITES[a.sprite] || {};
-        var d = U.el('div', 'fp-actor');
-        d.style.width = (a.size || sp.size || 6) + '%';
-        var c = U.el('div', 'fp-center'), b = U.el('div', 'fp-bob m-' + (a.motion || sp.motion || 'none'));
-        b.appendChild(spriteEl(a));
-        c.appendChild(b); d.appendChild(c);
-        if (a.name) d.title = a.name;
-        live.layers.actors.appendChild(d);
-        var o = { def: a, sp: sp, el: d, anim: null };
+        var o = makeActor(a);
+        if (a.name) o.el.title = a.name;
+        live.layers.actors.appendChild(o.el);
         live.actors.push(o);
         if (editing) E.draggable(o, 'actor');
         return o;
@@ -409,13 +470,8 @@
       function animateAll() {
         if (!S || !S.w) return;
         live.actors.forEach(function (o) {
-          if (o.anim) { o.anim.cancel(); o.anim = null; }
-          var a = o.def, P = pts(a);
-          if (!P.length) { o.el.style.transform = 'translate(' + (S.w / 2) + 'px,' + (S.h / 2) + 'px)'; return; }
-          if (editing || P.length < 2 || (a.follow || o.sp.follow) === 'sun') { o.el.style.transform = 'translate(' + P[0][0] + 'px,' + P[0][1] + 'px)'; return; }
-          var k = keyframes(P, a, o.sp);
-          if (!o.el.animate) return;
-          o.anim = o.el.animate(k.frames, { duration: k.ms, iterations: Infinity, easing: 'linear', delay: -Math.random() * k.ms * 0.6 });
+          var P = pts(o.def);
+          startActor(o, P.length ? P : [[S.w / 2, S.h / 2]], editing);
         });
         refresh();
       }
@@ -505,7 +561,7 @@
         live.actors.forEach(function (o) {
           var on = actorOn(o.def, o.sp, sk);
           o.el.classList.toggle('off', !on);
-          if (o.anim) { if (on && o.anim.playState === 'paused') o.anim.play(); else if (!on && o.anim.playState === 'running') o.anim.pause(); }
+          runActor(o, on);
         });
         placeSun(sk);
         growPlants(sk);
@@ -784,8 +840,8 @@
         p.appendChild(ui.field('How it moves', follow));
         if (v('follow', 'path') !== 'sun') {
           var secs = ui.num(v('seconds', 20), 1); secs.onchange = function () { set('seconds', +secs.value || 20, true); };
-          var pause = ui.num(v('pause', 0), 0); pause.onchange = function () { set('pause', +pause.value || 0, true); };
-          p.appendChild(ui.row(ui.field('Seconds for the path', secs), ui.field('Rest at the end (s)', pause)));
+          var pause = ui.num(v('pause', REST), 0); pause.onchange = function () { set('pause', +pause.value || 0, true); };
+          p.appendChild(ui.row(ui.field('Seconds for the path', secs), ui.field('Rest when it stops (s, 0 = never)', pause)));
           var away = ui.num(v('away', 0), 0); away.step = 'any'; away.onchange = function () { set('away', +away.value > 0 ? +away.value : null, true); };
           p.appendChild(ui.field('Hidden between runs (minutes, 0 = always there)', away));
           var mode = ui.select(MODES, v('mode', 'loop')); mode.onchange = function () { set('mode', mode.value, true); };
@@ -962,7 +1018,7 @@
         destroy: function () {
           if (ro) ro.disconnect();
           if (full) full.remove();
-          live.actors.forEach(function (x) { if (x.anim) x.anim.cancel(); });
+          live.actors.forEach(stopActor);
           if (panel) panel.remove();
         }
       };
@@ -970,5 +1026,6 @@
   });
   // shared with life.js (characters and plants on the House Map)
   PH.FLOORPLAN = { SPRITES: SPRITES, PLANTS: PLANTS, DEVICES: DEVICES, sky: sky, keyframes: keyframes, pointAt: pointAt,
+    makeActor: makeActor, startActor: startActor, stopActor: stopActor, runActor: runActor, REST: REST,
     spriteEl: spriteEl, plantEl: plantEl, MOTIONS: MOTIONS, MODES: MODES, WHENS: WHENS, GROWS: GROWS, ON: ON, BASE: BASE };
 })();
